@@ -314,7 +314,6 @@ export class Renderer {
     if (ship.alive) {
       this.drawTractor(game);
       this.drawShip(game, ship);
-      if (!game.docked) this.drawFragmentArrows(game);
     }
   }
 
@@ -339,7 +338,28 @@ export class Renderer {
         let da = Math.abs((((a0 - rp.angle) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI);
         if (da < 0.6) hit = Math.max(hit, rp.life * (1 - da / 0.6));
       }
-      this.stroke(ctx, circle(R, a0, a1, 3), false, hit > 0 ? '#e8b0ff' : '#5a2a90', 1.2 + 2 * hit, 0.35 + 0.65 * hit);
+      const glow = Math.max(hit, st.pulse * 0.7);
+      this.stroke(ctx, circle(R, a0, a1, 3), false, glow > 0.05 ? '#e8b0ff' : '#5a2a90', 1.2 + 2 * glow, 0.35 + 0.65 * glow);
+    }
+    // The whole shield pulses after a hit: a bright ring swelling out and fading.
+    if (st.pulse > 0.02) this.stroke(ctx, circle(R * (1 + 0.04 * (1 - st.pulse)), 0, Math.PI * 2, 72), true, '#c890ff', 1 + 3 * st.pulse, 0.5 * st.pulse);
+    // Electrical arcs crackling over the shield around each fresh impact.
+    for (const rp of st.ripples) {
+      if (rp.life < 0.3) continue;
+      const k = (rp.life - 0.3) / 0.7;
+      for (let b = 0; b < 2 + Math.round(4 * k); b++) {
+        const a0 = rp.angle + (Math.random() - 0.5) * 0.5;
+        const span = (0.08 + Math.random() * 0.25) * (Math.random() < 0.5 ? -1 : 1);
+        const n = 6;
+        const pts: V[] = [];
+        for (let i = 0; i <= n; i++) {
+          const ang = a0 + (span * i) / n;
+          const off = i === 0 || i === n ? 0 : (Math.random() - 0.5) * 26;
+          pts.push(add(s, scale(vec(Math.cos(ang), Math.sin(ang)), (R + off) * z)));
+        }
+        this.stroke(ctx, pts, false, '#b080ff', 2.4, 0.7 * k);
+        this.stroke(ctx, pts, false, '#ffffff', 1, k);
+      }
     }
     for (const rp of st.ripples) {
       // A ripple spreading along the shield from the impact.
@@ -419,28 +439,6 @@ export class Renderer {
         const hw = (3 * this.dpr + (w - 3 * this.dpr) * t) * (0.8 + 0.2 * Math.sin(game.time * 20 + k));
         this.stroke(ctx, [add(c, scale(side, hw)), sub(c, scale(side, hw))], false, color, 1.2, a * (0.3 + 0.5 * t));
       }
-    }
-  }
-
-  /** An arrow from the ship towards each fragment; the longer the arrow, the further away it is. */
-  private drawFragmentArrows(game: Game): void {
-    const ctx = this.sctx;
-    const ship = game.ship;
-    const s = this.toScreen(game, ship.pos);
-    for (const f of game.fragments) {
-      const d = game.space.delta(ship.pos, f.pos);
-      const dist = len(d);
-      const start = 60; // wu from the ship's centre
-      if (dist < start + 40) continue;
-      const dir = scale(d, 1 / dist);
-      const L = clamp(15 + dist * 0.045, 20, 200); // wu
-      const a = add(s, scale(dir, start * this.zoom));
-      const b = add(s, scale(dir, (start + L) * this.zoom));
-      const side = vec(-dir.y, dir.x);
-      const head = 7 * this.dpr;
-      const color = MINERALS[f.type].line;
-      this.stroke(ctx, [a, b], false, color, 1.6, 0.6);
-      this.stroke(ctx, [add(sub(b, scale(dir, head)), scale(side, head * 0.6)), b, sub(sub(b, scale(dir, head)), scale(side, head * 0.6))], false, color, 1.6, 0.7);
     }
   }
 
@@ -563,6 +561,51 @@ export class Renderer {
     ctx.restore();
   }
 
+  /**
+   * Arrows at the edge of the screen pointing to things of interest that are off screen (fragments and
+   * the station), each labelled with what it points to. The longer the arrow, the further away it is.
+   */
+  private drawEdgeArrows(game: Game): void {
+    const { ctx, W, H, dpr } = this;
+    const m = 34 * dpr; // inset from the screen edge
+    const c = vec(W / 2, H / 2);
+    const targets = [
+      { pos: game.station.pos, r: game.station.shieldRadius, name: 'STATION', color: '#ff9ae0' },
+      ...game.fragments.map((f) => ({ pos: f.pos, r: f.size * 1.5, name: MINERALS[f.type].name, color: MINERALS[f.type].color })),
+    ];
+    for (const f of targets) {
+      const p = this.toScreen(game, f.pos);
+      const r = f.r * this.zoom;
+      if (p.x > -r && p.y > -r && p.x < W + r && p.y < H + r) continue; // on screen: no arrow
+      const d = sub(p, c);
+      const u = scale(d, 1 / len(d));
+      const t = Math.min((W / 2 - m) / Math.max(1e-6, Math.abs(u.x)), (H / 2 - m) / Math.max(1e-6, Math.abs(u.y)));
+      const tip = add(c, scale(u, t));
+      const dist = len(game.space.delta(game.ship.pos, f.pos));
+      const L = clamp(16 + dist * 0.025, 22, 110) * dpr;
+      const tail = sub(tip, scale(u, L));
+      const side = vec(-u.y, u.x);
+      const head = 8 * dpr;
+      ctx.save();
+      ctx.strokeStyle = f.color;
+      ctx.shadowColor = f.color;
+      ctx.shadowBlur = 8 * dpr;
+      ctx.lineWidth = 1.6 * dpr;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(tail.x, tail.y);
+      ctx.lineTo(tip.x, tip.y);
+      ctx.moveTo(tip.x - u.x * head + side.x * head * 0.6, tip.y - u.y * head + side.y * head * 0.6);
+      ctx.lineTo(tip.x, tip.y);
+      ctx.lineTo(tip.x - u.x * head - side.x * head * 0.6, tip.y - u.y * head - side.y * head * 0.6);
+      ctx.stroke();
+      ctx.restore();
+      // The name, just inside the tail.
+      const lp = sub(tail, scale(u, 14 * dpr));
+      this.text(f.name, lp.x, lp.y - 6 * dpr, f.color, 10, u.x > 0.5 ? 'right' : u.x < -0.5 ? 'left' : 'center');
+    }
+  }
+
   // ---------- HUD ----------
   private text(str: string, x: number, y: number, color: string, size = 13, align: CanvasTextAlign = 'left'): void {
     const ctx = this.ctx;
@@ -654,6 +697,7 @@ export class Renderer {
     }
 
     this.drawScanner(game, W - pad - 90 * dpr, H - pad - 90 * dpr, 90 * dpr);
+    if (game.ship.alive && !game.docked) this.drawEdgeArrows(game);
   }
 
   private drawScanner(game: Game, cx: number, cy: number, r: number): void {

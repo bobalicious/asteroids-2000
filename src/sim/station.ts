@@ -42,6 +42,8 @@ export class Station implements Body {
   private wobbleVel = vec();
   /** Recent shield impacts, for ripples: angle (world) and life 1 → 0. */
   ripples: { angle: number; life: number }[] = [];
+  /** Whole-shield pulse after a hit, 1 → 0. */
+  pulse = 0;
 
   constructor(pos: V, angle: number) {
     this.pos = pos;
@@ -64,6 +66,7 @@ export class Station implements Body {
     }
     this.wobbleVel = add(this.wobbleVel, scale(dir, -30 * Math.min(1.5, k)));
     this.ripples.push({ angle: Math.atan2(dir.y, dir.x), life: 1 });
+    this.pulse = Math.min(1, this.pulse + 0.4 + 0.6 * Math.min(1, k));
   }
 
   update(dt: number): void {
@@ -75,6 +78,7 @@ export class Station implements Body {
     this.wobbleVel = add(this.wobbleVel, scale(this.wobble, -40 * dt));
     this.wobbleVel = scale(this.wobbleVel, 1 - Math.min(1, dt * 5));
     this.wobble = add(this.wobble, scale(this.wobbleVel, dt));
+    this.pulse = Math.max(0, this.pulse - dt * 2.5);
     for (const r of this.ripples) r.life -= dt * 1.6;
     this.ripples = this.ripples.filter((r) => r.life > 0);
   }

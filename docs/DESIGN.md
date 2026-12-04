@@ -341,6 +341,7 @@ To be designed. Starting ideas:
 - Stations have **circular shields**.
 - Asteroids and other objects **bounce off** a station's shield.
 - The station shows **effects reacting to the collision** as it works to **stay stationary** in space.
+- **Shield hits:** the whole shield **pulses**, and an **electrical effect** crackles over the shield near the collision point.
 - **The ship and the shield:** the ship passes through the shield only on a **slow approach**. Come in fast and it bounces off.
 - **Docking:** fly **slowly into the docking port**, roughly lined up, and the ship latches on.
 - **While docked:**
@@ -355,7 +356,7 @@ To be designed. Starting ideas:
   - The ship can always leave the shield from inside, at any speed.
   - Bullets pass through the shield and stop on the station hull.
   - The menu is keyboard-driven: W/S or the arrow keys to select, Enter or Space to choose.
-  - The station shows on the radar as a magenta ring.
+  - The station shows on the radar as a magenta ring. When it's off screen it also gets a labelled **STATION** edge arrow, like the fragments.
   - Tuning (dev panel "Station"): shield radius 300, pass speed 120 wu/s, dock speed 60 wu/s, dock alignment 30°, restore 25/s, undock push 40 wu/s.
 
 ---
@@ -407,7 +408,7 @@ Open questions for these are Q-M5 to Q-M8.
   - Fragments look like **little asteroids**, each type with its own colour and kind of outline: tritium is a radioactive-green lumpy rock, platinum a warm silver-grey smooth, round nugget, and diamond a bright ice-white spiky crystal with flickering star glints that now and then flash rainbow. (Real-world colours; platinum and diamond are told apart by the sparkle as much as by colour.)
   - They **throb** strongly (size, brightness and a swelling halo) so they read as pickups.
   - **Radar:** fragments are big, ringed, blinking blips in their mineral colour. Ones beyond radar range sit on the rim.
-  - **Pointer arrows:** an arrow from the ship points to each fragment, in its colour. The **longer the arrow, the further away** the fragment is.
+  - **Pointer arrows:** arrows sit at the **outside edge of the screen** and only show for fragments **outside the viewport**. Each arrow is in the fragment's colour and **labelled with its name**. The **longer the arrow, the further away** the fragment is.
   - Fragments can be shot and destroyed the same way as small asteroids (no creds).
   - Fragments **bounce off things** (asteroids, other fragments) the same as everything else. Flying into one with the ship collects it instead.
   - **Tractor beam:** when the ship is within **a ship's length** of a fragment, a tractor beam locks on and pulls the fragment in.
@@ -616,3 +617,4 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-04 | Fragment colours follow the real minerals | Tritium green; platinum warm silver-grey; diamond ice-white with sparkle glints (was violet) |
 | 2026-12-04 | First station built | Slow approach passes the shield; slow, lined-up entry to the port docks; while docked the shield restores and a Buy / Missions / Undock menu appears; undocking pushes the ship slowly back; one station at a random spot. See §7.6 |
 | 2026-12-04 | Tractor beam for fragments | Within a ship's length, the fragment is pulled in |
+| 2026-12-04 | Station shield pulses with electrical arcs on impact; pointer arrows moved to screen edge | Arrows only for things outside the viewport, labelled with what they point to |
