@@ -3,6 +3,8 @@
 //   W/S or arrows move, Enter/Space (or D/→) chooses, Esc (or A/←) goes back.
 
 import { HULLS, type HullDef } from '../data/hulls';
+import { SHIP_SCALE } from '../data/shipDef';
+import { WEAPON_ORDER, WEAPONS, ammoKind, type WeaponKind } from '../data/weapons';
 import type { Game } from '../sim/game';
 import { hullGeometry, type Nozzle, type ShapeLine } from '../sim/ship';
 import { tuning } from '../sim/tuning';
@@ -14,9 +16,19 @@ interface Item {
   /** Does the thing; returns the message to show. */
   run: () => string;
   /** Which part of the ship this item is about, for the repair bay diagram. */
-  part?: 'hull' | number;
+  part?: Part;
   /** Which hull this item sells, for the shipyard preview. */
   hull?: HullDef;
+}
+
+/** A part of the ship picked out on the diagram: the hull, engine i, or hardpoint i. */
+type Part = 'hull' | number | `hp${number}`;
+
+/** A hardpoint as the diagram draws it. */
+interface HardpointView {
+  at: { x: number; y: number };
+  kind?: WeaponKind;
+  alive: boolean;
 }
 
 interface Section {
@@ -28,7 +40,7 @@ interface Section {
   /** Undock is a section-list entry that acts straight away. */
   action?: () => void;
   /** Show a diagram: the ship being repaired, or the hull for sale. */
-  diagram?: 'repair' | 'shipyard';
+  diagram?: 'repair' | 'shipyard' | 'armoury';
   /** Sections whose items depend on the ship (its engines) rebuild them each time they're opened. */
   build?: () => Item[];
 }
@@ -66,14 +78,10 @@ export class DockMenu {
     this.sections = [
       {
         name: 'ARMOURY',
-        blurb: 'Weapons and ammunition.',
-        items: [
-          {
-            label: () => `AMMO  ×${t.ammoPack}  —  ${t.ammoPrice} CREDS`,
-            enabled: () => this.game.credits >= t.ammoPrice,
-            run: () => (this.game.buyAmmo() ? `BOUGHT ${t.ammoPack} SHOTS` : 'NOT ENOUGH CREDS'),
-          },
-        ],
+        blurb: 'Fit weapons and equipment to your hardpoints (ENTER cycles what you own), buy new ones and ammo. Everything you buy is kept here in storage.',
+        diagram: 'armoury',
+        items: [],
+        build: () => this.armouryItems(),
       },
       {
         name: 'REPAIR BAY',
@@ -102,6 +110,21 @@ export class DockMenu {
               return full ? 'HULL FULLY REPAIRED' : 'HULL PARTLY REPAIRED';
             },
           },
+          ...this.game.ship.hardpoints.map((_, i) => ({
+            part: `hp${i}` as const,
+            label: () => {
+              const kind = this.game.loadout.kindOn(i);
+              const what = kind ? WEAPONS[kind].name : 'EMPTY';
+              return this.game.ship.hardpointAlive[i]
+                ? `HARDPOINT ${i + 1} (${what})  —  OK`
+                : `HARDPOINT ${i + 1} (${what})  —  DESTROYED  —  REPAIR ${t.hardpointRepairCost} CREDS`;
+            },
+            enabled: () => !this.game.ship.hardpointAlive[i] && this.game.credits >= t.hardpointRepairCost,
+            run: () => {
+              if (this.game.ship.hardpointAlive[i]) return `HARDPOINT ${i + 1} IS WORKING`;
+              return this.game.repairHardpoint(i) ? `HARDPOINT ${i + 1} REPAIRED` : 'NOT ENOUGH CREDS';
+            },
+          })),
           ...this.game.ship.nozzles.map((n, i) => ({
             part: i,
             label: () =>
@@ -193,7 +216,7 @@ export class DockMenu {
     const hull = Math.floor((s.hull / tuning.hull.max) * 100);
     this.status.innerHTML =
       `<span class="creds">CREDS ${this.game.credits}</span>` +
-      `<span>AMMO ${s.ammo}</span>` +
+
       `<span class="shield">SHIELD ${shield}%${shield < 100 ? ' (RESTORING)' : ''}</span>` +
       `<span class="hull">HULL ${hull}%</span>`;
     const items = this.sections[this.sec].items;
@@ -204,15 +227,61 @@ export class DockMenu {
       b.classList.toggle('disabled', !it.enabled());
     });
     const sec = this.sections[this.sec];
-    if (sec.diagram === 'repair') this.drawRepair();
+    if (sec.diagram === 'repair' || sec.diagram === 'armoury') this.drawRepair();
     if (sec.diagram === 'shipyard') this.drawShipyard();
+  }
+
+  /** The Armoury's list: hardpoints (fit), weapons to buy, ammo for what you own. */
+  private armouryItems(): Item[] {
+    const game = this.game;
+    const lo = game.loadout;
+    const ship = game.ship;
+    const items: Item[] = ship.hardpoints.map((_, i) => ({
+      part: `hp${i}` as const,
+      label: () => {
+        const kind = lo.kindOn(i);
+        return `HARDPOINT ${i + 1}  —  ${kind ? WEAPONS[kind].name : 'EMPTY'}${ship.hardpointAlive[i] ? '' : '  (DESTROYED)'}`;
+      },
+      enabled: () => true,
+      run: () => {
+        lo.cycleFit(i);
+        const kind = lo.kindOn(i);
+        return `HARDPOINT ${i + 1}: ${kind ? WEAPONS[kind].name : 'EMPTY'}`;
+      },
+    }));
+    for (const kind of WEAPON_ORDER) {
+      const def = WEAPONS[kind];
+      items.push({
+        label: () => `BUY ${def.name}  —  ${game.weaponPrice(kind)} CREDS${lo.owned(kind) ? `  (OWN ${lo.owned(kind)})` : ''}`,
+        enabled: () => game.credits >= game.weaponPrice(kind),
+        run: () => (game.buyWeapon(kind) ? `${def.name} BOUGHT: IN STORAGE, READY TO FIT` : 'NOT ENOUGH CREDS'),
+      });
+    }
+    for (const kind of WEAPON_ORDER) {
+      // One ammo line per kind of ammo, if you own anything that uses it (pea ammo also feeds the rapid pea shooter).
+      const offer = game.ammoOffer(kind);
+      if (!offer || ammoKind(kind) !== kind || !WEAPON_ORDER.some((k) => ammoKind(k) === kind && lo.owned(k))) continue;
+      const def = WEAPONS[kind];
+      items.push({
+        label: () => `${def.short} AMMO  ×${offer.pack}  —  ${offer.price} CREDS  (HAVE ${lo.ammo[kind]})`,
+        enabled: () => game.credits >= offer.price,
+        run: () => (game.buyAmmo(kind) ? `BOUGHT ${offer.pack} ${def.short} AMMO` : 'NOT ENOUGH CREDS'),
+      });
+    }
+    return items;
+  }
+
+  /** The hardpoints of the ship you're flying, as the diagram draws them. */
+  private hardpointViews(): HardpointView[] {
+    const ship = this.game.ship;
+    return ship.hardpoints.map((at, i) => ({ at, kind: this.game.loadout.kindOn(i), alive: ship.hardpointAlive[i] }));
   }
 
   /** The repair bay: the ship you're flying, fitted to the panel, every part coloured by its condition. */
   private drawRepair(): void {
     const ship = this.game.ship;
     const sel = this.focus === 'items' ? this.sections[this.sec].items[this.item]?.part : undefined;
-    this.drawShip(ship.shapes, ship.nozzles, ship.engineAlive, ship.hull / tuning.hull.max, sel, extentOf(ship.shapes) * 1.25);
+    this.drawShip(ship.shapes, ship.nozzles, ship.engineAlive, ship.hull / tuning.hull.max, sel, extentOf(ship.shapes) * 1.25, 0, this.hardpointViews());
   }
 
   /** The shipyard: the hull under the cursor (or the one you fly), all at the same scale so sizes compare, with its numbers. */
@@ -221,12 +290,13 @@ export class DockMenu {
     const def = (this.focus === 'items' ? items[this.item]?.hull : undefined) ?? this.game.ship.hullDef;
     const g = hullGeometry(def);
     const largest = Math.max(...HULLS.map((h) => extentOf(hullGeometry(h).shapes)));
-    const { w, h, ctx } = this.drawShip(g.shapes, g.nozzles, g.nozzles.map(() => true), 1, undefined, largest * 1.3, -0.12);
+    const hps = g.hardpoints.map((at) => ({ at, alive: true }));
+    const { w, h, ctx } = this.drawShip(g.shapes, g.nozzles, g.nozzles.map(() => true), 1, undefined, largest * 1.3, -0.12, hps);
     const mains = def.nozzles.filter((n) => n.kind === 'main').length;
     const lines = [
       def.name.replace(/\s+/g, ' ') + (def === this.game.ship.hullDef ? '  (CURRENT)' : `  ${def.price} CREDS`),
       def.blurb,
-      `MASS ${def.mass} · HULL ${def.hullMax} · ENGINES ${def.nozzles.length} (${mains} MAIN)`,
+      `MASS ${def.mass} · HULL ${def.hullMax} · ENGINES ${def.nozzles.length} (${mains} MAIN) · HARDPOINTS ${def.hardpoints.length}`,
       `THRUST ${def.accel.fwd} · REVERSE ${def.accel.rev} · STRAFE ${def.accel.strafe} · TURN ${def.accel.turn}°/S²`,
     ];
     ctx.font = 'bold 12px "Courier New", monospace';
@@ -236,7 +306,7 @@ export class DockMenu {
   }
 
   /** Draw a ship nose-up in the diagram panel; `extent` (wu) is the radius that fits the panel. */
-  private drawShip(shapes: ShapeLine[], nozzles: Nozzle[], alive: boolean[], hullFrac: number, sel: 'hull' | number | undefined, extent: number, shiftY = 0) {
+  private drawShip(shapes: ShapeLine[], nozzles: Nozzle[], alive: boolean[], hullFrac: number, sel: Part | undefined, extent: number, shiftY = 0, hardpoints: HardpointView[] = []) {
     const c = this.diagram;
     const dpr = window.devicePixelRatio || 1;
     const w = c.clientWidth;
@@ -310,6 +380,49 @@ export class DockMenu {
         ctx.stroke();
       }
     });
+    // Hardpoints: what's fitted (or an empty mount), red and crossed out when destroyed.
+    hardpoints.forEach((hp, i) => {
+      const selected = sel === `hp${i}`;
+      const color = !hp.alive ? '#ff3d6e' : selected ? '#ffffff' : hp.kind ? '#e8f0ff' : '#8a6a9a';
+      ctx.strokeStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = selected ? 18 : 8;
+      ctx.lineWidth = selected ? 2.5 + pulse : 1.8;
+      ctx.setLineDash(hp.alive ? [] : [3, 3]);
+      const parts = hp.kind ? WEAPONS[hp.kind].shape : [{ pts: [[-1.5, -1.5], [1.5, -1.5], [1.5, 1.5], [-1.5, 1.5]] as [number, number][], closed: true }];
+      for (const part of parts) {
+        ctx.beginPath();
+        part.pts.forEach(([x, y], k) => {
+          const [px, py] = toPx({ x: hp.at.x + x * SHIP_SCALE, y: hp.at.y + y * SHIP_SCALE });
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        if (part.closed) ctx.closePath();
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      const [x, y] = toPx(hp.at);
+      if (!hp.alive) {
+        const r = 7;
+        ctx.beginPath();
+        ctx.moveTo(x - r, y - r);
+        ctx.lineTo(x + r, y + r);
+        ctx.moveTo(x + r, y - r);
+        ctx.lineTo(x - r, y + r);
+        ctx.stroke();
+      }
+      if (selected) {
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(x, y, 16 + pulse * 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Number each hardpoint so the list and the picture match.
+      ctx.font = 'bold 11px "Courier New", monospace';
+      ctx.fillStyle = color;
+      ctx.textAlign = 'center';
+      ctx.fillText(`${i + 1}`, x + (hp.at.y >= 0 ? 22 : -22), y + 4);
+    });
     ctx.shadowBlur = 0;
     return { w, h, ctx };
   }
@@ -364,10 +477,20 @@ export class DockMenu {
   }
 
   private choose(i: number): void {
-    const it = this.sections[this.sec].items[i];
+    const s = this.sections[this.sec];
+    const it = s.items[i];
     if (!it) return;
     this.selectItem(i);
-    this.note.textContent = it.run();
+    const msg = it.run();
+    // Sections built from the ship and loadout can change shape (a new hardpoint fitting, ammo for a new weapon): rebuild, keeping the place.
+    if (s.build) {
+      const focus = this.focus;
+      this.selectSection(this.sec);
+      this.focus = focus;
+      this.el.classList.toggle('in-items', focus === 'items');
+      this.selectItem(Math.min(i, s.items.length - 1));
+    }
+    this.note.textContent = msg;
   }
 }
 

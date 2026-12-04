@@ -14,8 +14,6 @@ function deepAssign(target: Record<string, unknown>, src: Record<string, unknown
   }
 }
 
-const blurActive = () => (document.activeElement as HTMLElement | null)?.blur();
-
 export class DevPanel {
   gui: GUI;
   private readout = { accelFwd: '', accelRev: '', accelStrafe: '', turnAccel: '' };
@@ -61,12 +59,23 @@ export class DevPanel {
     sh.add(this.readout, 'turnAccel').name('→ turn accel').listen().disable();
 
     const g = this.gui.addFolder('Gun').close();
-    g.add(t.gun, 'fireMode', ['tap', 'auto']).name('Fire mode').onChange(blurActive);
-    g.add(t.gun, 'autoRate', 1, 30, 1).name('Auto rate (shots/s)');
     g.add(t.gun, 'bulletSpeed', 200, 2000, 10).name('Bullet speed');
     g.add(t.gun, 'bulletLife', 0.2, 4, 0.05).name('Bullet life (s)');
     g.add(t.gun, 'maxBullets', 1, 30, 1).name('Max bullets');
     g.add(t.gun, 'inheritShipVelocity').name('Add ship velocity');
+
+    // Weapons: every number in tuning.weapons, one sub-folder per weapon.
+    const wf = this.gui.addFolder('Weapons').close();
+    wf.add(t.weapons, 'peaPrice', 0, 1000, 5).name('Pea shooter price');
+    for (const [name, cfg] of Object.entries(t.weapons)) {
+      if (typeof cfg !== 'object') continue;
+      const sub = wf.addFolder(name).close();
+      for (const [k, v] of Object.entries(cfg as Record<string, number>)) {
+        if (typeof v !== 'number') continue;
+        const max = Math.max(10, Math.abs(v) * 4);
+        sub.add(cfg as Record<string, number>, k, 0, max, max >= 100 ? 1 : 0.05);
+      }
+    }
 
     const a = this.gui.addFolder('Asteroids').close();
     a.add(t.asteroids, 'count', 0, 150, 1).name('Count');

@@ -35,7 +35,8 @@ export function hullGeometry(def: HullDef) {
   const shapes: ShapeLine[] = def.shapes.map((s) => ({ pts: s.pts.map(([x, y]) => vec(x * k, y * k)), closed: !!s.closed, color: s.color, engine: s.engine }));
   const nozzles: Nozzle[] = def.nozzles.map((n) => ({ at: vec(n.at[0] * k, n.at[1] * k), dir: vec(n.dir[0], n.dir[1]), channels: n.channels, size: n.size * k, kind: n.kind, name: n.name }));
   const collider: V[] = def.collider.map(([x, y]) => vec(x * k, y * k));
-  return { shapes, nozzles, collider };
+  const hardpoints: V[] = def.hardpoints.map(([x, y]) => vec(x * k, y * k));
+  return { shapes, nozzles, collider, hardpoints };
 }
 
 export class Ship implements Body {
@@ -51,7 +52,10 @@ export class Ship implements Body {
   radius = 0;
   shapes: ShapeLine[] = [];
   nozzles: Nozzle[] = [];
-  muzzle = vec();
+  /** Hardpoint positions (ship-local, wu); what's fitted on them is the game's loadout. */
+  hardpoints: V[] = [];
+  /** One flag per hardpoint: false once it has been destroyed (whatever's fitted stops working). */
+  hardpointAlive: boolean[] = [];
   /** Nose-to-tail length (wu). */
   length = 0;
   /** Distance from the ship's centre to its nose. */
@@ -69,9 +73,6 @@ export class Ship implements Body {
   shieldStorm = 0;
   /** Seconds left before the ship can take damage again. */
   damageCooldown = 0;
-  fireCooldown = 0;
-  /** Shots left. */
-  ammo = tuning.gun.ammoStart;
 
   /** Last applied command and smoothed per-nozzle flame levels (for visuals). */
   cmd: Cmd = zeroCmd();
@@ -89,7 +90,8 @@ export class Ship implements Body {
     this.nozzles = g.nozzles;
     this.collider = g.collider;
     this.radius = boundingRadius(g.collider);
-    this.muzzle = vec(def.muzzle[0] * k, def.muzzle[1] * k);
+    this.hardpoints = g.hardpoints;
+    this.hardpointAlive = g.hardpoints.map(() => true);
     this.noseDist = Math.max(...g.collider.map((p) => p.x));
     this.length = this.noseDist - Math.min(...g.collider.map((p) => p.x));
     this.engineAlive = g.nozzles.map(() => true);
@@ -126,6 +128,7 @@ export class Ship implements Body {
     this.alive = true;
     this.damageCooldown = 0;
     this.engineAlive = this.nozzles.map(() => true);
+    this.hardpointAlive = this.hardpoints.map(() => true);
   }
 
   /** Pull mass/inertia from tuning; call each step so panel changes apply live. */

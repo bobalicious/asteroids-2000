@@ -21,7 +21,8 @@ export interface HullDef {
   accel: { fwd: number; rev: number; strafe: number; turn: number };
   shapes: ShapeDef[];
   collider: Pt[];
-  muzzle: Pt;
+  /** Hardpoints for weapons and equipment, front to back (DESIGN §5.11). Fitted items point forward. */
+  hardpoints: Pt[];
   nozzles: NozzleDef[];
 }
 
@@ -33,11 +34,6 @@ const box = (x0: number, y0: number, x1: number, y1: number): Pt[] => [
   [x0, y1],
 ];
 const nubPts = (x: number, y: number): Pt[] => box(x - 1.2, y - 1, x + 1.2, y + 1);
-const gun = (x0: number, x1: number, hw: number): ShapeDef[] => [
-  { pts: [[x0, -hw], [x1, -hw]], color: 'weapon' },
-  { pts: [[x0, hw], [x1, hw]], color: 'weapon' },
-  { pts: [[x1, -hw * 1.7], [x1, hw * 1.7]], color: 'weapon' },
-];
 
 interface EngineSpec {
   name: string;
@@ -123,14 +119,13 @@ export const HULLS: HullDef[] = [
       { pts: [[8, 0], [2, -2], [2, 2]], closed: true, color: 'cockpit' },
     ],
     collider: [[16, 0], [-10, -8], [-10, 8]],
-    muzzle: [19, 0],
+    hardpoints: [[13, 0]],
     engines: [
       main('MAIN ENGINE', -6, 0, 1.6, 3),
       retro('L', 6, 10, -3.6),
       retro('R', 6, 10, 3.6),
       ...sideJets([3, -8], edge(16, 0, -10, 8)),
     ],
-    extras: gun(14, 18, 0.6),
   }),
   hull({
     id: 2,
@@ -146,14 +141,13 @@ export const HULLS: HullDef[] = [
       { pts: [[9, 0], [1, -3], [1, 3]], closed: true, color: 'cockpit' },
     ],
     collider: [[20, 0], [-12, -13], [-12, 13]],
-    muzzle: [24.5, 0],
+    hardpoints: [[2, -4.6], [2, 4.6]],
     engines: [
       main('MAIN ENGINE', -7, 0, 3, 4),
       retro('L', 9, 14, -4.8),
       retro('R', 9, 14, 4.8),
       ...sideJets([4, -9], edge(20, 0, -12, 13)),
     ],
-    extras: gun(18, 23.5, 0.9),
   }),
   hull({
     id: 3,
@@ -171,14 +165,13 @@ export const HULLS: HullDef[] = [
       { pts: [[4, 6], [-12, 9]], color: 'hull' },
     ],
     collider: [[22, 0], [10, -9], [-14, -14], [-18, -8], [-18, 8], [-14, 14], [10, 9]],
-    muzzle: [27, 0],
+    hardpoints: [[6, -7.5], [6, 7.5]],
     engines: [
       main('MAIN ENGINE', -18, 0, 3.5, 5, 1.2),
       retro('L', 12, 17, -6.5),
       retro('R', 12, 17, 6.5),
       ...sideJets([8, -3, -15], edge(10, 9, -14, 14)),
     ],
-    extras: gun(20, 26, 0.9),
   }),
   hull({
     id: 4,
@@ -195,14 +188,13 @@ export const HULLS: HullDef[] = [
       { pts: [[10, -8], [-20, -12], [-20, 12], [10, 8]], color: 'hull' },
     ],
     collider: [[26, 0], [16, -10], [-10, -17], [-24, -17], [-28, -10], [-28, 10], [-24, 17], [-10, 17], [16, 10]],
-    muzzle: [32, 0],
+    hardpoints: [[6, -10.5], [6, 10.5]],
     engines: [
       main('MAIN ENGINE', -28, 0, 4.5, 6, 1.4),
       retro('L', 16, 22, -8),
       retro('R', 16, 22, 8),
       ...sideJets([14, 2, -12, -24], (x) => (x > -10 ? edge(16, 10, -10, 17)(x) : 17)),
     ],
-    extras: gun(24, 31, 1.1),
   }),
   hull({
     id: 5,
@@ -220,7 +212,7 @@ export const HULLS: HullDef[] = [
       { pts: [[-4, -14], [-4, 14]], color: 'hull' },
     ],
     collider: [[30, 0], [22, -12], [0, -20], [-26, -22], [-36, -14], [-36, 14], [-26, 22], [0, 20], [22, 12]],
-    muzzle: [37, 0],
+    hardpoints: [[26, 0], [6, -13], [6, 13]],
     engines: [
       main('MAIN ENGINE L', -36, -8, 3.5, 6, 1.3),
       main('MAIN ENGINE R', -36, 8, 3.5, 6, 1.3),
@@ -228,7 +220,6 @@ export const HULLS: HullDef[] = [
       retro('R', 22, 28, 9),
       ...sideJets([18, 6, -8, -20, -31], (x) => (x > 0 ? edge(22, 12, 0, 20)(x) : x > -26 ? edge(0, 20, -26, 22)(x) : edge(-26, 22, -36, 14)(x))),
     ],
-    extras: gun(28, 36, 1.4),
   }),
 ];
 

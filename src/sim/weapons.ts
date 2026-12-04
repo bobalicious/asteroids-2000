@@ -1,0 +1,464 @@
+// Firing whatever is fitted to the hardpoints (DESIGN §6): pea shooter, rapid pea shooter, missiles,
+// homing missiles, the shockwave, and the tractor beam (equipment). TAB cycles the fitted hardpoints;
+// LEFT SHIFT switches homing targets.
+
+import { WEAPONS, ammoKind, type WeaponKind } from '../data/weapons';
+import { SHIP_SCALE } from '../data/shipDef';
+import type { Input } from '../core/input';
+import { type V, add, clamp, dot, len, rotate, scale, sub, vec } from '../core/vec';
+import type { Asteroid, Game } from './game';
+import { tuning } from './tuning';
+
+export interface Missile {
+  kind: 'missile' | 'homing';
+  pos: V;
+  vel: V;
+  angle: number;
+  angVel: number;
+  age: number;
+  target: Asteroid | null;
+  /** Engine firing this step (for the flame). */
+  thrusting: boolean;
+}
+
+/** The shockwave's front: an arc growing out from where it was fired. */
+export interface Wave {
+  origin: V;
+  angle: number;
+  r: number;
+  hit: Set<object>;
+  /** Phase of its ripple, so pulses in a row don't look identical. */
+  phase: number;
+}
+
+/** Visual ring for an explosion. */
+export interface Blast {
+  pos: V;
+  radius: number;
+  life: number;
+  maxLife: number;
+  color: string;
+}
+
+const DEG = Math.PI / 180;
+const rand = (a: number, b: number) => a + Math.random() * (b - a);
+const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+export class Weapons {
+  missiles: Missile[] = [];
+  waves: Wave[] = [];
+  blasts: Blast[] = [];
+  /** Homing lock: taken automatically (nearest in the cone), switched with LEFT SHIFT; holds until the target is destroyed. */
+  lock: Asteroid | null = null;
+  /** Per-hardpoint refire timers. */
+  cooldown: number[] = [];
+  /** Shockwave energy (0..energyMax): drains while held, refills once it's switched off. */
+  shockEnergy: number = tuning.weapons.shockwave.energyMax;
+  /** Seconds left of the lock-out after the energy runs dry. */
+  shockCooldown = 0;
+  /** Seconds since the shockwave was last running (refill starts after rechargeDelay). */
+  shockIdle = 0;
+  /** Time to the next wave while held. */
+  private shockPulse = 0;
+  /** True while the shockwave is running this step. */
+  shockOn = false;
+  /** True while the tractor beam is held on (for the beam visual). */
+  tractorOn = false;
+  /** Short HUD message after a failed fire: NO AMMO, NO TARGET, RECHARGING... */
+  msg = '';
+  msgLife = 0;
+
+  constructor(private game: Game) {}
+
+  reset(): void {
+    this.missiles = [];
+    this.waves = [];
+    this.blasts = [];
+    this.lock = null;
+    this.cooldown = [];
+    this.shockEnergy = tuning.weapons.shockwave.energyMax;
+    this.shockCooldown = 0;
+    this.shockIdle = 0;
+    this.shockPulse = 0;
+    this.shockOn = false;
+    this.tractorOn = false;
+    this.msg = '';
+    this.msgLife = 0;
+  }
+
+  private say(text: string): void {
+    this.msg = text;
+    this.msgLife = 1;
+  }
+
+  /** The kind on the selected hardpoint (what FIRE uses), if any. */
+  selectedKind(): WeaponKind | undefined {
+    const hp = this.game.loadout.current();
+    return hp === undefined ? undefined : this.game.loadout.kindOn(hp);
+  }
+
+  /** World position and direction a hardpoint's item fires from. */
+  muzzle(hp: number): { pos: V; dir: V } {
+    const ship = this.game.ship;
+    const kind = this.game.loadout.kindOn(hp);
+    const at = add(ship.hardpoints[hp], vec((kind ? WEAPONS[kind].muzzle : 0) * SHIP_SCALE, 0));
+    const pos = add(ship.pos, rotate(at, ship.angle));
+    this.game.space.wrap(pos);
+    return { pos, dir: rotate(vec(1, 0), ship.angle) };
+  }
+
+  // ---------- input (flying only) ----------
+  updateControls(input: Input, dt: number): void {
+    const game = this.game;
+    const lo = game.loadout;
+    for (let i = 0; i < this.cooldown.length; i++) this.cooldown[i] = Math.max(0, this.cooldown[i] - dt);
+    while (this.cooldown.length < game.ship.hardpoints.length) this.cooldown.push(0);
+    if (input.pressed('cycleWeapon')) {
+      lo.cycleSelected();
+      const k = this.selectedKind();
+      if (k) this.say(WEAPONS[k].name);
+    }
+    const kind = this.selectedKind();
+    if (kind === 'homing') {
+      // Homing selected: always locked on the nearest thing in the cone unless the player has switched.
+      if (!this.lock) this.lock = this.coneTargets()[0] ?? null;
+      if (input.pressed('cycleTarget')) this.cycleTarget();
+    }
+
+    this.tractorOn = false;
+    this.shockOn = false;
+    const hp = lo.current();
+    if (!kind || hp === undefined) {
+      if (input.pressed('fire')) this.say('NOTHING FITTED');
+      return;
+    }
+    const tap = input.pressed('fire');
+    const hold = input.down('fire');
+    if (!game.ship.hardpointAlive[hp]) {
+      if (tap) this.say('HARDPOINT DESTROYED');
+      return;
+    }
+    switch (kind) {
+      case 'pea':
+        if (tap) this.firePea(hp);
+        break;
+      case 'rapid':
+        if (hold) this.fireRapid(hp);
+        break;
+      case 'missile':
+      case 'homing':
+        if (tap) this.fireMissile(kind, hp);
+        break;
+      case 'shockwave':
+        if (hold || tap) this.runShockwave(hp, tap, dt);
+        break;
+      case 'tractor':
+        if (hold) this.runTractor(hp, dt);
+        break;
+    }
+  }
+
+  /** Uses one shot of ammo; false (and a message) if there's none. */
+  private useAmmo(weapon: WeaponKind): boolean {
+    const lo = this.game.loadout;
+    const kind = ammoKind(weapon);
+    if (lo.ammo[kind] <= 0) {
+      this.say('NO AMMO');
+      return false;
+    }
+    lo.ammo[kind]--;
+    return true;
+  }
+
+  private firePea(hp: number): void {
+    const g = tuning.gun;
+    const ship = this.game.ship;
+    const inFlight = this.game.bullets.filter((b) => b.kind === 'pea').length;
+    if (inFlight >= g.maxBullets || !this.useAmmo('pea')) return;
+    const { pos, dir } = this.muzzle(hp);
+    const vel = add(scale(dir, g.bulletSpeed), g.inheritShipVelocity ? ship.vel : vec());
+    this.game.bullets.push({ pos, vel, life: g.bulletLife, damage: g.damage, kind: 'pea' });
+  }
+
+  private fireRapid(hp: number): void {
+    const r = tuning.weapons.rapid;
+    const ship = this.game.ship;
+    if (this.cooldown[hp] > 0 || !this.useAmmo('rapid')) return;
+    this.cooldown[hp] = 1 / r.rate;
+    const { pos, dir } = this.muzzle(hp);
+    const d = rotate(dir, rand(-r.spreadDeg, r.spreadDeg) * DEG);
+    const vel = add(scale(d, r.bulletSpeed), tuning.gun.inheritShipVelocity ? ship.vel : vec());
+    this.game.bullets.push({ pos, vel, life: r.bulletLife, damage: r.damage, kind: 'rapid' });
+  }
+
+  private fireMissile(kind: 'missile' | 'homing', hp: number): void {
+    const t = tuning.weapons[kind];
+    const ship = this.game.ship;
+    if (this.cooldown[hp] > 0) return;
+    const target = kind === 'homing' ? this.homingTarget() : null;
+    if (kind === 'homing' && !target) {
+      this.say('NO TARGET');
+      return;
+    }
+    if (!this.useAmmo(kind)) return;
+    this.cooldown[hp] = t.cooldown;
+    const { pos, dir } = this.muzzle(hp);
+    this.missiles.push({
+      kind,
+      pos,
+      vel: add(ship.vel, scale(dir, t.launchSpeed)),
+      angle: ship.angle,
+      angVel: 0,
+      age: 0,
+      target,
+      thrusting: false,
+    });
+    // Recoil: the launch kicks the ship back (an impulse, so light hulls feel it more).
+    ship.vel = sub(ship.vel, scale(dir, t.recoil / ship.mass));
+    this.game.burst(pos, 10, 120, ['#ffffff', '#ffd25a'], 1, false);
+  }
+
+  /** Shockwave, while FIRE is held: a stream of waves, draining energy. Run it dry and it locks out for a cooldown. */
+  private runShockwave(hp: number, tap: boolean, dt: number): void {
+    const s = tuning.weapons.shockwave;
+    if (this.shockCooldown > 0 || this.shockEnergy <= 0) {
+      if (tap) this.say('RECHARGING');
+      return;
+    }
+    this.shockOn = true;
+    this.shockIdle = 0;
+    this.shockEnergy = Math.max(0, this.shockEnergy - s.drainRate * dt);
+    if (this.shockEnergy <= 0) {
+      this.shockCooldown = s.cooldown;
+      this.say('SHOCKWAVE DRAINED');
+    }
+    this.shockPulse -= dt;
+    if (this.shockPulse > 0) return;
+    this.shockPulse = 1 / s.pulseRate;
+    const { pos, dir } = this.muzzle(hp);
+    this.waves.push({ origin: pos, angle: Math.atan2(dir.y, dir.x), r: 0, hit: new Set(), phase: rand(0, Math.PI * 2) });
+  }
+
+  /** Tractor beam: the nearest fragment inside the narrow beam is pulled in. */
+  private runTractor(hp: number, dt: number): void {
+    const t = tuning.weapons.tractor;
+    const game = this.game;
+    const ship = game.ship;
+    this.tractorOn = true;
+    const { pos, dir } = this.muzzle(hp);
+    let best: (typeof game.fragments)[number] | null = null;
+    let bestD = Infinity;
+    for (const f of game.fragments) {
+      const d = game.space.delta(pos, f.pos);
+      const dist = len(d);
+      if (dist > t.range || dist < 1e-6) continue;
+      if (dot(d, dir) / dist < Math.cos(t.beamDeg * DEG)) continue;
+      if (dist < bestD) [best, bestD] = [f, dist];
+    }
+    if (!best) return;
+    const d = game.space.delta(ship.pos, best.pos);
+    const dist = len(d);
+    const toShip = scale(d, -1 / dist);
+    const rel = sub(best.vel, ship.vel);
+    const sideways = sub(rel, scale(toShip, dot(rel, toShip)));
+    best.vel = add(best.vel, scale(toShip, t.pull * dt));
+    best.vel = sub(best.vel, scale(sideways, Math.min(1, dt * 6)));
+    best.tractor = 1;
+  }
+
+  // ---------- homing targets ----------
+  /** Rocks inside the targeting cone and range, nearest first. */
+  coneTargets(): Asteroid[] {
+    const game = this.game;
+    const ship = game.ship;
+    const t = tuning.weapons.homing;
+    const nose = rotate(vec(1, 0), ship.angle);
+    const cos = Math.cos((t.coneDeg / 2) * DEG);
+    return game.asteroids
+      .map((a) => ({ a, d: game.space.delta(ship.pos, a.pos) }))
+      .filter(({ d }) => {
+        const dist = len(d);
+        return dist > 1e-6 && dist <= t.range && dot(d, nose) / dist >= cos;
+      })
+      .sort((p, q) => len(p.d) - len(q.d))
+      .map(({ a }) => a);
+  }
+
+  private cycleTarget(): void {
+    const list = this.coneTargets();
+    if (list.length === 0) return; // the current lock (if any) holds
+    const i = this.lock ? list.indexOf(this.lock) : -1;
+    this.lock = list[(i + 1) % list.length];
+  }
+
+  /** The locked target, if it still exists. */
+  homingTarget(): Asteroid | null {
+    if (this.lock && !this.game.asteroids.includes(this.lock)) this.lock = null;
+    return this.lock;
+  }
+
+  // ---------- simulation (always runs) ----------
+  update(dt: number): void {
+    // Shockwave energy: after a lock-out, or once it's been off a moment, it fills back up.
+    const s = tuning.weapons.shockwave;
+    this.shockCooldown = Math.max(0, this.shockCooldown - dt);
+    if (!this.shockOn) {
+      this.shockPulse = 0; // the first wave goes out the moment FIRE is pressed
+      this.shockIdle += dt;
+      if (this.shockCooldown <= 0 && this.shockIdle >= s.rechargeDelay)
+        this.shockEnergy = Math.min(s.energyMax, this.shockEnergy + s.rechargeRate * dt);
+    }
+    this.shockOn = false; // set again by updateControls each step it's held
+    this.msgLife = Math.max(0, this.msgLife - dt * 0.8);
+    if (this.lock && !this.game.asteroids.includes(this.lock)) this.lock = null;
+    this.updateMissiles(dt);
+    this.updateWaves(dt);
+    for (const b of this.blasts) b.life -= dt;
+    this.blasts = this.blasts.filter((b) => b.life > 0);
+  }
+
+  private updateMissiles(dt: number): void {
+    const game = this.game;
+    const ms = this.missiles;
+    for (let i = ms.length - 1; i >= 0; i--) {
+      const m = ms[i];
+      const t = tuning.weapons[m.kind];
+      m.age += dt;
+      const nose = rotate(vec(1, 0), m.angle);
+      if (m.kind === 'homing') {
+        const h = tuning.weapons.homing;
+        if (m.target && !game.asteroids.includes(m.target)) m.target = null;
+        const guiding = m.target && m.age < h.lockTime;
+        if (guiding && m.target) {
+          // Steer like a ship: turn the nose to where it needs to accelerate, and burn when it's pointing there.
+          const r = game.space.delta(m.pos, m.target.pos);
+          const rl = Math.max(1e-6, len(r));
+          const rh = scale(r, 1 / rl);
+          const vrel = sub(m.target.vel, m.vel);
+          const vperp = sub(vrel, scale(rh, dot(vrel, rh)));
+          const want = add(scale(rh, h.accel), scale(vperp, 4));
+          const err = wrapAngle(Math.atan2(want.y, want.x) - m.angle);
+          const wantW = clamp(err * 10, -h.maxTurn * DEG, h.maxTurn * DEG);
+          m.angVel += clamp(wantW - m.angVel, -h.turnAccel * DEG * dt, h.turnAccel * DEG * dt);
+          m.thrusting = Math.abs(err) < 35 * DEG;
+        } else m.thrusting = false;
+      } else {
+        m.thrusting = m.age < tuning.weapons.missile.burnTime;
+      }
+      if (m.thrusting) m.vel = add(m.vel, scale(nose, t.accel * dt));
+      m.angle += m.angVel * dt;
+      const before = vec(m.pos.x, m.pos.y);
+      m.pos = add(m.pos, scale(m.vel, dt));
+      game.space.wrap(m.pos);
+      // Exhaust.
+      if (m.thrusting && Math.random() < 50 * dt) {
+        const life = rand(0.2, 0.45);
+        game.particles.push({
+          pos: sub(m.pos, scale(nose, 6)),
+          vel: add(m.vel, scale(rotate(nose, rand(-0.3, 0.3)), -rand(120, 240))),
+          life,
+          maxLife: life,
+          color: m.kind === 'homing' ? '#ff6ad5' : '#ff9a2e',
+          streak: 0,
+          size: 1,
+          burn: false,
+        });
+      }
+      if (m.age >= t.life) {
+        // Out of time: fizzles out harmlessly.
+        game.burst(m.pos, 8, 80, ['#8a8a8a', '#ffd25a'], 1, false);
+        ms.splice(i, 1);
+        continue;
+      }
+      // What it hit, if anything: the station's shield or structure, a rock, a fragment, or your ship.
+      const stop = game.projectileBlocked(before, m.pos);
+      let hit = stop !== null;
+      if (!hit) {
+        for (const a of game.asteroids) {
+          if (!game.pointInBody(a, m.pos, 4)) continue;
+          game.hitAsteroid(a, t.directDamage, m.vel, m.pos);
+          hit = true;
+          break;
+        }
+      }
+      if (!hit) {
+        for (const f of game.fragments) {
+          if (len(game.space.delta(f.pos, m.pos)) > f.radius + 4) continue;
+          game.breakFragment(f);
+          hit = true;
+          break;
+        }
+      }
+      if (!hit && m.age > 0.5 && game.ship.alive && !game.docked && game.pointInBody(game.ship, m.pos, 4)) hit = true;
+      if (hit) {
+        ms.splice(i, 1);
+        this.explode(stop ?? m.pos, t.blastRadius, t.blastDamage, t.blastImpulse, m.kind === 'homing' ? '#ff6ad5' : '#ffb020');
+      }
+    }
+  }
+
+  /** An explosion: damages and shoves rocks, shoves fragments, and jolts (and so damages) your ship. */
+  explode(at: V, radius: number, damage: number, impulse: number, color: string): void {
+    const game = this.game;
+    this.blasts.push({ pos: vec(at.x, at.y), radius, life: 0.5, maxLife: 0.5, color });
+    game.burst(at, 50, radius * 2.5, ['#ffffff', '#fff4b0', color], 1.5, false);
+    game.burst(at, 30, radius * 1.8, ['#ff9a2e'], 2, true);
+    game.shake = Math.min(1.5, game.shake + radius / 400);
+    const reach = (b: { pos: V; radius: number }) => {
+      if (!game.sameSideOfShield(at, b.pos)) return null;
+      const d = game.space.delta(at, b.pos);
+      const dist = len(d);
+      const f = 1 - Math.max(0, dist - b.radius * 0.5) / radius;
+      if (f <= 0) return null;
+      return { dir: dist > 1e-6 ? scale(d, 1 / dist) : rotate(vec(1, 0), rand(0, Math.PI * 2)), f };
+    };
+    for (const a of [...game.asteroids]) {
+      const r = reach(a);
+      if (!r) continue;
+      a.vel = add(a.vel, scale(r.dir, (impulse * r.f) / a.mass));
+      game.hitAsteroid(a, damage * r.f, scale(r.dir, 300), a.pos);
+    }
+    for (const f of game.fragments) {
+      const r = reach(f);
+      if (r) f.vel = add(f.vel, scale(r.dir, (impulse * r.f) / f.mass));
+    }
+    const ship = game.ship;
+    if (ship.alive && !game.docked) {
+      const r = reach(ship);
+      if (r) {
+        const jolt = (impulse * r.f) / ship.mass;
+        ship.vel = add(ship.vel, scale(r.dir, jolt));
+        game.damageShip(jolt * tuning.shield.damageScale, rotate(scale(r.dir, -ship.radius), -ship.angle), true);
+      }
+    }
+  }
+
+  private updateWaves(dt: number): void {
+    const game = this.game;
+    const s = tuning.weapons.shockwave;
+    const cos = Math.cos((s.coneDeg / 2) * DEG);
+    for (const w of this.waves) {
+      w.r += s.speed * dt;
+      const dir = rotate(vec(1, 0), w.angle);
+      const touch = (b: { pos: V; radius: number; vel: V; mass: number }) => {
+        if (w.hit.has(b) || !game.sameSideOfShield(w.origin, b.pos)) return 0;
+        const d = game.space.delta(w.origin, b.pos);
+        const dist = len(d);
+        if (dist > 1e-6 && dot(d, dir) / dist < cos) return 0;
+        const front = Math.max(0, dist - b.radius * 0.6);
+        if (front > w.r || front > s.range) return 0;
+        w.hit.add(b);
+        const f = 1 - front / s.range;
+        const push = dist > 1e-6 ? scale(d, 1 / dist) : dir;
+        b.vel = add(b.vel, scale(push, (s.impulse * f) / b.mass));
+        return f;
+      };
+      for (const a of [...game.asteroids]) {
+        const f = touch(a);
+        if (f > 0) game.hitAsteroid(a, s.damage * f, scale(dir, 300), a.pos);
+      }
+      for (const fr of game.fragments) touch(fr);
+    }
+    this.waves = this.waves.filter((w) => w.r < s.range);
+  }
+}

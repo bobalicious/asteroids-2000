@@ -3,7 +3,8 @@
 
 import { type V, add, clamp, clampLen, len, rotate, scale, sub, vec } from '../core/vec';
 import { MINERALS } from '../data/minerals';
-import type { ColorRole } from '../data/shipDef';
+import { type ColorRole, SHIP_SCALE } from '../data/shipDef';
+import { WEAPONS, ammoKind } from '../data/weapons';
 import type { Asteroid, Game } from '../sim/game';
 import type { Ship } from '../sim/ship';
 import { CAPSULE_AFT, CAPSULE_FWD, NODE_R, PANELS, PORT_DIST, TRUSS } from '../sim/station';
@@ -343,14 +344,17 @@ export class Renderer {
       this.stroke(ctx, this.bodyPts(s, d.shape, d.angle, 0.4 + 0.6 * f), true, f > 0.5 ? PALETTE.rock : '#ff7a1a', 1.8, Math.min(1, f * 2));
     }
 
-    // Bullets: short bright streaks.
+    // Bullets: short bright streaks (the rapid pea shooter's are thinner and greener).
     for (const b of game.bullets) {
       const p = this.toScreen(game, b.pos);
       if (!this.onScreen(p, 0)) continue;
-      const tail = add(p, scale(b.vel, -0.018 * this.zoom));
-      this.stroke(ctx, [p, tail], false, '#ffffff', 2.2);
-      this.stroke(ctx, [p, tail], false, PALETTE.hull, 4, 0.35);
+      const rapid = b.kind === 'rapid';
+      const tail = add(p, scale(b.vel, (rapid ? -0.012 : -0.018) * this.zoom));
+      this.stroke(ctx, [p, tail], false, '#ffffff', rapid ? 1.5 : 2.2);
+      this.stroke(ctx, [p, tail], false, rapid ? '#46ff9a' : PALETTE.hull, rapid ? 3 : 4, 0.35);
     }
+
+    this.drawWeaponEffects(game);
 
     if (ship.alive) {
       this.drawTractor(game);
@@ -523,6 +527,85 @@ export class Renderer {
     }
   }
 
+  /** Missiles, explosion rings, shockwave fronts, the fitted tractor beam, and homing target boxes. */
+  private drawWeaponEffects(game: Game): void {
+    const ctx = this.sctx;
+    const w = game.weapons;
+    const z = this.zoom;
+    // Missiles: a small dart with a visible engine flame while it's burning.
+    for (const m of w.missiles) {
+      const s = this.toScreen(game, m.pos);
+      if (!this.onScreen(s, 20)) continue;
+      const homing = m.kind === 'homing';
+      const L = homing ? 7 : 9;
+      const body = [vec(L, 0), vec(-L * 0.6, -L * 0.35), vec(-L * 0.4, 0), vec(-L * 0.6, L * 0.35)];
+      this.stroke(ctx, this.bodyPts(s, body, m.angle), true, homing ? '#ff9ae0' : '#ffffff', 1.4);
+      if (m.thrusting) {
+        const back = rotate(vec(-L * 0.5, 0), m.angle);
+        const tip = rotate(vec(-L * (1.6 + Math.random() * 0.8), 0), m.angle);
+        this.stroke(ctx, [add(s, scale(back, z)), add(s, scale(tip, z))], false, homing ? '#ff6ad5' : '#ff9a2e', 3, 0.8);
+        this.stroke(ctx, [add(s, scale(back, z)), add(s, scale(tip, z * 0.6))], false, '#fff4b0', 1.4, 0.9);
+      }
+    }
+    // Explosion rings.
+    for (const b of w.blasts) {
+      const s = this.toScreen(game, b.pos);
+      const f = b.life / b.maxLife;
+      const r = b.radius * (1 - f * f) * z;
+      const ring = Array.from({ length: 36 }, (_, i) => add(s, scale(vec(Math.cos((i / 36) * Math.PI * 2), Math.sin((i / 36) * Math.PI * 2)), r)));
+      this.stroke(ctx, ring, true, b.color, 1 + 3 * f, f);
+      this.stroke(ctx, ring.map((p) => add(s, scale(sub(p, s), 0.8))), true, '#ffffff', 1, f * 0.6);
+    }
+    // Shockwave fronts: rippling arcs that grow out across the cone, wobbling more and fading towards full range.
+    const sw = tuning.weapons.shockwave;
+    for (const wave of w.waves) {
+      const s = this.toScreen(game, wave.origin);
+      const f = Math.max(0, 1 - wave.r / sw.range);
+      const half = (sw.coneDeg / 2) * (Math.PI / 180);
+      const N = 40;
+      for (const [k, a, col] of [[1, 1, '#9fe8ff'], [0.9, 0.55, '#ffffff'], [0.78, 0.3, '#5fb8ff']] as const) {
+        const r0 = wave.r * k;
+        const amp = (4 + wave.r * 0.04) * (0.4 + 0.6 * (1 - f));
+        const arc = Array.from({ length: N + 1 }, (_, i) => {
+          const u = i / N;
+          // Taper the ripple to nothing at the cone's edges so the arc ends softly.
+          const ripple = amp * Math.sin(u * Math.PI) * Math.sin(u * 14 + wave.phase + game.time * 18 + k * 3);
+          return add(s, scale(rotate(vec(1, 0), wave.angle - half + 2 * half * u), (r0 + ripple) * z));
+        });
+        this.stroke(ctx, arc, false, col, 2.5 * f + 0.5, f * a);
+      }
+    }
+    if (!game.ship.alive || game.docked) return;
+    const kind = w.selectedKind();
+    // Tractor beam, while held: a narrow cone of light from the emitter.
+    if (w.tractorOn) {
+      const t = tuning.weapons.tractor;
+      const hp = game.loadout.current();
+      if (hp !== undefined) {
+        const { pos, dir } = w.muzzle(hp);
+        const s = this.toScreen(game, pos);
+        const a = Math.atan2(dir.y, dir.x);
+        const half = t.beamDeg * (Math.PI / 180);
+        const edge = (sgn: number) => add(s, scale(rotate(vec(1, 0), a + sgn * half), t.range * z));
+        const shimmer = 0.15 + 0.08 * Math.sin(game.time * 30);
+        this.stroke(ctx, [s, edge(1)], false, '#7fe9ff', 1, shimmer);
+        this.stroke(ctx, [s, edge(-1)], false, '#7fe9ff', 1, shimmer);
+      }
+    }
+    // Homing: a box on the locked target.
+    const target = kind === 'homing' ? w.homingTarget() : null;
+    if (target) {
+      const p = this.toScreen(game, target.pos);
+      const r = (target.radius + 14) * z;
+      const c = r * 0.35;
+      const pulse = 0.7 + 0.3 * Math.sin(game.time * 10);
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const corner = add(p, vec(sx * r, sy * r));
+        this.stroke(ctx, [add(corner, vec(-sx * c, 0)), corner, add(corner, vec(0, -sy * c))], false, '#ff6ad5', 2.2, pulse);
+      }
+    }
+  }
+
   /** Tractor beam: a shimmering cone from the ship to each fragment being pulled in. */
   private drawTractor(game: Game): void {
     const ctx = this.sctx;
@@ -593,6 +676,15 @@ export class Renderer {
       if (sh.engine !== undefined && !ship.engineAlive[sh.engine]) continue;
       this.stroke(ctx, this.bodyPts(s, sh.pts, ship.angle), sh.closed, PALETTE[sh.color], 1.3);
     }
+    // Whatever is fitted on each working hardpoint.
+    ship.hardpoints.forEach((h, i) => {
+      const kind = game.loadout.kindOn(i);
+      if (!kind || !ship.hardpointAlive[i]) return;
+      for (const part of WEAPONS[kind].shape) {
+        const pts = part.pts.map(([x, y]) => add(h, vec(x * SHIP_SCALE, y * SHIP_SCALE)));
+        this.stroke(ctx, this.bodyPts(s, pts, ship.angle), !!part.closed, PALETTE.weapon, 1.2);
+      }
+    });
 
     if (ship.shieldStorm > 0) this.drawStorm(ship, s);
 
@@ -792,9 +884,51 @@ export class Renderer {
     line(`SPIN   ${fmt(ship.angVel * DEG)} deg/s`);
     line(`ROCKS  ${fmt(game.asteroids.length)}`);
     line(`CREDS  ${fmt(game.credits)}`, PALETTE.gold);
-    const ammo = ship.ammo;
-    const flash = game.noAmmoFlash > 0 && Math.floor(game.time * 8) % 2 === 0;
-    line(ammo > 0 ? `AMMO   ${fmt(ammo)}` : `AMMO   ${fmt(0)}  NO AMMO`, ammo === 0 ? (flash ? '#ffffff' : PALETTE.warn) : ammo < 20 ? PALETTE.warn : PALETTE.hud);
+    // Weapons: one line per fitted hardpoint; > marks the one FIRE uses.
+    y += lh * 0.3;
+    const lo = game.loadout;
+    const active = lo.active();
+    if (active.length === 0) line('NO WEAPONS FITTED', PALETTE.hudDim);
+    active.forEach((hp, i) => {
+      const kind = lo.kindOn(hp)!;
+      const def = WEAPONS[kind];
+      const sel = i === lo.selected;
+      const dead = !ship.hardpointAlive[hp];
+      const ammo = lo.ammo[ammoKind(kind)];
+      const wp = game.weapons;
+      let status = '';
+      if (dead) status = 'DESTROYED';
+      else if (def.ammo) status = `${ammo}`;
+      else if (kind === 'shockwave' && wp.shockCooldown > 0) status = `LOCKED ${Math.ceil(wp.shockCooldown)}`;
+      const low = def.ammo && ammo === 0;
+      const color = dead || low ? PALETTE.warn : sel ? '#ffffff' : PALETTE.hudDim;
+      const lineY = y;
+      const text = `${sel ? '>' : ' '} ${def.short.padEnd(12)} ${status}`;
+      line(text, color);
+      // The shockwave's energy bar, after its name.
+      if (kind === 'shockwave' && !dead) {
+        const sw = tuning.weapons.shockwave;
+        const frac = Math.max(0, wp.shockEnergy / sw.energyMax);
+        const bx = pad + this.ctx.measureText(text.trimEnd()).width + 8 * dpr; // font still set by line()
+        const bwid = 80 * dpr;
+        const bh = 6 * dpr;
+        const by = lineY + 4 * dpr;
+        const c = wp.shockCooldown > 0 ? PALETTE.warn : '#9fe8ff';
+        this.ctx.strokeStyle = c;
+        this.ctx.lineWidth = dpr;
+        this.ctx.globalAlpha = sel ? 1 : 0.6;
+        this.ctx.strokeRect(bx, by, bwid, bh);
+        this.ctx.fillStyle = c;
+        this.ctx.fillRect(bx, by, bwid * frac, bh);
+        this.ctx.globalAlpha = 1;
+      }
+    });
+    if (game.weapons.msgLife > 0) {
+      const on = Math.floor(game.time * 8) % 2 === 0 || game.weapons.msgLife < 0.5;
+      this.ctx.globalAlpha = Math.min(1, game.weapons.msgLife * 2);
+      line(`  ${game.weapons.msg}`, on ? '#ffffff' : PALETTE.warn);
+      this.ctx.globalAlpha = 1;
+    }
 
     // Shield and hull bars. The hull bar is a quarter the length: it holds a quarter as much.
     y += lh * 0.3;
@@ -837,6 +971,8 @@ export class Renderer {
         'A / D       ROTATE',
         'Q / E       STRAFE',
         'SPACE       FIRE',
+        'TAB         NEXT WEAPON',
+        'L-SHIFT     NEXT TARGET (HOMING)',
         ...(ui.dev
           ? ['Z           ZERO MOTION (DEV)', '`           DEV PANEL: TUNING', 'T           TELEPORT TO STATION (DEV PANEL OPEN)', 'C           +100 CREDS (DEV PANEL OPEN)', 'X           DESTROY A RANDOM ENGINE (DEV PANEL OPEN)']
           : []),

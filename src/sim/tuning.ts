@@ -13,9 +13,6 @@ export const tuning = {
   gun: {
     /** Damage per pea-shooter shot. */
     damage: 1,
-    /** 'tap' = one shot per key press; 'auto' = hold to fire at autoRate. */
-    fireMode: 'tap' as 'tap' | 'auto',
-    autoRate: 8,
     bulletSpeed: 750,
     /** Seconds before a bullet fizzles out (range = speed × life). */
     bulletLife: 1.1,
@@ -24,6 +21,83 @@ export const tuning = {
     inheritShipVelocity: true,
     /** Shots you start with. Each shot uses one; buy more at a station's armoury. */
     ammoStart: 100,
+  },
+  /**
+   * The other hardpoint items (DESIGN §6). All numbers are placeholders. Damage is against asteroid
+   * hit points (a large rock has 3); impulses are mass × wu/s, so light things fly and heavy ones barely move.
+   * Prices are creds at a station's Armoury; ammo is bought in packs.
+   */
+  weapons: {
+    /** A spare pea shooter (e.g. for a second hardpoint). The pea shooter itself is tuned under `gun`. */
+    peaPrice: 60,
+    rapid: { price: 250, damage: 0.5, rate: 10, bulletSpeed: 900, bulletLife: 0.8, spreadDeg: 2 },
+    missile: {
+      price: 300,
+      /** Fired at this speed on top of the ship's velocity, then its own engine accelerates it. */
+      launchSpeed: 80,
+      accel: 700,
+      burnTime: 1.5,
+      life: 4,
+      /** Damage to the rock it hits, on top of the blast. */
+      directDamage: 4,
+      blastRadius: 170,
+      /** Damage and push at the centre of the blast, falling to 0 at the edge. Hurts your ship too. */
+      blastDamage: 5,
+      blastImpulse: 1500,
+      /** Kick back on the ship per launch (an impulse: lighter ships get kicked harder). */
+      recoil: 300,
+      cooldown: 0.6,
+      ammoPack: 5,
+      ammoPrice: 25,
+    },
+    homing: {
+      price: 500,
+      launchSpeed: 60,
+      accel: 600,
+      /** Turning works like the ship's: the missile spins up and down under its own thrusters (deg/s², deg/s). */
+      turnAccel: 1400,
+      maxTurn: 360,
+      /** Seconds of guidance (and engine) before it loses its lock and coasts. */
+      lockTime: 3.5,
+      life: 6,
+      directDamage: 2,
+      blastRadius: 90,
+      blastDamage: 3,
+      blastImpulse: 600,
+      recoil: 150,
+      cooldown: 0.5,
+      /** Targets can be picked inside this cone ahead of the nose (degrees, total) and range (wu). */
+      coneDeg: 30,
+      range: 1800,
+      ammoPack: 4,
+      ammoPrice: 40,
+    },
+    shockwave: {
+      price: 400,
+      /** Cone (degrees, total) and reach (wu) of each wave. */
+      coneDeg: 60,
+      range: 700,
+      /** How fast a wave front travels (wu/s). */
+      speed: 1400,
+      /** Waves per second while FIRE is held. */
+      pulseRate: 8,
+      /** Damage and push of each wave at point-blank, falling to 0 at full range. */
+      damage: 0.5,
+      impulse: 700,
+      /** Energy: drains while held (per s); runs dry → locked out for `cooldown` s; refills (per s) once it's been off `rechargeDelay` s. */
+      energyMax: 100,
+      drainRate: 40,
+      rechargeRate: 35,
+      rechargeDelay: 0.4,
+      cooldown: 3,
+    },
+    tractor: {
+      price: 200,
+      /** Narrow beam: half-width (degrees) and reach (wu). */
+      beamDeg: 8,
+      range: 900,
+      pull: 1400,
+    },
   },
   asteroids: {
     count: 99,
@@ -81,6 +155,8 @@ export const tuning = {
     /** Armoury: creds for a pack of shots, and shots per pack. */
     ammoPrice: 5,
     ammoPack: 50,
+    /** Repair bay: rebuilding a destroyed hardpoint (placeholder). */
+    hardpointRepairCost: 15,
     /** Repair bay: creds per point of hull damage repaired (2 keeps a Class 2 full rebuild at 100). */
     hullRepairPerPoint: 2,
     /** Repair bay: rebuilding a destroyed main engine / manoeuvring jet (retros and side jets). */

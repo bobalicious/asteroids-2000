@@ -1,0 +1,104 @@
+// What the player owns and has fitted (DESIGN §5.11): items bought at the Armoury are kept in storage;
+// any of them can be fitted to the hull's hardpoints at a station. In flight you cycle between the fitted hardpoints.
+
+import type { WeaponKind } from '../data/weapons';
+import { tuning } from './tuning';
+
+export interface Item {
+  id: number;
+  kind: WeaponKind;
+}
+
+export class Loadout {
+  /** Everything owned, fitted or in storage. */
+  items: Item[] = [];
+  /** Item id fitted on each hardpoint (null = empty). */
+  fitted: (number | null)[] = [];
+  /** Ammo by weapon, keyed by ammoKind (the rapid pea shooter draws on 'pea'). */
+  ammo: Record<WeaponKind, number> = { pea: 0, rapid: 0, missile: 0, homing: 0, shockwave: 0, tractor: 0 };
+  /** Index into active(): the hardpoint FIRE uses. */
+  selected = 0;
+  private nextId = 1;
+
+  /** A new game: one pea shooter, fitted to the first hardpoint, with the starting ammo. */
+  reset(hardpoints: number): void {
+    this.items = [];
+    this.nextId = 1;
+    this.fitted = Array.from({ length: hardpoints }, () => null);
+    const pea = this.add('pea');
+    this.fitted[0] = pea.id;
+    this.ammo = { pea: tuning.gun.ammoStart, rapid: 0, missile: 0, homing: 0, shockwave: 0, tractor: 0 };
+    this.selected = 0;
+  }
+
+  add(kind: WeaponKind): Item {
+    const it = { id: this.nextId++, kind };
+    this.items.push(it);
+    return it;
+  }
+
+  /** A new hull: keep what fits (from the first hardpoint on); the rest goes back into storage. */
+  setHardpointCount(n: number): void {
+    this.fitted = Array.from({ length: n }, (_, i) => this.fitted[i] ?? null);
+    this.selected = 0;
+  }
+
+  item(id: number | null): Item | undefined {
+    return id === null ? undefined : this.items.find((it) => it.id === id);
+  }
+
+  kindOn(hp: number): WeaponKind | undefined {
+    return this.item(this.fitted[hp] ?? null)?.kind;
+  }
+
+  owned(kind: WeaponKind): number {
+    return this.items.filter((it) => it.kind === kind).length;
+  }
+
+  /** Items in storage (not fitted anywhere). */
+  stored(): Item[] {
+    return this.items.filter((it) => !this.fitted.includes(it.id));
+  }
+
+  /** What hardpoint `hp` can be switched to, in order: empty, then one of each kind you have in storage. */
+  private options(hp: number): (number | null)[] {
+    const out: (number | null)[] = [null];
+    const seen = new Set<WeaponKind>();
+    const cur = this.item(this.fitted[hp] ?? null);
+    for (const it of [...(cur ? [cur] : []), ...this.stored()].sort((a, b) => order(a.kind) - order(b.kind))) {
+      if (seen.has(it.kind)) continue;
+      seen.add(it.kind);
+      out.push(it === cur ? cur.id : it.id);
+    }
+    return out;
+  }
+
+  /** Station: switch hardpoint `hp` to the next thing you own (or empty). */
+  cycleFit(hp: number): void {
+    const opts = this.options(hp);
+    const cur = this.fitted[hp] ?? null;
+    const i = opts.indexOf(cur);
+    this.fitted[hp] = opts[(i + 1) % opts.length];
+    this.selected = 0;
+  }
+
+  /** Fitted hardpoints, in order: what TAB cycles between. */
+  active(): number[] {
+    return this.fitted.flatMap((id, i) => (id === null ? [] : [i]));
+  }
+
+  /** The selected hardpoint, or undefined if nothing is fitted. */
+  current(): number | undefined {
+    const a = this.active();
+    if (a.length === 0) return undefined;
+    if (this.selected >= a.length) this.selected = 0;
+    return a[this.selected];
+  }
+
+  cycleSelected(): void {
+    const n = this.active().length;
+    this.selected = n ? (this.selected + 1) % n : 0;
+  }
+}
+
+const order = (k: WeaponKind) => ['pea', 'rapid', 'missile', 'homing', 'shockwave', 'tractor'].indexOf(k);

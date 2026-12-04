@@ -8,7 +8,10 @@ import { type Body, boundingRadius, worldVerts } from './body';
 import { updateFlight } from './flight';
 import { MINERALS, type MineralType, mineralShape } from '../data/minerals';
 import { HULLS, STARTER_HULL } from '../data/hulls';
+import { WEAPONS, type WeaponKind } from '../data/weapons';
+import { Loadout } from './loadout';
 import { Ship } from './ship';
+import { Weapons } from './weapons';
 import { PORT_DIST, Station } from './station';
 import { tuning } from './tuning';
 
@@ -27,6 +30,8 @@ export interface Bullet {
   pos: V;
   vel: V;
   life: number;
+  damage: number;
+  kind: 'pea' | 'rapid';
 }
 
 export interface Particle {
@@ -135,6 +140,10 @@ export class Game {
   fragments: Fragment[] = [];
   pickups: Pickup[] = [];
   lossAlerts: LossAlert[] = [];
+  /** What you own and have fitted (DESIGN §5.11). */
+  loadout = new Loadout();
+  /** Firing, missiles, shockwaves, the tractor beam. */
+  weapons = new Weapons(this);
   credits = 0;
   /** Fragments collected, per type. */
   collected = [0, 0, 0];
@@ -148,8 +157,6 @@ export class Game {
   get autoDocking(): boolean {
     return this.autoDock > 0;
   }
-  /** Flashes when you try to fire with no ammo, 1 → 0. */
-  noAmmoFlash = 0;
   /** "Approach slowly" warning strength, 0..1: heading for the station's shield too fast to pass through. */
   approachWarning = 0;
   /** Whether the ship is inside the station's shield (it can always leave; entering needs a slow approach). */
@@ -181,7 +188,8 @@ export class Game {
     ship.angVel = 0;
     ship.angle = -Math.PI / 2;
     ship.repair();
-    ship.ammo = tuning.gun.ammoStart;
+    this.loadout.reset(ship.hardpoints.length);
+    this.weapons.reset();
     ship.nozzleLevels.fill(0);
     this.touching.clear();
     this.shake = 0;
@@ -233,7 +241,7 @@ export class Game {
     const free = ship.alive && !this.docked;
     if (free && !this.autoDock) {
       updateFlight(ship, input, dt);
-      this.updateGun(input, dt);
+      this.weapons.updateControls(input, dt);
     } else if (free) this.autopilot(dt);
 
     const bodies: Body[] = [...(free ? [ship] : []), ...this.asteroids, ...this.fragments];
@@ -259,6 +267,7 @@ export class Game {
 
     for (const a of this.asteroids) a.hitFlash = Math.max(0, a.hitFlash - dt * 4);
     this.updateBullets(dt);
+    this.weapons.update(dt);
     this.updateFragments(dt);
 
     // Shields regenerate after a pause.
@@ -276,27 +285,53 @@ export class Game {
     this.updateDebris(dt);
     this.updateParticles(dt);
     this.shake = Math.max(0, this.shake - dt * 2.5);
-    this.noAmmoFlash = Math.max(0, this.noAmmoFlash - dt * 1.5);
   }
 
-  // ---------- gun ----------
-  private updateGun(input: Input, dt: number): void {
-    const g = tuning.gun;
-    const ship = this.ship;
-    ship.fireCooldown = Math.max(0, ship.fireCooldown - dt);
-    const wantsFire = g.fireMode === 'tap' ? input.pressed('fire') : input.down('fire') && ship.fireCooldown === 0;
-    if (!wantsFire || this.bullets.length >= g.maxBullets) return;
-    ship.fireCooldown = 1 / g.autoRate;
-    if (ship.ammo <= 0) {
-      this.noAmmoFlash = 1;
-      return;
+  // ---------- projectiles ----------
+  /**
+   * A projectile moving from `before` to `after`: the station's shield stops it (either way through,
+   * with the shield's reaction), and so does the station's structure. Returns where it stopped, or null.
+   */
+  projectileBlocked(before: V, after: V): V | null {
+    const st = this.station;
+    const d0 = len(this.space.delta(st.pos, before));
+    const d = this.space.delta(st.pos, after);
+    const d1 = len(d);
+    const R = st.shieldRadius;
+    if (d0 >= R !== d1 >= R) {
+      const n = scale(d, 1 / Math.max(1e-6, d1));
+      const at = add(st.pos, scale(n, R));
+      this.space.wrap(at);
+      st.react(n, 0.3);
+      this.burst(at, 14, 160, ['#e8b0ff', '#ffffff'], 1.1, false);
+      return at;
     }
-    ship.ammo--;
-    const dir = rotate(vec(1, 0), ship.angle);
-    const pos = add(ship.pos, rotate(ship.muzzle, ship.angle));
-    this.space.wrap(pos);
-    const vel = add(scale(dir, g.bulletSpeed), g.inheritShipVelocity ? ship.vel : vec());
-    this.bullets.push({ pos, vel, life: g.bulletLife });
+    if (d1 < st.extent) {
+      for (const part of st.parts) {
+        if (insideConvex(part.collider, rotate(d, -st.angle))) {
+          this.burst(after, 10, 140, ['#ffffff', '#ffd25a'], 1, false);
+          return vec(after.x, after.y);
+        }
+      }
+    }
+    return null;
+  }
+
+  /** Is world point `p` inside body `b`'s outline (grown by `pad` wu)? */
+  pointInBody(b: Body, p: V, pad = 0): boolean {
+    const d = this.space.delta(b.pos, p);
+    const dist = len(d);
+    if (dist > b.radius + pad) return false;
+    if (dist < pad) return true;
+    const local = rotate(d, -b.angle);
+    return insideConvex(b.collider, pad > 0 ? scale(local, Math.max(0, dist - pad) / dist) : local);
+  }
+
+  /** Are two points on the same side of the station's shield? (Blasts and waves don't cross it.) */
+  sameSideOfShield(a: V, b: V): boolean {
+    const st = this.station;
+    const R = st.shieldRadius;
+    return len(this.space.delta(st.pos, a)) < R === len(this.space.delta(st.pos, b)) < R;
   }
 
   private updateBullets(dt: number): void {
@@ -304,63 +339,49 @@ export class Game {
     for (let i = bs.length - 1; i >= 0; i--) {
       const b = bs[i];
       b.life -= dt;
-      const st = this.station;
-      const before = len(this.space.delta(st.pos, b.pos));
+      const before = vec(b.pos.x, b.pos.y);
       b.pos.x += b.vel.x * dt;
       b.pos.y += b.vel.y * dt;
       this.space.wrap(b.pos);
-      let hit = b.life <= 0;
+      let hit = b.life <= 0 || this.projectileBlocked(before, b.pos) !== null;
       if (!hit) {
-        // The station's shield stops bullets, either way through, and reacts like any other hit.
-        const d = this.space.delta(st.pos, b.pos);
-        const after = len(d);
-        const R = st.shieldRadius;
-        if (before >= R !== after >= R) {
-          const n = scale(d, 1 / Math.max(1e-6, after));
-          const at = add(st.pos, scale(n, R));
-          st.react(n, 0.3);
-          this.burst(at, 14, 160, ['#e8b0ff', '#ffffff'], 1.1, false);
-          hit = true;
-        } else if (after < st.extent) {
-          // ...and the structure stops them too.
-          for (const part of st.parts) {
-            if (insideConvex(part.collider, rotate(d, -st.angle))) {
-              this.burst(b.pos, 10, 140, ['#ffffff', '#ffd25a'], 1, false);
-              hit = true;
-              break;
-            }
-          }
-        }
-      }
-      if (!hit) {
-        for (let j = 0; j < this.asteroids.length; j++) {
-          const a = this.asteroids[j];
-          const d = this.space.delta(a.pos, b.pos);
-          if (len(d) > a.radius) continue;
-          if (!insideConvex(a.collider, rotate(d, -a.angle))) continue;
-          a.hp -= tuning.gun.damage;
-          if (a.hp <= 0) this.destroyAsteroid(j, b.vel);
-          else {
-            // Chipped, not broken: sparks off the surface and a flash.
-            a.hitFlash = 1;
-            this.burst(b.pos, 16, 220, ['#ffffff', '#fff4b0', '#ffd25a'], 1, false);
-          }
+        for (const a of this.asteroids) {
+          if (!this.pointInBody(a, b.pos)) continue;
+          this.hitAsteroid(a, b.damage, b.vel, b.pos);
           hit = true;
           break;
         }
-        if (!hit) {
-          for (let j = 0; j < this.fragments.length; j++) {
-            const f = this.fragments[j];
-            if (len(this.space.delta(f.pos, b.pos)) > f.radius) continue;
-            this.fragments.splice(j, 1);
-            this.explode(f.pos, f.vel, f.radius, 2);
-            hit = true;
-            break;
-          }
+      }
+      if (!hit) {
+        for (const f of this.fragments) {
+          if (len(this.space.delta(f.pos, b.pos)) > f.radius) continue;
+          this.breakFragment(f);
+          hit = true;
+          break;
         }
       }
       if (hit) bs.splice(i, 1);
     }
+  }
+
+  /** Damage a rock: it splits / is destroyed once its hit points run out, otherwise it flashes and sparks. */
+  hitAsteroid(a: Asteroid, damage: number, hitVel: V, at: V): void {
+    const i = this.asteroids.indexOf(a);
+    if (i < 0 || damage <= 0) return;
+    a.hp -= damage;
+    if (a.hp <= 1e-6) this.destroyAsteroid(i, hitVel);
+    else {
+      a.hitFlash = 1;
+      this.burst(at, 16, 220, ['#ffffff', '#fff4b0', '#ffd25a'], 1, false);
+    }
+  }
+
+  /** A fragment shot or blown up directly: it's destroyed (no creds). */
+  breakFragment(f: Fragment): void {
+    const i = this.fragments.indexOf(f);
+    if (i < 0) return;
+    this.fragments.splice(i, 1);
+    this.explode(f.pos, f.vel, f.radius, 2);
   }
 
   private destroyAsteroid(index: number, hitVel: V): void {
@@ -561,12 +582,42 @@ export class Game {
   }
 
   // ---------- station services ----------
-  /** Armoury: buy a pack of shots. Returns false if you can't afford it. */
-  buyAmmo(): boolean {
-    const t = tuning.station;
-    if (this.credits < t.ammoPrice) return false;
-    this.credits -= t.ammoPrice;
-    this.ship.ammo += t.ammoPack;
+  /** Armoury: price and pack size of a weapon's ammo (the rapid pea shooter's is the pea shooter's: see ammoKind). */
+  ammoOffer(kind: WeaponKind): { price: number; pack: number } | null {
+    const w = tuning.weapons;
+    if (kind === 'pea') return { price: tuning.station.ammoPrice, pack: tuning.station.ammoPack };
+    if (kind === 'missile' || kind === 'homing') return { price: w[kind].ammoPrice, pack: w[kind].ammoPack };
+    return null;
+  }
+
+  /** Armoury: buy a pack of ammo for `kind`. Returns false if you can't afford it. */
+  buyAmmo(kind: WeaponKind = 'pea'): boolean {
+    const o = this.ammoOffer(kind);
+    if (!o || this.credits < o.price) return false;
+    this.credits -= o.price;
+    this.loadout.ammo[kind] += o.pack;
+    return true;
+  }
+
+  weaponPrice(kind: WeaponKind): number {
+    return kind === 'pea' ? tuning.weapons.peaPrice : tuning.weapons[kind].price;
+  }
+
+  /** Armoury: buy a weapon or equipment; it goes into storage, ready to fit. */
+  buyWeapon(kind: WeaponKind): boolean {
+    const price = this.weaponPrice(kind);
+    if (this.credits < price) return false;
+    this.credits -= price;
+    this.loadout.add(kind);
+    return true;
+  }
+
+  /** Repair bay: rebuild destroyed hardpoint i. */
+  repairHardpoint(i: number): boolean {
+    const cost = tuning.station.hardpointRepairCost;
+    if (this.ship.hardpointAlive[i] || this.credits < cost) return false;
+    this.credits -= cost;
+    this.ship.hardpointAlive[i] = true;
     return true;
   }
 
@@ -576,6 +627,7 @@ export class Game {
     if (!def || def === this.ship.hullDef || this.credits < def.price) return false;
     this.credits -= def.price;
     this.ship.setHull(def);
+    this.loadout.setHardpointCount(this.ship.hardpoints.length);
     this.ship.shield = tuning.shield.max;
     if (this.docked) this.ship.pos = add(this.station.pos, scale(this.station.portDir, PORT_DIST + this.ship.noseDist));
     this.space.wrap(this.ship.pos);
@@ -782,44 +834,64 @@ export class Game {
       const other = A === ship ? B : A;
       const dmg = Math.max(0, jolt - tuning.shield.threshold) * tuning.shield.damageScale;
       this.burst(p, clamp(Math.round(speed / 4), 6, 90), speed, ['#ffd25a', '#ffffff', '#4a8cff'], 1.4, false);
-      // Damage can only land once per cooldown, so there's a chance to escape after a hit.
-      if (dmg > 0 && ship.damageCooldown <= 0) {
-        ship.damageCooldown = tuning.shield.hitCooldown;
-        const shieldWasOut = ship.shield <= 0;
-        // The shield soaks what it can; the rest goes into the hull (both can happen in one hit).
-        const absorbed = Math.min(ship.shield, dmg);
-        ship.shield -= absorbed;
-        if (absorbed > 0) ship.shieldStorm = 1;
-        const overflow = dmg - absorbed;
-        if (overflow > 0) ship.hull = Math.max(0, ship.hull - overflow);
-        // A new collision with the shield already out knocks out the engine nearest the contact.
-        if (shieldWasOut && !this.touching.has(other)) this.destroyEngineNear(shipLocal);
-        ship.sinceHit = 0;
-        ship.shieldFlash = 1;
-        this.shake = Math.min(1.5, this.shake + dmg / 25);
-        if (ship.hull <= 0) this.destroyShip();
-      }
+      this.damageShip(dmg, shipLocal, !this.touching.has(other));
     } else if (speed > 30) {
       this.burst(p, clamp(Math.round(speed / 8), 3, 30), speed * 0.6, ['#ffb020', '#ffd25a'], 1.2, false);
     }
   }
 
   // ---------- ship damage ----------
-  /** Destroys the working engine nearest `local` (ship frame), if one is within `reach`. */
+  /**
+   * Damage the ship (DESIGN §5.10): the shield soaks what it can and the rest goes into the hull, once
+   * per damage cooldown. A new hit with the shield already out destroys the part nearest `shipLocal`.
+   */
+  damageShip(dmg: number, shipLocal: V, newHit: boolean): void {
+    const ship = this.ship;
+    if (dmg <= 0 || ship.damageCooldown > 0 || !ship.alive) return;
+    ship.damageCooldown = tuning.shield.hitCooldown;
+    const shieldWasOut = ship.shield <= 0;
+    const absorbed = Math.min(ship.shield, dmg);
+    ship.shield -= absorbed;
+    if (absorbed > 0) ship.shieldStorm = 1;
+    const overflow = dmg - absorbed;
+    if (overflow > 0) ship.hull = Math.max(0, ship.hull - overflow);
+    if (shieldWasOut && newHit) this.destroyEngineNear(shipLocal);
+    ship.sinceHit = 0;
+    ship.shieldFlash = 1;
+    this.shake = Math.min(1.5, this.shake + dmg / 25);
+    if (ship.hull <= 0) this.destroyShip();
+  }
+
+  /** Destroys the working engine or hardpoint nearest `local` (ship frame), if one is within `reach`. */
   private destroyEngineNear(local: V, reach = Infinity): boolean {
     const ship = this.ship;
     let best = -1;
     let bestD = Infinity;
+    let bestHp = false;
     ship.nozzles.forEach((n, i) => {
       if (!ship.engineAlive[i]) return;
       const d = len(sub(n.at, local));
-      if (d < bestD && d <= reach) [best, bestD] = [i, d];
+      if (d < bestD && d <= reach) [best, bestD, bestHp] = [i, d, false];
+    });
+    ship.hardpoints.forEach((h, i) => {
+      if (!ship.hardpointAlive[i]) return;
+      const d = len(sub(h, local));
+      if (d < bestD && d <= reach) [best, bestD, bestHp] = [i, d, true];
     });
     if (best < 0) return false;
-    ship.engineAlive[best] = false;
-    ship.nozzleLevels[best] = 0;
-    this.lossAlerts.push({ text: `${ship.nozzles[best].name} DESTROYED`, life: 2, maxLife: 2 });
-    const at = add(ship.pos, rotate(ship.nozzles[best].at, ship.angle));
+    let partAt: V;
+    if (bestHp) {
+      ship.hardpointAlive[best] = false;
+      const kind = this.loadout.kindOn(best);
+      this.lossAlerts.push({ text: `HARDPOINT ${best + 1}${kind ? ` (${WEAPONS[kind].name})` : ''} DESTROYED`, life: 2, maxLife: 2 });
+      partAt = ship.hardpoints[best];
+    } else {
+      ship.engineAlive[best] = false;
+      ship.nozzleLevels[best] = 0;
+      this.lossAlerts.push({ text: `${ship.nozzles[best].name} DESTROYED`, life: 2, maxLife: 2 });
+      partAt = ship.nozzles[best].at;
+    }
+    const at = add(ship.pos, rotate(partAt, ship.angle));
     this.space.wrap(at);
     this.burst(at, 40, 300, ['#ffffff', '#aef6ff', '#39f6ff'], 1.4, false);
     this.burst(at, 30, 220, ['#ff9a2e'], 2, true);

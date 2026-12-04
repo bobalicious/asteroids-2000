@@ -258,6 +258,7 @@ Two distinct options. **Orbit lock on objects** is the more advanced of the two;
   - Each new collision after the shield is out also **destroys the engine nearest the point of contact**.
   - **Damage cooldown [DECIDED]:** after a damaging hit, no further damage (shield, hull or engines) for a short time, so there's a chance to escape.
   - When the hull is at maximum damage the ship is **destroyed: game over**, with a **Restart** button.
+  - **Dying [DECIDED, not in the build yet]:** being destroyed takes you back to the **last station you docked at**, as you were **when you left it**: the same ship and configuration, but with **half the creds** you had then. (The build still does a full restart.)
 - Build notes (implementation choices, change freely):
   - Each thruster nozzle counts as one engine (main, 2 retros, 4 RCS). A destroyed engine disappears from the ship and stops firing.
   - Thrust uses the abstract per-axis model, so a lost engine takes away its share of each axis it served (e.g. losing one retro halves reverse thrust). It doesn't add stray torque.
@@ -277,11 +278,8 @@ Two distinct options. **Orbit lock on objects** is the more advanced of the two;
   - The **pea shooter takes a mount** too [DECIDED].
   - **Using them [DECIDED]:** you **cycle** between the fitted items.
   - **Fitting [DECIDED]:** changed **at a station only**. Everything you've bought is **kept in storage**, and you can fit anything you own, swapping items in and out. That includes what's left over when you move to a hull with fewer mounts.
-  - **Linking mounts [DECIDED]:** link mounts so selecting them fires them together, e.g. two missiles at once.
-    - **Same weapon only.**
-    - Links are set **at the station only**.
-    - **Linked homing missiles** each take a different target: the next one in the cone. With two linked, **two target boxes** show at once.
-  - Not in the build yet.
+  - **No linking [DECIDED]:** mounts can't be linked to fire together. Each fitted mount is selected on its own.
+  - Build notes: in the build. The Armoury lists each hardpoint (ENTER cycles what you own onto it), weapons to buy, and ammo for what you own; its diagram numbers the hardpoints and shows what's fitted. Destroyed hardpoints are repaired in the Repair Bay (15 creds, placeholder). A destroyed hardpoint's item stops working but isn't lost.
 - Build notes (implementation choices, change freely). Names, prices and every number below are placeholders:
 
   | Hull | Price | Mass | Hull | Engines | Thrust / reverse / strafe (wu/s²) | Turn (°/s²) |
@@ -304,29 +302,55 @@ Two distinct options. **Orbit lock on objects** is the more advanced of the two;
 
 ## 6. Weapons
 
-### 6.1 Weapon List **[PROPOSED]**
+### 6.1 Weapons & Equipment **[DECIDED: the list and how each works; numbers are placeholders]**
 
-| Weapon | Behaviour | Character |
-|---|---|---|
-| **Pulse Gun** (starter) | Single fast "pea-shooter" bolts, limited range | Classic, precise |
-| **Rapid Pulse** (upgrade) | Higher fire rate, maybe a slight spread | More DPS, more heat/energy |
-| **Scatter Cone** | Cone-shaped area blast: strong in a tight core, weaker as it spreads wide | Close-range crowd clearing |
-| **Homing Missiles** | Slow launch, then seek the nearest target or a locked target | Good against agile ships, limited ammo |
-| **Impact Charges** | Bolts or shells that **explode on contact** with area damage | Good against clusters, risky up close |
+Five weapons, plus the tractor beam (equipment). Each takes a hardpoint (§5.11).
 
-Possible later additions **[LATER]**: beam/laser, mines dropped behind you, a gravity bomb that pulls debris in, a tractor/grapple (doubles as the capture tool), EMP.
+| Item | How it works [DECIDED] |
+|---|---|
+| **Pea shooter** (starter) | One shot per press. |
+| **Rapid pea shooter** | A weapon in its own right: hold to fire a stream of lighter shots. **Uses the same ammo as the pea shooter.** |
+| **Missiles** | Powered missiles with an **area effect**. The blast **can damage you** and **knocks rocks around**. Launching **kicks the ship back** (recoil). |
+| **Homing missiles** | Targets inside a **30° cone** ahead of the nose. While selected, it **always targets the first thing in the cone**; **LEFT SHIFT** switches to the next. The cone isn't drawn, only a box on the target. The **lock holds** once the target leaves the cone. **Can't fire with no target.** Weaker than plain missiles, with a **smaller explosion**. Guidance lasts a **limited time** before they lose the lock. They fly under the **same rules as the ship**: actually powered, visibly, turning and thrusting like a ship. Recoil as for missiles. |
+| **Shockwave** | A cone-shaped wave that shoves everything ahead away and damages it up close, drawn as **rippling, wavy** fronts. Runs on an **energy bar**, not ammo: it drains while the shockwave is on; run it dry and there's a **cooldown**; the energy **fills back up once it's switched off**. |
+| **Tractor beam** (equipment) | Not a weapon, does no damage. Point it at a fragment and hold FIRE to pull it in. |
+
+- **Controls [DECIDED]:** **TAB** cycles the fitted weapons; **SPACE** fires; **LEFT SHIFT** switches homing targets.
+- **Ammo [DECIDED]:** each weapon has its **own ammo**, bought at the Armoury, except that the **pea shooter and rapid pea shooter share** theirs. The shockwave runs on energy instead; the tractor beam uses nothing.
+- **Missile damage [DECIDED]:** both kinds of missile were raised from the first placeholder numbers (see below).
+- **Recoil [DECIDED]:** missiles (plain and homing) kick the ship back. It's an impulse, so lighter hulls are kicked harder. Other weapons have none.
+- Build notes (all numbers are placeholders, on the dev panel under Weapons; damage is against asteroid hit points, where a large rock has 3):
+
+  | Item | Price | Ammo | Numbers |
+  |---|---|---|---|
+  | Pea shooter | 60 (a spare) | 50 for 5 (shared with the rapid) | 1 damage; 4 shots in flight |
+  | Rapid pea shooter | 250 | pea ammo | 0.5 damage, 10 shots/s, ±2° spread |
+  | Missiles | 300 | 5 for 25 | engine burns 1.5 s; +4 damage on the rock it hits; blast radius 170, up to 5 damage; recoil kicks a Class 2 ship back ~43 wu/s |
+  | Homing missiles | 500 | 4 for 40 | lock lasts 3.5 s, then it coasts; +2 damage on the rock it hits; blast radius 90, up to 3 damage; target range 1800 |
+  | Shockwave | 400 | none | hold FIRE: 8 waves/s, each a 60° cone reaching 700, up to 0.5 damage and a shove point-blank, falling off with distance. Energy 100: drains 40/s (2.5 s of use); run dry → 3 s locked out; refills 35/s starting 0.4 s after you let go |
+  | Tractor beam | 200 | none | ±8° beam, reach 900 |
+
+  - Missiles start with the ship's velocity plus a small launch push, then their own engine accelerates them. They fizzle out harmlessly when their time runs out.
+  - Explosions and the shockwave don't cross the station's shield. They shove fragments but don't destroy them; a direct hit still does.
+  - A point-blank missile blast took a Class 2 ship's shield from 100 to 38 in testing. Damage to the ship comes from the blast's jolt, like a collision (§5.10).
+  - Homing: "first in the cone" means the nearest. With nothing in the cone, it locks on to the first thing that enters it.
+  - Shockwave: it's on while FIRE is held, as a stream of waves. Each wave hits a rock once.
+  - The HUD lists the fitted weapons, with > on the selected one, and the ammo (or the shockwave's energy bar, red with a countdown while locked out). Messages such as NO AMMO, NO TARGET and RECHARGING show below.
+  - New weapons go into storage when bought. The ship starts with one pea shooter fitted and 100 pea ammo.
+
+Possible later additions **[LATER]**: beam/laser, mines dropped behind you, a gravity bomb that pulls debris in, EMP.
 
 ### 6.1b Ammo **[DECIDED]**
 
-- Ammo is **limited**. You start with **100 shots**, and each shot uses one. With none left the gun won't fire, and the HUD flashes NO AMMO.
-- Buy more at a station's **Armoury**: **5 creds per 50 shots**.
-- Build notes: there's no cap on how much you can carry. Ammo resets to 100 on restart.
+- Ammo is **limited**, and **each weapon has its own** (the rapid pea shooter shares the pea shooter's). You start with **100 pea-shooter shots**. With none left the weapon won't fire, and the HUD shows NO AMMO.
+- Buy more at a station's **Armoury** (pea shooter: **5 creds per 50 shots**; the others are placeholders, see §6.1).
+- Build notes: there's no cap on how much you can carry. Ammo belongs to the weapon type, so it stays with you when you swap what's fitted. It resets on restart.
 
-### 6.2 Weapon Rules **[OPEN]**
+### 6.2 Weapon Rules
 
-- **Recoil:** firing pushes the ship back slightly, especially with heavy weapons. This ties into the momentum pillar (you could even use weapons as thrust). See Q-W1.
-- **Resource:** unlimited fire with a cooldown, an energy/heat bar, or ammo for heavy weapons? See Q-W2.
-- **Slots:** each hull has 1–3 mounts (§5.11), shared by weapons and equipment such as the tractor beam. You cycle between them, and can link mounts of the same weapon to fire together. See §5.11.
+- **Recoil [DECIDED]:** missiles kick the ship back (§6.1).
+- **Resource [DECIDED]:** ammo per weapon (pea and rapid share); the shockwave runs on an energy bar with a cooldown when drained.
+- **Slots:** each hull has 1–3 mounts (§5.11), shared by weapons and equipment such as the tractor beam. You cycle between them. See §5.11.
 - **Fixed forward vs turrets:** do all weapons fire along the ship's nose, or can some auto-aim? See Q-W4.
 - **Projectile inheritance:** bullets inherit ship velocity **[PROPOSED: yes]**. It is more realistic and feeds the momentum skill, but needs testing for feel.
 
@@ -620,8 +644,8 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 - **Q-S4** How much should the ship's appearance change: subtle details or a dramatically different silhouette?
 
 ### Weapons (W)
-- **Q-W1** Should weapons have recoil? Could it be used as an intentional movement tool?
-- **Q-W2** Ammo, energy, heat or just cooldowns?
+- ~~**Q-W1** Should weapons have recoil?~~ Missiles do (§6.1).
+- ~~**Q-W2** Ammo, energy, heat or just cooldowns?~~ Ammo per weapon (pea and rapid share); the shockwave has an energy bar.
 - ~~**Q-W3** How many weapon slots, and how many fire at once?~~ 1–3 mounts by hull; cycle between them; the pea shooter takes one (§5.11).
 - **Q-W4** Fixed forward only, or are turrets/auto-aim allowed?
 
@@ -705,3 +729,6 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-04 | Linking mounts | Same weapon only; set at the station; linked homing missiles each take the next target in the cone, with a target box for each |
 | 2026-12-04 | Asteroids take damage before splitting | A single pea-shooter hit doesn't break the largest rock |
 | 2026-12-04 | Dev shortcut: X destroys a random engine | Dev build, dev panel open only |
+| 2026-12-04 | Dying returns you to the last station you docked at, as you left it, with half the creds | Not built yet |
+| 2026-12-04 | Weapons revised | No linking of mounts (replaces the linking decision); homing targets the first thing in the cone automatically, LEFT SHIFT switches, no cone drawn; both missiles do more damage; shockwave runs on an energy bar (cooldown when drained, refills once switched off), reaches further, drawn wavy; pea shooter and rapid pea shooter share ammo |
+| 2026-12-04 | Weapons decided: pea shooter, rapid pea shooter, missiles, homing missiles, shockwave; tractor beam as equipment | Own ammo each (shockwave on a cooldown); missiles have recoil and an area effect that hurts you and knocks rocks about; homing: lock holds, no firing without a target, weaker with a smaller blast, lock times out, powered like the ship. TAB cycles weapons, LEFT SHIFT cycles targets. Numbers are placeholders. See §6.1 |
