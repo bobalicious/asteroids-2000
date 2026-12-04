@@ -88,6 +88,10 @@ export class DevPanel {
     s.add(t.shield, 'damageScale', 0, 1, 0.01).name('Damage scale');
     s.add(t.shield, 'regenDelay', 0, 10, 0.5).name('Regen delay');
     s.add(t.shield, 'regenRate', 0, 100, 1).name('Regen rate');
+    s.add(t.shield, 'hitCooldown', 0, 3, 0.05).name('Damage cooldown (s)');
+    s.add(t.shield, 'lowAlert', 0, 1, 0.05).name('Yellow alert below');
+    s.add(t.hull, 'max', 1, 200, 1).name('Hull strength');
+    s.add(t.hull, 'scrapeReach', 0, 60, 1).name('Scrape engine reach');
 
     const c = this.gui.addFolder('Camera').close();
     c.add(t.camera, 'viewHeight', 400, 3000, 50).name('View height (zoom)');

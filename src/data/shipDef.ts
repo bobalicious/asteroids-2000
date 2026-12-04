@@ -11,6 +11,8 @@ export interface ShapeDef {
   pts: Pt[];
   closed?: boolean;
   color: ColorRole;
+  /** Index into SHIP_NOZZLES: this part belongs to that engine and vanishes when it is destroyed. */
+  engine?: number;
 }
 
 export interface NozzleDef {
@@ -33,7 +35,7 @@ const box = (x0: number, y0: number, x1: number, y1: number, color: ColorRole): 
   closed: true,
   color,
 });
-const nub = (x: number, y: number): ShapeDef => box(x - 1.2, y - 1, x + 1.2, y + 1, 'engine');
+const nub = (x: number, y: number, engine: number): ShapeDef => ({ ...box(x - 1.2, y - 1, x + 1.2, y + 1, 'engine'), engine });
 
 /** Drawing/collision scale applied to everything below. */
 export const SHIP_SCALE = 1.6;
@@ -44,15 +46,15 @@ export const SHIP_SHAPES: ShapeDef[] = [
   // cockpit
   { pts: [[9, 0], [1, -3], [1, 3]], closed: true, color: 'cockpit' },
   // main engine bell
-  { pts: [[-7, -3], [-11, -4.5], [-11, 4.5], [-7, 3]], color: 'engine' },
+  { pts: [[-7, -3], [-11, -4.5], [-11, 4.5], [-7, 3]], color: 'engine', engine: 0 },
   // retro pods
-  box(9, -5.6, 14, -4, 'engine'),
-  box(9, 4, 14, 5.6, 'engine'),
+  { ...box(9, -5.6, 14, -4, 'engine'), engine: 1 },
+  { ...box(9, 4, 14, 5.6, 'engine'), engine: 2 },
   // RCS nubs
-  nub(4, -7.3),
-  nub(-9, -12.2),
-  nub(4, 7.3),
-  nub(-9, 12.2),
+  nub(4, -7.3, 3),
+  nub(-9, -12.2, 4),
+  nub(4, 7.3, 5),
+  nub(-9, 12.2, 6),
   // gun
   { pts: [[18, -1.3], [27, -1.3]], color: 'weapon' },
   { pts: [[18, 1.3], [27, 1.3]], color: 'weapon' },
@@ -67,6 +69,7 @@ export const SHIP_COLLIDER: Pt[] = [
 
 export const SHIP_MUZZLE: Pt = [28, 0];
 
+/** Each nozzle is one engine: it can be destroyed on its own (DESIGN §5.10). */
 export const SHIP_NOZZLES: NozzleDef[] = [
   { at: [-11, 0], dir: [-1, 0], channels: ['fwd'], size: 1, kind: 'main' },
   { at: [14, -4.8], dir: [1, 0], channels: ['rev'], size: 1, kind: 'rcs' },

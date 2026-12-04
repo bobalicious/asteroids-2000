@@ -244,17 +244,25 @@ Two distinct options. **Orbit lock on objects** is the more advanced of the two;
 - **[OPEN]** Can you change hulls (bigger hulls with more slots and more mass), or is there one hull with expanding slots? See Q-S1.
 - **[PROPOSED]** The collision shape stays a simplified hull polygon, plus maybe large modules, so collisions stay fair and readable.
 
-### 5.10 Shields & Damage **[DECIDED concept]**
+### 5.10 Shields, Hull & Damage **[DECIDED]**
 
 - The ship has a **shield pool**. Collisions and weapon hits drain it, and you are not killed on the first contact.
 - Shield **regenerates** after a short time without damage **[PROPOSED]**.
 - Collision damage scales with **relative impact speed × mass**, so a gentle nudge is nearly free and ramming at full speed hurts.
 - **Bounce:** collisions resolve physically using the actual polygon shapes. Glancing blows deflect you, head-on hits bounce you back. Big rocks barely move, small ones get knocked away.
-- **[OPEN]** What happens at 0 shield? See Q-S2:
-  - (a) instant death (classic),
-  - (b) a hull HP layer under the shield,
-  - (c) systems damage (modules get knocked offline).
+- **Once the shield is out [DECIDED]:**
+  - The **hull** takes damage. The hull can take about half as much damage as the shield (was a quarter; doubled after playtest).
+  - One collision can wipe out the shield and damage the hull: damage the shield can't absorb goes into the hull.
+  - Each new collision after the shield is out also **destroys the engine nearest the point of contact**.
+  - **Damage cooldown [DECIDED]:** after a damaging hit, no further damage (shield, hull or engines) for a short time, so there's a chance to escape.
+  - When the hull is at maximum damage the ship is **destroyed: game over**, with a **Restart** button.
+- Build notes (implementation choices, change freely):
+  - Each thruster nozzle counts as one engine (main, 2 retros, 4 RCS). A destroyed engine disappears from the ship and stops firing.
+  - Thrust uses the abstract per-axis model, so a lost engine takes away its share of each axis it served (e.g. losing one retro halves reverse thrust). It doesn't add stray torque.
+  - Scraping along a rock with the shield out destroys any engine the contact point passes close to (dev panel: "Scrape engine reach"), so a scrape strips engines on that side. Damage still builds up while scraping.
 - Visuals: a vector shield bubble or outline flashes on impact and fades as the shield runs low. Big screen shake for big hits.
+- **Shield hit [DECIDED]:** an electric storm / lightning effect comes off the shield, about twice the size of the ship.
+- **Alerts [DECIDED]:** a large cross pulses behind the play field (no text). Each arm is a row of bars that get shorter and thinner towards the tip: **yellow alert** when the shield is low, **red alert** when it's out. "Low" is a dev panel setting (start: below 30%).
 
 ---
 
@@ -415,7 +423,8 @@ Built:
 - [x] Simple pea shooter
 - [x] Asteroids split down 3 levels (large → 2 medium → 2 small → destroyed)
 - [x] More asteroids, some faster
-- [x] Shields and collisions (bounce, spin, shield drain; no death yet)
+- [x] Shields and collisions (bounce, spin, shield drain)
+- [x] Hull under the shield, engine loss, ship destruction, game over and restart
 - [x] Tuning panel for the ship, gun, asteroids, physics, camera and visuals, with save/load/reset
 - [ ] **Playtest and tune** ← next
 
@@ -437,24 +446,27 @@ Godot port, more content, procedural sectors, polish.
 
 ---
 
-## 13. Tuning Reference (starting values) **[PROPOSED — expect constant change]**
+## 13. Tuning Reference (starting values: the user's playtested set, 2026-12-04) **[PROPOSED — expect constant change]**
 
 Units: world units (wu, roughly 1 px at zoom 1) and seconds.
 
 | Parameter | Start value | Notes |
 |---|---|---|
-| Ship mass | 13.5 | |
-| Forward thrust | 4000 | → ~296 wu/s² |
-| Reverse thrust | 1400 | → ~104 wu/s² |
-| Strafe thrust | 1000 | → ~74 wu/s² |
-| Turn torque | 19500 | Inertia = mass × 350 → ~236°/s² |
+| Ship mass | 7 | Halved so the ship bounces off rocks more; thrust and torque halved with it so handling is unchanged |
+| Forward thrust | 2075 | → ~296 wu/s² |
+| Reverse thrust | 725 | → ~104 wu/s² |
+| Strafe thrust | 520 | → ~74 wu/s² |
+| Turn torque | 10100 | Inertia = mass × 350 → ~236°/s² |
 | Bullet speed / life / max on screen | 750 wu/s / 1.1 s / 4 | One shot per press; bullets add ship velocity |
-| Asteroid radii (large / medium / small) | 100 / 52 / 26 | 80 rocks at start, mixed sizes |
-| Asteroid speeds (large / medium / small) | 10–60 / 20–110 / 30–180 wu/s | |
+| Asteroid radii (large / medium / small) | 177 / 79 / 26 | 99 rocks at start, mixed sizes; split kick 130 wu/s |
+| Asteroid speeds (large / medium / small) | 10–60 / 20–110 / 30–295 wu/s | |
 | Linear drag | 0 | Newtonian; damping only via the drift damper module |
 | Camera view height | 1250 wu | Ship drawn at 1.6× its data scale |
 | Restitution (bounce) | 0.5 | |
-| Shield | 100 | |
+| Shield | 100 | No regen, no damage threshold, damage = impact speed × 1 |
+| Hull | 50 | Half the shield |
+| Damage cooldown | 0.75 s | After a damaging hit, no more damage for this long |
+| Visuals | Phosphor trails 0.65, bloom 0.35 | Velocity arrow off, explosion pixels ×2 |
 
 ---
 
@@ -482,7 +494,6 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 
 ### Ship (S)
 - **Q-S1** Multiple hulls or one upgradeable hull?
-- **Q-S2** What happens at 0 shield: death, hull HP or system damage?
 - **Q-S3** Is there a power/energy budget alongside mass?
 - **Q-S6** The ship's look: what should it look like, and how should it show its engines and other parts? (The engine and thruster effects are right as they are.)
 - **Q-S5** Bays: do we want them? How many? Is there a real distinction between systems and assists?
@@ -527,3 +538,9 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-04 | Rewind to a simple asteroids game to find the fun | Removed from the build: module loadout and bays, auto-stop, dampers, orbit lock. Recorded as ideas in §5.4–5.6. Added: pea shooter, 3-level asteroid splitting, more and faster asteroids. Kept: shields and collisions |
 | 2026-12-04 | Orbit lock on objects and orbital drift are two distinct options | Orbit lock is the more advanced one. Speed control while locked is open (Q-F9) |
 | 2026-12-04 | The overall look is liked, and the engine/thruster effects are spot on | The ship design itself, and how it shows its engines and other parts, is still open (Q-S6) |
+| 2026-12-04 | Adopted the user's playtested tuning as the default starting settings | Bigger large/medium rocks, 99 rocks, faster small rocks, harder split kick; shield takes full impact damage with no regen; stronger phosphor trails, softer bloom, velocity arrow off, double explosion pixels. Values in §13 |
+| 2026-12-04 | Shield out → hull damage and engine loss → game over (answers Q-S2) | Hull holds a quarter of the shield. A hit can drain the shield and damage the hull at once. Each new collision with the shield out destroys the engine nearest the contact. Hull at maximum damage = ship destroyed, game over, Restart button |
+| 2026-12-04 | Scraping a rock with the shield out can destroy engines on that side | Implemented as: any engine within a set reach of the contact point while scraping is destroyed |
+| 2026-12-04 | Hull doubled; lightning on shield hits; yellow/red alert behind the screen | Hull 25 → 50. Lightning about twice the ship's size. Yellow alert when the shield is low, red when it's out |
+| 2026-12-04 | Lighter ship and a damage cooldown; simpler alert emblem | Damage was too punishing. Ship mass halved (handling kept the same) so it bounces off more. Damage can only land once per cooldown (start 0.75 s) |
+| 2026-12-04 | Alert emblem is a vertical/horizontal cross made of bars that taper towards the tips | Replaces the dome emblem |

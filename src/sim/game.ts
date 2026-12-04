@@ -98,6 +98,14 @@ export class Game {
   time = 0;
   /** Camera shake energy, consumed by the renderer. */
   shake = 0;
+  /** Bodies touching the ship last step / this step, so a long scrape counts as one collision. */
+  private touching = new Set<Body>();
+  private touchingNow = new Set<Body>();
+
+  /** True once the ship has been destroyed. */
+  get gameOver(): boolean {
+    return !this.ship.alive;
+  }
 
   constructor() {
     this.space = new Space(tuning.world.size, tuning.world.size);
@@ -113,7 +121,10 @@ export class Game {
     ship.vel = vec();
     ship.angVel = 0;
     ship.angle = -Math.PI / 2;
-    ship.shield = tuning.shield.max;
+    ship.repair();
+    ship.nozzleLevels.fill(0);
+    this.touching.clear();
+    this.shake = 0;
     this.asteroids = [];
     this.bullets = [];
     this.particles = [];
@@ -140,10 +151,12 @@ export class Game {
   step(dt: number, input: Input): void {
     this.time += dt;
     const ship = this.ship;
-    updateFlight(ship, input, dt);
-    this.updateGun(input, dt);
+    if (ship.alive) {
+      updateFlight(ship, input, dt);
+      this.updateGun(input, dt);
+    }
 
-    const bodies: Body[] = [ship, ...this.asteroids];
+    const bodies: Body[] = ship.alive ? [ship, ...this.asteroids] : [...this.asteroids];
     for (const b of bodies) {
       b.pos.x += b.vel.x * dt;
       b.pos.y += b.vel.y * dt;
@@ -153,12 +166,16 @@ export class Game {
     for (let i = 0; i < bodies.length; i++) {
       for (let j = i + 1; j < bodies.length; j++) this.collide(bodies[i], bodies[j]);
     }
+    [this.touching, this.touchingNow] = [this.touchingNow, this.touching];
+    this.touchingNow.clear();
 
     this.updateBullets(dt);
 
     // Shields regenerate after a pause.
     ship.sinceHit += dt;
     ship.shieldFlash = Math.max(0, ship.shieldFlash - dt * 3);
+    ship.shieldStorm = Math.max(0, ship.shieldStorm - dt * 2);
+    ship.damageCooldown = Math.max(0, ship.damageCooldown - dt);
     if (ship.sinceHit > tuning.shield.regenDelay) ship.shield = Math.min(tuning.shield.max, ship.shield + tuning.shield.regenRate * dt);
 
     // Field cleared: bring in a new one.
@@ -255,6 +272,16 @@ export class Game {
     const bPos = add(A.pos, d); // B's position in A's frame (handles the wrap seam)
     const c = satCollide(worldVerts(A, A.pos), worldVerts(B, bPos));
     if (!c) return;
+    const ship = this.ship;
+    if (A === ship || B === ship) {
+      const other = A === ship ? B : A;
+      this.touchingNow.add(other);
+      // Scraping with the shield out grinds off any engine the contact passes close to.
+      if (ship.shield <= 0 && this.touching.has(other)) {
+        const local = rotate(sub(c.point, A === ship ? A.pos : bPos), -ship.angle);
+        if (ship.damageCooldown <= 0 && this.destroyEngineNear(local, tuning.hull.scrapeReach)) ship.damageCooldown = tuning.shield.hitCooldown;
+      }
+    }
     const n = c.normal;
     const ra = sub(c.point, A.pos);
     const rb = sub(c.point, bPos);
@@ -292,7 +319,9 @@ export class Game {
         B.vel = add(B.vel, scale(ti, invB));
         B.angVel += cross(rb, ti) * invIB;
       }
-      this.onImpact(A, B, c.point, -vn);
+      // Contact point in the ship's own frame, for finding the nearest engine.
+      const shipLocal = A === ship ? rotate(ra, -ship.angle) : rotate(rb, -ship.angle);
+      this.onImpact(A, B, c.point, -vn, shipLocal);
     }
 
     // Push apart so bodies never sink into each other.
@@ -303,22 +332,84 @@ export class Game {
     this.space.wrap(B.pos);
   }
 
-  private onImpact(A: Body, B: Body, point: V, speed: number): void {
+  private onImpact(A: Body, B: Body, point: V, speed: number, shipLocal: V): void {
     const p = vec(point.x, point.y);
     this.space.wrap(p);
     if (A === this.ship || B === this.ship) {
       const ship = this.ship;
+      const other = A === ship ? B : A;
       const dmg = Math.max(0, speed - tuning.shield.threshold) * tuning.shield.damageScale;
-      if (dmg > 0) {
-        ship.shield = Math.max(0, ship.shield - dmg);
+      this.burst(p, clamp(Math.round(speed / 4), 6, 90), speed, ['#ffd25a', '#ffffff', '#4a8cff'], 1.4, false);
+      // Damage can only land once per cooldown, so there's a chance to escape after a hit.
+      if (dmg > 0 && ship.damageCooldown <= 0) {
+        ship.damageCooldown = tuning.shield.hitCooldown;
+        const shieldWasOut = ship.shield <= 0;
+        // The shield soaks what it can; the rest goes into the hull (both can happen in one hit).
+        const absorbed = Math.min(ship.shield, dmg);
+        ship.shield -= absorbed;
+        if (absorbed > 0) ship.shieldStorm = 1;
+        const overflow = dmg - absorbed;
+        if (overflow > 0) ship.hull = Math.max(0, ship.hull - overflow);
+        // A new collision with the shield already out knocks out the engine nearest the contact.
+        if (shieldWasOut && !this.touching.has(other)) this.destroyEngineNear(shipLocal);
         ship.sinceHit = 0;
         ship.shieldFlash = 1;
         this.shake = Math.min(1.5, this.shake + dmg / 25);
+        if (ship.hull <= 0) this.destroyShip();
       }
-      this.burst(p, clamp(Math.round(speed / 4), 6, 90), speed, ['#ffd25a', '#ffffff', '#4a8cff'], 1.4, false);
     } else if (speed > 30) {
       this.burst(p, clamp(Math.round(speed / 8), 3, 30), speed * 0.6, ['#ffb020', '#ffd25a'], 1.2, false);
     }
+  }
+
+  // ---------- ship damage ----------
+  /** Destroys the working engine nearest `local` (ship frame), if one is within `reach`. */
+  private destroyEngineNear(local: V, reach = Infinity): boolean {
+    const ship = this.ship;
+    let best = -1;
+    let bestD = Infinity;
+    ship.nozzles.forEach((n, i) => {
+      if (!ship.engineAlive[i]) return;
+      const d = len(sub(n.at, local));
+      if (d < bestD && d <= reach) [best, bestD] = [i, d];
+    });
+    if (best < 0) return false;
+    ship.engineAlive[best] = false;
+    ship.nozzleLevels[best] = 0;
+    const at = add(ship.pos, rotate(ship.nozzles[best].at, ship.angle));
+    this.space.wrap(at);
+    this.burst(at, 40, 300, ['#ffffff', '#aef6ff', '#39f6ff'], 1.4, false);
+    this.burst(at, 30, 220, ['#ff9a2e'], 2, true);
+    this.shake = Math.min(1.5, this.shake + 0.4);
+    return true;
+  }
+
+  private destroyShip(): void {
+    const ship = this.ship;
+    if (!ship.alive) return;
+    ship.alive = false;
+    ship.nozzleLevels.fill(0);
+    ship.shieldFlash = 0;
+    ship.shieldStorm = 0;
+    this.burst(ship.pos, 160, 600, ['#ffffff', '#aef6ff', '#39f6ff', '#fff4b0'], 1.6, false);
+    this.burst(ship.pos, 120, 450, ['#ff9a2e'], 2.2, true);
+    for (let i = 0; i < 10; i++) {
+      const r = ship.radius * rand(0.2, 0.4);
+      const n = 4 + Math.floor(Math.random() * 3);
+      const shape = convexHull(Array.from({ length: n }, (_, k) => rotate(vec(r * rand(0.5, 1), 0), ((k + rand(-0.3, 0.3)) / n) * Math.PI * 2)));
+      const life = rand(0.9, 2);
+      this.debris.push({
+        pos: vec(ship.pos.x, ship.pos.y),
+        vel: add(ship.vel, rotate(vec(rand(100, 380), 0), rand(0, Math.PI * 2))),
+        angle: rand(0, Math.PI * 2),
+        angVel: rand(-8, 8),
+        shape,
+        radius: r,
+        life,
+        maxLife: life,
+      });
+    }
+    this.shake = 1.5;
   }
 
   // ---------- particles ----------
@@ -377,7 +468,7 @@ export class Game {
   }
 
   private spawnExhaust(dt: number): void {
-    if (!tuning.visual.exhaust) return;
+    if (!tuning.visual.exhaust || !this.ship.alive) return;
     const ship = this.ship;
     ship.nozzles.forEach((n, i) => {
       const lvl = ship.nozzleLevels[i];

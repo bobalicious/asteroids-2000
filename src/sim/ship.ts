@@ -23,10 +23,11 @@ export interface ShapeLine {
   pts: V[];
   closed: boolean;
   color: ColorRole;
+  engine?: number;
 }
 
 const k = SHIP_SCALE;
-const SHAPES: ShapeLine[] = SHIP_SHAPES.map((s) => ({ pts: s.pts.map(([x, y]) => vec(x * k, y * k)), closed: !!s.closed, color: s.color }));
+const SHAPES: ShapeLine[] = SHIP_SHAPES.map((s) => ({ pts: s.pts.map(([x, y]) => vec(x * k, y * k)), closed: !!s.closed, color: s.color, engine: s.engine }));
 const NOZZLES: Nozzle[] = SHIP_NOZZLES.map((n) => ({ at: vec(n.at[0] * k, n.at[1] * k), dir: vec(n.dir[0], n.dir[1]), channels: n.channels, size: n.size * k, kind: n.kind }));
 const COLLIDER: V[] = SHIP_COLLIDER.map(([x, y]) => vec(x * k, y * k));
 
@@ -45,13 +46,43 @@ export class Ship implements Body {
   readonly muzzle = vec(SHIP_MUZZLE[0] * k, SHIP_MUZZLE[1] * k);
 
   shield = tuning.shield.max;
+  hull = tuning.hull.max;
+  /** False once the hull is destroyed: game over. */
+  alive = true;
+  /** One flag per nozzle: false once that engine has been destroyed. */
+  engineAlive: boolean[] = NOZZLES.map(() => true);
   sinceHit = 99;
   shieldFlash = 0;
+  /** Lightning storm on the shield after a hit, 1 → 0. */
+  shieldStorm = 0;
+  /** Seconds left before the ship can take damage again. */
+  damageCooldown = 0;
   fireCooldown = 0;
 
   /** Last applied command and smoothed per-nozzle flame levels (for visuals). */
   cmd: Cmd = zeroCmd();
   nozzleLevels: number[] = NOZZLES.map(() => 0);
+
+  /** Fraction of a control channel's engines still working (thrust scales with it). */
+  channelPower(ch: Channel): number {
+    let total = 0;
+    let working = 0;
+    this.nozzles.forEach((n, i) => {
+      if (!n.channels.includes(ch)) return;
+      total++;
+      if (this.engineAlive[i]) working++;
+    });
+    return total ? working / total : 0;
+  }
+
+  /** Back to a fresh ship: full shield and hull, all engines working. */
+  repair(): void {
+    this.shield = tuning.shield.max;
+    this.hull = tuning.hull.max;
+    this.alive = true;
+    this.damageCooldown = 0;
+    this.engineAlive = NOZZLES.map(() => true);
+  }
 
   /** Pull mass/inertia from tuning; call each step so panel changes apply live. */
   syncTuning(): void {

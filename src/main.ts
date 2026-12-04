@@ -18,6 +18,14 @@ input.onPress = (a) => {
   if (a === 'panel') panel.toggle();
 };
 canvas.addEventListener('pointerdown', () => canvas.focus());
+
+// Game over: offer a restart.
+const restart = document.getElementById('restart') as HTMLButtonElement;
+restart.addEventListener('click', () => {
+  game.resetWorld();
+  restart.hidden = true;
+  canvas.focus();
+});
 canvas.focus();
 
 let last = performance.now();
@@ -32,6 +40,10 @@ function frame(now: number): void {
     acc -= STEP;
   }
   renderer.render(game, dt, ui);
+  if (game.gameOver && restart.hidden) {
+    restart.hidden = false;
+    restart.focus();
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

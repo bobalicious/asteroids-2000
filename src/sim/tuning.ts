@@ -2,13 +2,13 @@
 
 export const tuning = {
   ship: {
-    mass: 13.5,
+    mass: 7,
     /** Moment of inertia = mass * inertiaK. Bigger = slower to start/stop turning. */
     inertiaK: 350,
-    thrustForward: 4000,
-    thrustReverse: 1400,
-    thrustStrafe: 1000,
-    turnTorque: 19500,
+    thrustForward: 2075,
+    thrustReverse: 725,
+    thrustStrafe: 520,
+    turnTorque: 10100,
   },
   gun: {
     /** 'tap' = one shot per key press; 'auto' = hold to fire at autoRate. */
@@ -22,10 +22,10 @@ export const tuning = {
     inheritShipVelocity: true,
   },
   asteroids: {
-    count: 80,
+    count: 99,
     /** Approximate radius of each size class (large, medium, small). */
-    radiusLarge: 100,
-    radiusMedium: 52,
+    radiusLarge: 177,
+    radiusMedium: 79,
     radiusSmall: 26,
     /** Speed ranges (wu/s) per size class: wide ranges so some rocks are fast. */
     speedLargeMin: 10,
@@ -33,9 +33,9 @@ export const tuning = {
     speedMediumMin: 20,
     speedMediumMax: 110,
     speedSmallMin: 30,
-    speedSmallMax: 180,
+    speedSmallMax: 295,
     /** Extra speed each piece gets when a rock splits. */
-    splitKick: 60,
+    splitKick: 130,
   },
   physics: {
     /** Soft speed cap (wu/s): thrust fades out as you approach it. */
@@ -48,10 +48,20 @@ export const tuning = {
   shield: {
     max: 100,
     regenDelay: 2,
-    regenRate: 15,
+    regenRate: 0,
     /** Impacts slower than this (wu/s, along the normal) do no damage. */
-    threshold: 40,
-    damageScale: 0.12,
+    threshold: 0,
+    damageScale: 1,
+    /** Yellow alert when the shield falls below this fraction of max (red alert when it's out). */
+    lowAlert: 0.3,
+    /** After a damaging hit, no more damage for this long (s): a chance to get clear. */
+    hitCooldown: 0.75,
+  },
+  hull: {
+    /** A quarter of the shield's capacity. Damage overflows into the hull once the shield is gone. */
+    max: 50,
+    /** While scraping along a rock with the shield out, an engine this close (wu) to the contact point is destroyed. */
+    scrapeReach: 14,
   },
   camera: {
     /** World units visible vertically. */
@@ -67,16 +77,16 @@ export const tuning = {
   },
   visual: {
     /** Phosphor afterglow, 0 = off. */
-    persistence: 0.3,
-    bloom: 0.6,
+    persistence: 0.65,
+    bloom: 0.35,
     grid: true,
     stars: true,
-    velocityArrow: true,
+    velocityArrow: false,
     exhaust: true,
     /** Multiplier on the number of mini-asteroid chunks thrown out by an explosion. */
     explosionDebris: 1,
     /** Multiplier on the number of pixel particles in explosions and impacts. */
-    explosionParticles: 1,
+    explosionParticles: 2,
   },
   world: {
     size: 6000,

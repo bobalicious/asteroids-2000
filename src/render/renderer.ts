@@ -1,7 +1,7 @@
 // Vector renderer: glowing lines on black, phosphor persistence, cheap bloom.
 // Reads game state only; never changes the simulation (except reading/decaying nothing).
 
-import { type V, add, clamp, clampLen, len, rotate, scale, vec } from '../core/vec';
+import { type V, add, clamp, clampLen, len, rotate, scale, sub, vec } from '../core/vec';
 import type { ColorRole } from '../data/shipDef';
 import type { Body } from '../sim/body';
 import type { Game } from '../sim/game';
@@ -154,6 +154,7 @@ export class Renderer {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, W, H);
     this.drawBackground();
+    this.drawAlert(game);
     ctx.globalCompositeOperation = 'lighter';
     ctx.drawImage(this.scene, 0, 0);
     if (tuning.visual.bloom > 0) {
@@ -257,7 +258,7 @@ export class Renderer {
       this.stroke(ctx, [p, tail], false, PALETTE.hull, 4, 0.35);
     }
 
-    this.drawShip(game, ship);
+    if (ship.alive) this.drawShip(game, ship);
   }
 
   private drawRock(game: Game, a: Body): void {
@@ -296,12 +297,87 @@ export class Renderer {
     });
 
     for (const sh of ship.shapes) {
+      if (sh.engine !== undefined && !ship.engineAlive[sh.engine]) continue;
       this.stroke(ctx, this.bodyPts(s, sh.pts, ship.angle), sh.closed, PALETTE[sh.color], 1.3);
     }
+
+    if (ship.shieldStorm > 0) this.drawStorm(ship, s);
 
     if (ship.shieldFlash > 0) {
       this.stroke(ctx, this.bodyPts(s, ship.collider, ship.angle, 1.5), true, PALETTE.shield, 2, ship.shieldFlash);
     }
+  }
+
+  /** Lightning crackling off the shield after a hit: jagged bolts out to about twice the ship's size. */
+  private drawStorm(ship: Ship, s: V): void {
+    const ctx = this.sctx;
+    const k = ship.shieldStorm;
+    const shell = ship.collider.map((p) => scale(p, 1.5)); // the shield outline
+    const toS = (p: V) => add(s, scale(rotate(p, ship.angle), this.zoom));
+    const bolt = (from: V, to: V, segs: number, jag: number): V[] => {
+      const d = sub(to, from);
+      const n = scale(vec(-d.y, d.x), 1 / Math.max(1e-6, len(d)));
+      const pts = [from];
+      for (let i = 1; i < segs; i++) pts.push(add(add(from, scale(d, i / segs)), scale(n, (Math.random() - 0.5) * 2 * jag)));
+      pts.push(to);
+      return pts;
+    };
+    const count = 3 + Math.round(6 * k);
+    for (let b = 0; b < count; b++) {
+      // Start somewhere on the shield outline, then arc outwards.
+      const e = Math.floor(Math.random() * shell.length);
+      const p0 = add(shell[e], scale(sub(shell[(e + 1) % shell.length], shell[e]), Math.random()));
+      const dir = rotate(scale(p0, 1 / Math.max(1e-6, len(p0))), (Math.random() - 0.5) * 1.2);
+      const reach = ship.radius * (1.8 + Math.random() * 0.9) * (0.7 + 0.3 * k);
+      const p1 = scale(dir, reach);
+      const main = bolt(p0, p1, 6, ship.radius * 0.18).map(toS);
+      this.stroke(ctx, main, false, PALETTE.shield, 2.2, k * 0.8);
+      this.stroke(ctx, main, false, '#e8f4ff', 1, k);
+      if (Math.random() < 0.6) {
+        // A fork off part-way along.
+        const mid = bolt(p0, p1, 6, 0)[2 + Math.floor(Math.random() * 3)];
+        const fork = add(mid, scale(rotate(dir, (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.6)), reach * 0.4));
+        this.stroke(ctx, bolt(mid, fork, 3, ship.radius * 0.12).map(toS), false, PALETTE.shield, 1.4, k * 0.7);
+      }
+    }
+  }
+
+  /** Yellow alert (shield low) / red alert (shield out): a big pulsing cross behind the play field. */
+  private drawAlert(game: Game): void {
+    const ship = game.ship;
+    if (!ship.alive) return;
+    const frac = ship.shield / tuning.shield.max;
+    const red = ship.shield <= 0;
+    if (!red && frac >= tuning.shield.lowAlert) return;
+    const { ctx, W, H } = this;
+    const color = red ? '#ff3030' : '#ffd02a';
+    const rate = red ? 2.2 : 1.1; // pulses per second
+    const pulse = 0.5 + 0.5 * Math.sin(game.time * rate * Math.PI * 2);
+    const R = Math.min(W, H) * 0.42; // arm length of the emblem
+    const cx = W / 2;
+    const cy = H / 2;
+
+    ctx.save();
+    ctx.globalAlpha = 0.06 + 0.08 * pulse;
+    ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 30 * this.dpr;
+    ctx.translate(cx, cy);
+    // A cross: each arm is a run of bars across it, getting shorter and thinner towards the tip.
+    const bars = 6;
+    for (let arm = 0; arm < 4; arm++) {
+      ctx.save();
+      ctx.rotate((arm * Math.PI) / 2);
+      for (let i = 0; i < bars; i++) {
+        const f = 1 - i / bars; // 1 at the centre end, shrinking outwards
+        const thick = R * 0.07 * f;
+        const length = R * (0.08 + 0.3 * f);
+        const at = R * 0.26 + R * 0.74 * (i / bars);
+        ctx.fillRect(at, -length / 2, thick, length);
+      }
+      ctx.restore();
+    }
+    ctx.restore();
   }
 
   // ---------- HUD ----------
@@ -338,22 +414,33 @@ export class Renderer {
     line(`SPIN   ${fmt(ship.angVel * DEG)} deg/s`);
     line(`ROCKS  ${fmt(game.asteroids.length)}`);
 
-    // Shield bar.
+    // Shield and hull bars. The hull bar is a quarter the length: it holds a quarter as much.
     y += lh * 0.3;
-    const frac = ship.shield / tuning.shield.max;
     const bw = 180 * dpr;
-    const bh = 8 * dpr;
-    this.text('SHIELD', pad, y, PALETTE.hud);
-    const bx = pad + 80 * dpr;
-    this.ctx.strokeStyle = PALETTE.shield;
-    this.ctx.lineWidth = dpr;
-    this.ctx.strokeRect(bx, y + 3 * dpr, bw, bh);
-    this.ctx.fillStyle = frac > 0.3 ? PALETTE.shield : PALETTE.warn;
-    this.ctx.shadowColor = this.ctx.fillStyle;
-    this.ctx.shadowBlur = 10 * dpr;
-    this.ctx.fillRect(bx, y + 3 * dpr, bw * frac, bh);
-    this.ctx.shadowBlur = 0;
-    y += lh * 1.6;
+    const bar = (label: string, value: number, max: number, width: number, color: string) => {
+      const frac = Math.max(0, value / max);
+      const bh = 8 * dpr;
+      const bx = pad + 80 * dpr;
+      this.text(label, pad, y, PALETTE.hud);
+      this.ctx.strokeStyle = color;
+      this.ctx.lineWidth = dpr;
+      this.ctx.strokeRect(bx, y + 3 * dpr, width, bh);
+      this.ctx.fillStyle = frac > 0.3 ? color : PALETTE.warn;
+      this.ctx.shadowColor = this.ctx.fillStyle;
+      this.ctx.shadowBlur = 10 * dpr;
+      this.ctx.fillRect(bx, y + 3 * dpr, width * frac, bh);
+      this.ctx.shadowBlur = 0;
+      y += lh * 1.2;
+    };
+    bar('SHIELD', ship.shield, tuning.shield.max, bw, PALETTE.shield);
+    bar('HULL', ship.hull, tuning.hull.max, bw * (tuning.hull.max / tuning.shield.max), PALETTE.hull);
+    const lost = ship.engineAlive.filter((a) => !a).length;
+    if (lost > 0) line(`ENGINES LOST  ${lost}/${ship.engineAlive.length}`, PALETTE.warn);
+    y += lh * 0.4;
+
+    if (game.gameOver) {
+      this.text('GAME OVER', W / 2, H / 2 - 60 * dpr, PALETTE.warn, 44, 'center');
+    }
 
     // Help.
     const hy = H - pad;
@@ -397,6 +484,7 @@ export class Renderer {
       ctx.fillStyle = PALETTE.rock;
       ctx.fillRect(cx + d.x * k - sz / 2, cy + d.y * k - sz / 2, sz, sz);
     }
+    if (!ship.alive) return;
     const h = rotate(vec(10 * this.dpr, 0), ship.angle);
     ctx.strokeStyle = PALETTE.hull;
     ctx.beginPath();

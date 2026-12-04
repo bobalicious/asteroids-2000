@@ -27,8 +27,9 @@ export function updateFlight(ship: Ship, input: Input, dt: number): void {
 function applyThrust(ship: Ship, cmd: Cmd, dt: number): void {
   ship.cmd = cmd;
   const t = tuning.ship;
-  const fl = cmd.fwd * t.thrustForward - cmd.rev * t.thrustReverse;
-  const fs = cmd.strafe * t.thrustStrafe;
+  // Destroyed engines take their share of a channel's thrust with them.
+  const fl = cmd.fwd * t.thrustForward * ship.channelPower('fwd') - cmd.rev * t.thrustReverse * ship.channelPower('rev');
+  const fs = cmd.strafe * t.thrustStrafe * ship.channelPower(cmd.strafe > 0 ? 'strafeR' : 'strafeL');
   let a = scale(rotate(vec(fl, fs), ship.angle), 1 / ship.mass);
 
   // Soft speed cap: thrust along the direction of travel fades out near the cap.
@@ -44,7 +45,7 @@ function applyThrust(ship: Ship, cmd: Cmd, dt: number): void {
   }
   ship.vel = add(ship.vel, scale(a, dt));
 
-  let alpha = (cmd.rot * t.turnTorque) / ship.inertia;
+  let alpha = (cmd.rot * t.turnTorque * ship.channelPower(cmd.rot > 0 ? 'rotR' : 'rotL')) / ship.inertia;
   const spinCap = tuning.physics.spinCap * DEG;
   if (Math.abs(ship.angVel) > spinCap * 0.85 && Math.sign(alpha) === Math.sign(ship.angVel)) {
     alpha *= clamp((spinCap - Math.abs(ship.angVel)) / (spinCap * 0.15), 0, 1);
@@ -63,7 +64,7 @@ function updateNozzles(ship: Ship, cmd: Cmd, dt: number): void {
   };
   const k = Math.min(1, dt * 30);
   ship.nozzles.forEach((n, i) => {
-    const target = Math.min(1, Math.max(...n.channels.map((c) => ch[c])));
+    const target = ship.engineAlive[i] ? Math.min(1, Math.max(...n.channels.map((c) => ch[c]))) : 0;
     ship.nozzleLevels[i] += (target - ship.nozzleLevels[i]) * k;
   });
 }
