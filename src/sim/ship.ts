@@ -44,6 +44,10 @@ export class Ship implements Body {
   readonly shapes = SHAPES;
   readonly nozzles = NOZZLES;
   readonly muzzle = vec(SHIP_MUZZLE[0] * k, SHIP_MUZZLE[1] * k);
+  /** Nose-to-tail length (wu). */
+  readonly length = Math.max(...COLLIDER.map((p) => p.x)) - Math.min(...COLLIDER.map((p) => p.x));
+  /** Distance from the ship's centre to its nose. */
+  readonly noseDist = Math.max(...COLLIDER.map((p) => p.x));
 
   shield = tuning.shield.max;
   hull = tuning.hull.max;

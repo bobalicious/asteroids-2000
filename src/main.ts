@@ -3,6 +3,7 @@ import { Input } from './core/input';
 import { Renderer, type UiState } from './render/renderer';
 import { Game } from './sim/game';
 import { DevPanel } from './ui/devPanel';
+import { DockMenu } from './ui/dockMenu';
 
 const STEP = 1 / 120; // fixed simulation timestep
 
@@ -28,6 +29,8 @@ restart.addEventListener('click', () => {
 });
 canvas.focus();
 
+const dockMenu = new DockMenu(game, () => canvas.focus());
+
 let last = performance.now();
 let acc = 0;
 function frame(now: number): void {
@@ -40,6 +43,7 @@ function frame(now: number): void {
     acc -= STEP;
   }
   renderer.render(game, dt, ui);
+  dockMenu.update();
   if (game.gameOver && restart.hidden) {
     restart.hidden = false;
     restart.focus();

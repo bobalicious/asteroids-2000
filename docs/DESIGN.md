@@ -336,11 +336,27 @@ To be designed. Starting ideas:
 - Destroying one fails the mission or costs a credit penalty **[OPEN]**.
 - This creates tension with area weapons (cone, explosives).
 
-### 7.6 Stations **[IDEA — from the user, 2026-12-04]**
+### 7.6 Stations **[DECIDED — first version in the build]**
 
 - Stations have **circular shields**.
 - Asteroids and other objects **bounce off** a station's shield.
 - The station shows **effects reacting to the collision** as it works to **stay stationary** in space.
+- **The ship and the shield:** the ship passes through the shield only on a **slow approach**. Come in fast and it bounces off.
+- **Docking:** fly **slowly into the docking port**, roughly lined up, and the ship latches on.
+- **While docked:**
+  - The **shield restores over time**.
+  - A **menu** appears: **Buy** (nothing for sale yet), **Missions** (none yet) and **Undock**.
+  - **Undocking pushes the ship slowly backwards** out of the port.
+- **Placement:** one station, at a random spot each game.
+- Build notes (implementation choices, change freely):
+  - The station is a magenta octagon with a docking port. Its shield is a dashed violet ring that lights up and ripples where it's hit. Station-keeping thrusters fire on the side away from an impact, and the station wobbles slightly before settling back.
+  - Guide lights run along the port's approach. They're amber normally and turn **green when your speed and alignment are good enough to dock**.
+  - Bouncing off the shield, or hitting the station hull, is a normal collision, so it does damage like any other hit.
+  - The ship can always leave the shield from inside, at any speed.
+  - Bullets pass through the shield and stop on the station hull.
+  - The menu is keyboard-driven: W/S or the arrow keys to select, Enter or Space to choose.
+  - The station shows on the radar as a magenta ring.
+  - Tuning (dev panel "Station"): shield radius 300, pass speed 120 wu/s, dock speed 60 wu/s, dock alignment 30°, restore 25/s, undock push 40 wu/s.
 
 ---
 
@@ -394,6 +410,7 @@ Open questions for these are Q-M5 to Q-M8.
   - **Pointer arrows:** an arrow from the ship points to each fragment, in its colour. The **longer the arrow, the further away** the fragment is.
   - Fragments can be shot and destroyed the same way as small asteroids (no creds).
   - Fragments **bounce off things** (asteroids, other fragments) the same as everything else. Flying into one with the ship collects it instead.
+  - **Tractor beam:** when the ship is within **a ship's length** of a fragment, a tractor beam locks on and pulls the fragment in.
   - **Collect** a fragment by flying into it. Collecting gives a **big effect** (burst, expanding ring, and floating text naming the pickup and the creds, e.g. "DIAMOND  +50 CREDS") and the creds. It has **no effect on the ship**.
   - The HUD shows a **creds** counter and how many of each type you've collected. Both reset when the game restarts.
 - **Bounties [IDEA]:** completing missions, destroying pirates and so on pay bounties.
@@ -597,3 +614,5 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-04 | Station idea recorded | Circular shields that rocks bounce off, with effects as the station works to hold position. See §7.6 |
 | 2026-12-04 | Design doc moved to docs/DESIGN.md | |
 | 2026-12-04 | Fragment colours follow the real minerals | Tritium green; platinum warm silver-grey; diamond ice-white with sparkle glints (was violet) |
+| 2026-12-04 | First station built | Slow approach passes the shield; slow, lined-up entry to the port docks; while docked the shield restores and a Buy / Missions / Undock menu appears; undocking pushes the ship slowly back; one station at a random spot. See §7.6 |
+| 2026-12-04 | Tractor beam for fragments | Within a ship's length, the fragment is pulled in |

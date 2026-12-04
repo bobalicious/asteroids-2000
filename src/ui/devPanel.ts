@@ -86,6 +86,16 @@ export class DevPanel {
     fr.add(t.fragments, 'weightPlatinum', 0, 10, 0.1).name('Platinum drop weight');
     fr.add(t.fragments, 'weightDiamond', 0, 10, 0.1).name('Diamond drop weight');
     fr.add(t.fragments, 'radius', 4, 40, 1).name('Size');
+    fr.add(t.fragments, 'tractorRange', 0, 5, 0.1).name('Tractor range (ship lengths)');
+    fr.add(t.fragments, 'tractorPull', 0, 3000, 50).name('Tractor pull');
+
+    const st = this.gui.addFolder('Station').close();
+    st.add(t.station, 'shieldRadius', 150, 800, 10).name('Shield radius');
+    st.add(t.station, 'passSpeed', 0, 600, 5).name('Shield pass speed');
+    st.add(t.station, 'dockSpeed', 5, 300, 5).name('Dock max speed');
+    st.add(t.station, 'dockAlign', 5, 90, 1).name('Dock alignment (°)');
+    st.add(t.station, 'restoreRate', 0, 200, 1).name('Shield restore /s');
+    st.add(t.station, 'undockSpeed', 5, 200, 5).name('Undock push speed');
 
     const p = this.gui.addFolder('Physics').close();
     p.add(t.physics, 'speedCap', 200, 2500, 10).name('Speed cap');

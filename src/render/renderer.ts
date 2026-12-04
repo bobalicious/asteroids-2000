@@ -7,6 +7,7 @@ import type { ColorRole } from '../data/shipDef';
 import type { Body } from '../sim/body';
 import type { Game } from '../sim/game';
 import type { Ship } from '../sim/ship';
+import { PORT_DIST, THRUSTERS } from '../sim/station';
 import { tuning } from '../sim/tuning';
 
 export const PALETTE: Record<ColorRole, string> & Record<string, string> = {
@@ -234,6 +235,7 @@ export class Renderer {
     const ctx = this.sctx;
     const ship = game.ship;
 
+    this.drawStation(game);
     for (const a of game.asteroids) this.drawRock(game, a);
 
     // Mineral fragments: their own colour and shape, with a soft pulse so they stand out from rocks.
@@ -310,8 +312,113 @@ export class Renderer {
     }
 
     if (ship.alive) {
+      this.drawTractor(game);
       this.drawShip(game, ship);
-      this.drawFragmentArrows(game);
+      if (!game.docked) this.drawFragmentArrows(game);
+    }
+  }
+
+  /** The station: segmented circular shield with impact ripples, hull, docking port with guide lights, thrusters. */
+  private drawStation(game: Game): void {
+    const ctx = this.sctx;
+    const st = game.station;
+    const R = st.shieldRadius;
+    const s = this.toScreen(game, add(st.pos, st.wobble));
+    if (!this.onScreen(s, R + 40)) return;
+    const z = this.zoom;
+    const circle = (r: number, a0: number, a1: number, n: number) =>
+      Array.from({ length: n + 1 }, (_, i) => add(s, scale(vec(Math.cos(a0 + ((a1 - a0) * i) / n), Math.sin(a0 + ((a1 - a0) * i) / n)), r * z)));
+
+    // Shield: slowly turning dashed ring, brightening where it has just been hit.
+    const segs = 36;
+    for (let i = 0; i < segs; i++) {
+      const a0 = (i / segs) * Math.PI * 2 + game.time * 0.05;
+      const a1 = a0 + (Math.PI * 2) / segs * 0.7;
+      let hit = 0;
+      for (const rp of st.ripples) {
+        let da = Math.abs((((a0 - rp.angle) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI);
+        if (da < 0.6) hit = Math.max(hit, rp.life * (1 - da / 0.6));
+      }
+      this.stroke(ctx, circle(R, a0, a1, 3), false, hit > 0 ? '#e8b0ff' : '#5a2a90', 1.2 + 2 * hit, 0.35 + 0.65 * hit);
+    }
+    for (const rp of st.ripples) {
+      // A ripple spreading along the shield from the impact.
+      const spread = (1 - rp.life) * 0.9 + 0.1;
+      this.stroke(ctx, circle(R + 6 * rp.life, rp.angle - spread, rp.angle + spread, 10), false, '#ffffff', 1.4, rp.life * 0.8);
+    }
+
+    // Hull: octagon, inner ring and spokes.
+    const hull = st.collider.map((p) => add(s, scale(rotate(p, st.angle), z)));
+    this.stroke(ctx, hull, true, '#c04aa0', 1.8);
+    this.stroke(ctx, circle(45, 0, Math.PI * 2, 24), true, '#c04aa0', 1.2, 0.8);
+    this.stroke(ctx, circle(14, 0, Math.PI * 2, 12), true, '#ff9ae0', 1.2, 0.6 + 0.4 * Math.sin(game.time * 2));
+    for (let i = 0; i < 4; i++) {
+      const d = rotate(vec(1, 0), st.angle + Math.PI / 4 + (i * Math.PI) / 2);
+      this.stroke(ctx, [add(s, scale(d, 45 * z)), add(s, scale(d, 84 * z))], false, '#c04aa0', 1.2, 0.8);
+    }
+
+    // Docking port: a mouth sticking out of the hull, with guide lights that run towards it.
+    const P = (x: number, y: number) => add(s, scale(rotate(vec(x, y), st.angle), z));
+    this.stroke(ctx, [P(84, -22), P(PORT_DIST, -22), P(PORT_DIST, -14)], false, '#ff9ae0', 1.6);
+    this.stroke(ctx, [P(84, 22), P(PORT_DIST, 22), P(PORT_DIST, 14)], false, '#ff9ae0', 1.6);
+    const ship = game.ship;
+    const facing = rotate(vec(1, 0), ship.angle);
+    const ready =
+      game.docked ||
+      (len(ship.vel) < tuning.station.dockSpeed && -(facing.x * st.portDir.x + facing.y * st.portDir.y) > Math.cos((tuning.station.dockAlign * Math.PI) / 180));
+    const light = game.docked ? '#39f6ff' : ready ? '#40ff70' : '#ffb020';
+    for (let k = 0; k < 4; k++) {
+      const on = game.docked || Math.floor(game.time * 6) % 4 === 3 - k;
+      const x = PORT_DIST + 30 + k * 28;
+      for (const y of [-24, 24]) {
+        const p = P(x, y);
+        ctx.globalAlpha = on ? 1 : 0.25;
+        ctx.fillStyle = light;
+        const sz = 3 * this.dpr;
+        ctx.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz);
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // Station-keeping thrusters.
+    for (let i = 0; i < THRUSTERS; i++) {
+      const lvl = st.thrust[i];
+      if (lvl < 0.03) continue;
+      const d = st.thrusterDir(i);
+      const side = vec(-d.y, d.x);
+      const p = add(s, scale(d, 92 * z));
+      const L = 26 * lvl * (0.75 + Math.random() * 0.5) * z;
+      const w = 5 * z;
+      this.stroke(ctx, [add(p, scale(side, w)), add(p, scale(d, L)), sub(p, scale(side, w))], false, '#ff9ae0', 1.6);
+      this.stroke(ctx, [p, add(p, scale(d, L * 0.55))], false, '#ffffff', 1.2);
+    }
+  }
+
+  /** Tractor beam: a shimmering cone from the ship to each fragment being pulled in. */
+  private drawTractor(game: Game): void {
+    const ctx = this.sctx;
+    const ship = game.ship;
+    const s = this.toScreen(game, ship.pos);
+    for (const f of game.fragments) {
+      if (f.tractor <= 0) continue;
+      const p = add(s, scale(game.space.delta(ship.pos, f.pos), this.zoom));
+      const d = sub(p, s);
+      const L = len(d);
+      if (L < 1) continue;
+      const u = scale(d, 1 / L);
+      const side = vec(-u.y, u.x);
+      const w = f.size * 1.2 * this.zoom;
+      const a = f.tractor;
+      const color = '#7fe9ff';
+      this.stroke(ctx, [add(s, scale(side, 3 * this.dpr)), add(p, scale(side, w))], false, color, 1, 0.5 * a);
+      this.stroke(ctx, [sub(s, scale(side, 3 * this.dpr)), sub(p, scale(side, w))], false, color, 1, 0.5 * a);
+      // Rungs drifting towards the ship.
+      for (let k = 0; k < 4; k++) {
+        const t = 1 - ((game.time * 2.5 + k / 4) % 1);
+        const c = add(s, scale(d, t));
+        const hw = (3 * this.dpr + (w - 3 * this.dpr) * t) * (0.8 + 0.2 * Math.sin(game.time * 20 + k));
+        this.stroke(ctx, [add(c, scale(side, hw)), sub(c, scale(side, hw))], false, color, 1.2, a * (0.3 + 0.5 * t));
+      }
     }
   }
 
@@ -593,6 +700,17 @@ export class Renderer {
       ctx.stroke();
       ctx.globalAlpha = 1;
       ctx.shadowBlur = 0;
+    }
+    // Station: a ring the size of its shield, pinned to the rim if out of range.
+    {
+      let d = game.space.delta(ship.pos, game.station.pos);
+      const dl = len(d);
+      if (dl > range) d = scale(d, range / dl);
+      ctx.strokeStyle = '#ff9ae0';
+      ctx.lineWidth = 1.5 * this.dpr;
+      ctx.beginPath();
+      ctx.arc(cx + d.x * k, cy + d.y * k, Math.max(4 * this.dpr, game.station.shieldRadius * k), 0, Math.PI * 2);
+      ctx.stroke();
     }
     if (!ship.alive) return;
     const h = rotate(vec(10 * this.dpr, 0), ship.angle);

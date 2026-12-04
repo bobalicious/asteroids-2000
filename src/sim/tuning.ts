@@ -49,6 +49,23 @@ export const tuning = {
     weightPlatinum: 1,
     weightDiamond: 1,
     radius: 16,
+    /** Tractor beam reach, in ship lengths (gap between ship and fragment). */
+    tractorRange: 1,
+    /** Tractor beam pull (wu/s²). */
+    tractorPull: 900,
+  },
+  station: {
+    shieldRadius: 300,
+    /** The ship passes through the shield only below this speed (wu/s); faster and it bounces off. */
+    passSpeed: 120,
+    /** Max speed (wu/s) to latch on to the docking port. */
+    dockSpeed: 60,
+    /** How far off line (degrees) the ship's nose can be and still dock. */
+    dockAlign: 30,
+    /** Shield restored per second while docked. */
+    restoreRate: 25,
+    /** Speed the ship is pushed backwards at when undocking (wu/s). */
+    undockSpeed: 40,
   },
   physics: {
     /** Soft speed cap (wu/s): thrust fades out as you approach it. */

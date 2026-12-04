@@ -29,11 +29,34 @@
         box-shadow: 0 0 12px #39f6ff; text-shadow: 0 0 8px #39f6ff; cursor: pointer;
       }
       #restart:hover, #restart:focus { background: #0b2547; outline: none; }
+      #dock {
+        position: fixed; left: 50%; bottom: 6%; transform: translateX(-50%); min-width: 320px;
+        padding: 18px 26px; font: bold 15px "Courier New", ui-monospace, monospace; letter-spacing: 2px;
+        color: #ff9ae0; background: rgba(12, 2, 20, 0.82); border: 2px solid #ff6ad5;
+        box-shadow: 0 0 16px #ff6ad5; text-shadow: 0 0 6px #ff6ad5;
+      }
+      #dock[hidden] { display: none; }
+      #dock .title { font-size: 18px; margin-bottom: 4px; }
+      #dock .status { color: #4a8cff; text-shadow: 0 0 6px #4a8cff; font-size: 12px; margin-bottom: 14px; }
+      #dock .items { display: flex; flex-direction: column; gap: 6px; }
+      #dock button {
+        all: unset; cursor: pointer; padding: 6px 12px; border: 1px solid transparent; color: #ff9ae0;
+      }
+      #dock button.sel { border-color: #ff6ad5; background: rgba(255, 106, 213, 0.12); color: #fff; }
+      #dock .note { min-height: 18px; margin-top: 12px; font-size: 12px; color: #ffd25a; text-shadow: 0 0 6px #ffd25a; }
+      #dock .keys { margin-top: 10px; font-size: 11px; color: #8a4a7a; text-shadow: none; }
     </style>
   </head>
   <body>
     <canvas id="game" tabindex="0"></canvas>
     <button id="restart" hidden>RESTART</button>
+    <div id="dock" hidden>
+      <div class="title">STATION // DOCKED</div>
+      <div class="status"></div>
+      <div class="items"></div>
+      <div class="note"></div>
+      <div class="keys">W / S SELECT &nbsp; ENTER / SPACE CHOOSE</div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

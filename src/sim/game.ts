@@ -8,6 +8,7 @@ import { type Body, boundingRadius, worldVerts } from './body';
 import { updateFlight } from './flight';
 import { MINERALS, type MineralType, mineralShape } from '../data/minerals';
 import { Ship } from './ship';
+import { PORT_DIST, Station } from './station';
 import { tuning } from './tuning';
 
 /** 0 = large, 1 = medium, 2 = small. Large splits into 2 medium, medium into 2 small, small is destroyed. */
@@ -55,6 +56,8 @@ export interface Fragment extends Body {
   /** Rock outline in units of \`size\` (the collider is its convex hull). */
   shape: [number, number][];
   size: number;
+  /** Tractor beam strength on this fragment, 0..1 (for the beam visual). */
+  tractor: number;
 }
 
 /** Short-lived collection effects: an expanding ring and a floating value. */
@@ -119,6 +122,13 @@ export class Game {
   credits = 0;
   /** Fragments collected, per type. */
   collected = [0, 0, 0];
+  station = new Station(vec(), 0);
+  /** True while the ship is latched to the station's docking port. */
+  docked = false;
+  /** The ship must back away from the port before it can dock again. */
+  private dockArmed = true;
+  /** Whether the ship is inside the station's shield (it can always leave; entering needs a slow approach). */
+  private insideShield = false;
   time = 0;
   /** Camera shake energy, consumed by the renderer. */
   shake = 0;
@@ -157,6 +167,16 @@ export class Game {
     this.pickups = [];
     this.credits = 0;
     this.collected = [0, 0, 0];
+    this.docked = false;
+    this.dockArmed = true;
+    // One station, somewhere random but not on top of the start.
+    let sp = vec();
+    for (let tries = 0; tries < 100; tries++) {
+      sp = vec(rand(0, s), rand(0, s));
+      if (len(this.space.delta(ship.pos, sp)) > tuning.station.shieldRadius + 900) break;
+    }
+    this.station = new Station(sp, rand(0, Math.PI * 2));
+    this.insideShield = false;
     this.spawnField();
   }
 
@@ -170,7 +190,10 @@ export class Game {
       let p = vec();
       for (let tries = 0; tries < 200; tries++) {
         p = vec(rand(0, s), rand(0, s));
-        if (len(this.space.delta(this.ship.pos, p)) > 500 + r && this.asteroids.every((a) => len(this.space.delta(a.pos, p)) > a.radius + r + 30)) break;
+        if (
+          len(this.space.delta(this.ship.pos, p)) > 500 + r &&
+          len(this.space.delta(this.station.pos, p)) > this.station.shieldRadius + r + 60 &&
+          this.asteroids.every((a) => len(this.space.delta(a.pos, p)) > a.radius + r + 30)) break;
       }
       this.asteroids.push(makeAsteroid(p, size, rotate(vec(sizeSpeed(size), 0), rand(0, Math.PI * 2))));
     }
@@ -179,12 +202,13 @@ export class Game {
   step(dt: number, input: Input): void {
     this.time += dt;
     const ship = this.ship;
-    if (ship.alive) {
+    const free = ship.alive && !this.docked;
+    if (free) {
       updateFlight(ship, input, dt);
       this.updateGun(input, dt);
     }
 
-    const bodies: Body[] = [...(ship.alive ? [ship] : []), ...this.asteroids, ...this.fragments];
+    const bodies: Body[] = [...(free ? [ship] : []), ...this.asteroids, ...this.fragments];
     const frags = new Set<Body>(this.fragments);
     for (const b of bodies) {
       b.pos.x += b.vel.x * dt;
@@ -199,6 +223,9 @@ export class Game {
         this.collide(bodies[i], bodies[j]);
       }
     }
+    // The station hull: solid, immovable.
+    for (const b of bodies) this.collide(this.station, b);
+    this.updateStation(dt, free);
     [this.touching, this.touchingNow] = [this.touchingNow, this.touching];
     this.touchingNow.clear();
 
@@ -210,7 +237,8 @@ export class Game {
     ship.shieldFlash = Math.max(0, ship.shieldFlash - dt * 3);
     ship.shieldStorm = Math.max(0, ship.shieldStorm - dt * 2);
     ship.damageCooldown = Math.max(0, ship.damageCooldown - dt);
-    if (ship.sinceHit > tuning.shield.regenDelay) ship.shield = Math.min(tuning.shield.max, ship.shield + tuning.shield.regenRate * dt);
+    if (this.docked) ship.shield = Math.min(tuning.shield.max, ship.shield + tuning.station.restoreRate * dt);
+    else if (ship.sinceHit > tuning.shield.regenDelay) ship.shield = Math.min(tuning.shield.max, ship.shield + tuning.shield.regenRate * dt);
 
     // Field cleared: bring in a new one.
     if (this.asteroids.length === 0) this.spawnField();
@@ -316,6 +344,102 @@ export class Game {
     this.shake = Math.min(1.5, this.shake + 0.35 * big);
   }
 
+  // ---------- station ----------
+  private updateStation(dt: number, free: boolean): void {
+    const st = this.station;
+    const R = st.shieldRadius;
+    const e = tuning.physics.restitution;
+    // Rocks and fragments bounce off the shield.
+    for (const b of [...this.asteroids, ...this.fragments]) {
+      const d = this.space.delta(st.pos, b.pos);
+      const dist = len(d);
+      const r = b.radius * 0.85;
+      if (dist > R + r || dist < R - r) continue; // only things arriving at the shield from outside
+      const n = scale(d, 1 / dist);
+      const vn = dot(b.vel, n);
+      b.pos = add(st.pos, scale(n, R + r));
+      this.space.wrap(b.pos);
+      if (vn < 0) {
+        b.vel = sub(b.vel, scale(n, (1 + e) * vn));
+        st.react(n, Math.min(1.5, (-vn * b.mass) / 4000));
+        this.burst(add(st.pos, scale(n, R)), clamp(Math.round(-vn / 6), 4, 30), -vn * 0.6, ['#e8b0ff', '#ffffff'], 1.2, false);
+      }
+    }
+
+    const ship = this.ship;
+    if (free) {
+      // The ship: through the shield only when moving slowly; faster, it bounces like anything else.
+      const d = this.space.delta(st.pos, ship.pos);
+      const dist = len(d);
+      const r = ship.radius * 0.8;
+      if (dist < R - r) this.insideShield = true;
+      else if (dist > R + r) this.insideShield = false;
+      else if (!this.insideShield) {
+        const n = scale(d, 1 / dist);
+        const vn = dot(ship.vel, n);
+        if (vn < 0 && len(ship.vel) > tuning.station.passSpeed) {
+          ship.vel = sub(ship.vel, scale(n, (1 + e) * vn));
+          ship.pos = add(st.pos, scale(n, R + r));
+          this.space.wrap(ship.pos);
+          st.react(n, Math.min(1.5, (-vn * ship.mass) / 4000));
+          const at = add(st.pos, scale(n, R));
+          this.onImpact(ship, st, at, -vn, rotate(sub(at, ship.pos), -ship.angle));
+        } else if (vn < 0) {
+          this.insideShield = true;
+        }
+      }
+
+      // Docking: slow into the port, nose roughly lined up with it.
+      const toPort = this.space.delta(add(ship.pos, rotate(vec(ship.noseDist, 0), ship.angle)), st.portMouth);
+      const portDist = len(toPort);
+      if (!this.dockArmed && portDist > 90) this.dockArmed = true;
+      const facing = rotate(vec(1, 0), ship.angle);
+      const lined = dot(facing, scale(st.portDir, -1)) > Math.cos((tuning.station.dockAlign * Math.PI) / 180);
+      if (this.dockArmed && ship.alive && portDist < 22 && len(ship.vel) < tuning.station.dockSpeed && lined) this.dock();
+    }
+    if (this.docked) {
+      // Held in the port: nose in, motionless.
+      ship.angle = Math.atan2(-st.portDir.y, -st.portDir.x);
+      ship.pos = add(st.pos, scale(st.portDir, PORT_DIST + ship.noseDist));
+      this.space.wrap(ship.pos);
+      ship.vel = vec();
+      ship.angVel = 0;
+    }
+    st.update(dt);
+    // Station thruster exhaust.
+    st.thrust.forEach((lvl, i) => {
+      if (lvl < 0.1 || Math.random() > 60 * lvl * dt) return;
+      const dir = st.thrusterDir(i);
+      const life = rand(0.2, 0.5);
+      this.particles.push({
+        pos: add(st.pos, scale(dir, 92)),
+        vel: scale(rotate(dir, rand(-0.2, 0.2)), rand(120, 260)),
+        life,
+        maxLife: life,
+        color: '#ffd0f4',
+        streak: 0,
+        size: 1.2,
+        burn: false,
+      });
+    });
+  }
+
+  private dock(): void {
+    this.docked = true;
+    this.dockArmed = false;
+    this.insideShield = true;
+    const ship = this.ship;
+    ship.nozzleLevels.fill(0);
+    this.burst(this.station.portMouth, 40, 200, ['#e8b0ff', '#ffffff', '#39f6ff'], 1.2, false);
+  }
+
+  /** Leave the port: the ship is pushed slowly backwards. */
+  undock(): void {
+    if (!this.docked) return;
+    this.docked = false;
+    this.ship.vel = scale(this.station.portDir, tuning.station.undockSpeed);
+  }
+
   // ---------- mineral fragments ----------
   private dropFragment(pos: V, vel: V): void {
     const t = tuning.fragments;
@@ -340,6 +464,7 @@ export class Game {
       radius: boundingRadius(collider),
       shape,
       size: t.radius,
+      tractor: 0,
     });
   }
 
@@ -349,12 +474,28 @@ export class Game {
     const fs = this.fragments;
     for (let i = fs.length - 1; i >= 0; i--) {
       const f = fs[i];
-      if (!ship.alive) continue;
-      // Collected by flying into it: no effect on the ship.
+      if (!ship.alive || this.docked) {
+        f.tractor = Math.max(0, f.tractor - dt * 4);
+        continue;
+      }
       const d = this.space.delta(ship.pos, f.pos);
-      if (len(d) > ship.radius + f.radius) continue;
+      const dist = len(d);
+      // Tractor beam: within a ship's length, the fragment is pulled in.
+      const gap = dist - ship.radius - f.radius;
+      if (gap < t.tractorRange * ship.length && dist > 1e-6) {
+        f.tractor = Math.min(1, f.tractor + dt * 6);
+        const toShip = scale(d, -1 / dist);
+        const rel = sub(f.vel, ship.vel);
+        const sideways = sub(rel, scale(toShip, dot(rel, toShip)));
+        f.vel = add(f.vel, scale(toShip, t.tractorPull * dt));
+        f.vel = sub(f.vel, scale(sideways, Math.min(1, dt * 6))); // damp orbiting so it comes straight in
+      } else {
+        f.tractor = Math.max(0, f.tractor - dt * 4);
+      }
+      // Collected on contact: no effect on the ship.
+      if (dist > ship.radius + f.radius) continue;
       const local = rotate(d, -ship.angle);
-      if (len(d) > f.radius && !insideConvex(ship.collider.map((p) => scale(p, 1 + f.radius / ship.radius)), local)) continue;
+      if (dist > ship.radius * 0.6 + f.radius && !insideConvex(ship.collider.map((p) => scale(p, 1 + f.radius / ship.radius)), local)) continue;
       fs.splice(i, 1);
       const value = [t.valueTritium, t.valuePlatinum, t.valueDiamond][f.type];
       this.credits += value;
