@@ -49,7 +49,11 @@
       #dock.in-items .nav button.sel { background: rgba(255, 106, 213, 0.06); color: #ff9ae0; }
       #dock .section-title { font-size: 22px; margin-bottom: 8px; }
       #dock .blurb { font-size: 13px; color: #b06aa0; text-shadow: none; margin-bottom: 26px; letter-spacing: 1px; }
-      #dock .items { display: flex; flex-direction: column; gap: 10px; }
+      #dock .content { display: flex; gap: 4vw; align-items: flex-start; }
+      #dock .col { flex: 1; min-width: 0; }
+      #dock canvas.diagram { width: min(34vw, 420px); height: min(52vh, 460px); border: 1px solid #3a1a34; background: rgba(0, 0, 0, 0.35); }
+      #dock canvas.diagram[hidden] { display: none; }
+      #dock .items { display: flex; flex-direction: column; gap: 10px; max-height: 58vh; overflow-y: auto; scrollbar-color: #6a2a5a transparent; }
       #dock .items button { color: #e8d0ff; }
       #dock .items button.sel { border-color: #39f6ff; background: rgba(57, 246, 255, 0.1); color: #fff; text-shadow: 0 0 6px #39f6ff; }
       #dock .items button.disabled { color: #6a4a6a; text-shadow: none; }
@@ -70,8 +74,13 @@
         <div class="main">
           <div class="section-title"></div>
           <div class="blurb"></div>
-          <div class="items"></div>
-          <div class="note"></div>
+          <div class="content">
+            <div class="col">
+              <div class="items"></div>
+              <div class="note"></div>
+            </div>
+            <canvas class="diagram" hidden></canvas>
+          </div>
         </div>
       </div>
       <div class="keys">W / S SELECT &nbsp;·&nbsp; ENTER / SPACE CHOOSE &nbsp;·&nbsp; ESC BACK</div>

@@ -796,7 +796,9 @@ export class Renderer {
         'A / D       ROTATE',
         'Q / E       STRAFE',
         'SPACE       FIRE',
-        ...(ui.dev ? ['Z           ZERO MOTION (DEV)', '`           DEV PANEL: TUNING'] : []),
+        ...(ui.dev
+          ? ['Z           ZERO MOTION (DEV)', '`           DEV PANEL: TUNING', 'T           TELEPORT TO STATION (DEV PANEL OPEN)', 'C           +100 CREDS (DEV PANEL OPEN)']
+          : []),
         'H           HIDE HELP',
       ];
       help.forEach((h, i) => this.text(h, pad, hy - (help.length - i) * lh, PALETTE.hudDim, 12));

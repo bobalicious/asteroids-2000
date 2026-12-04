@@ -1,6 +1,6 @@
 // Raw keys -> abstract actions (mirrors Godot's InputMap). Keyboard only, by design.
 
-export type Action = 'thrust' | 'reverse' | 'rotL' | 'rotR' | 'strafeL' | 'strafeR' | 'fire' | 'resetMotion' | 'help' | 'panel';
+export type Action = 'thrust' | 'reverse' | 'rotL' | 'rotR' | 'strafeL' | 'strafeR' | 'fire' | 'resetMotion' | 'help' | 'panel' | 'devTeleport' | 'devCreds';
 
 export const BINDINGS: Record<string, Action> = {
   KeyW: 'thrust',
@@ -17,6 +17,9 @@ export const BINDINGS: Record<string, Action> = {
   KeyZ: 'resetMotion',
   KeyH: 'help',
   Backquote: 'panel',
+  // Dev build, dev panel open only:
+  KeyT: 'devTeleport',
+  KeyC: 'devCreds',
 };
 
 const isTyping = (t: EventTarget | null): boolean =>

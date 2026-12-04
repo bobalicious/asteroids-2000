@@ -41,7 +41,7 @@ export const tuning = {
   },
   fragments: {
     /** Chance an asteroid destruction (split or final) drops a mineral fragment. */
-    dropChance: 0.2,
+    dropChance: 0.4,
     /** Credits per type: tritium, platinum, diamond. */
     valueTritium: 10,
     valuePlatinum: 25,
@@ -62,8 +62,8 @@ export const tuning = {
     passSpeed: 120,
     /** Max speed (wu/s) to latch on to the docking port. */
     dockSpeed: 60,
-    /** How far off line (degrees) the ship's nose can be and still dock. (Unused while auto-docking guides you in.) */
-    dockAlign: 30,
+    /** The station only takes over when the ship's nose points at the port within this arc (degrees, total). */
+    captureArc: 60,
     /** Auto-docking: inside the shield, slow, and within this distance (wu) in front of the port, the station takes over. */
     captureDist: 200,
     /** Shield restored per second while docked. */
@@ -77,6 +77,9 @@ export const tuning = {
     ammoPack: 50,
     /** Repair bay: creds for a full hull rebuild; partial damage costs the same share. */
     hullRepairCost: 100,
+    /** Repair bay: rebuilding a destroyed main engine / manoeuvring jet (retros and side jets). */
+    mainEngineRepairCost: 20,
+    jetRepairCost: 10,
   },
   physics: {
     /** Soft speed cap (wu/s): thrust fades out as you approach it. */
@@ -90,10 +93,13 @@ export const tuning = {
     max: 100,
     regenDelay: 2,
     regenRate: 0,
-    /** Impacts slower than this (wu/s, along the normal) do no damage. */
+    /** Jolts smaller than this (the ship's change in velocity, wu/s) do no damage. */
     threshold: 0,
-    /** Damage per wu/s of impact speed. Halved from 1 so the shield and hull take twice the punishment. */
-    damageScale: 0.5,
+    /**
+     * Damage per wu/s of jolt. 0.33 keeps a Class 2 ship hitting a big rock at about the damage it took
+     * before jolt (0.5 per wu/s of impact speed); smaller rocks, and heavier hulls, now take less.
+     */
+    damageScale: 0.33,
     /** Yellow alert when the shield falls below this fraction of max (red alert when it's out). */
     lowAlert: 0.3,
     /** After a damaging hit, no more damage for this long (s): a chance to get clear. */

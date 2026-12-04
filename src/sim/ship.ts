@@ -1,5 +1,6 @@
 import { type V, vec } from '../core/vec';
-import { type Channel, type ColorRole, SHIP_COLLIDER, SHIP_MUZZLE, SHIP_NOZZLES, SHIP_SCALE, SHIP_SHAPES } from '../data/shipDef';
+import { type HullDef, STARTER_HULL } from '../data/hulls';
+import { type Channel, type ColorRole, SHIP_SCALE } from '../data/shipDef';
 import { type Body, boundingRadius } from './body';
 import { tuning } from './tuning';
 
@@ -17,6 +18,7 @@ export interface Nozzle {
   channels: Channel[];
   size: number;
   kind: 'main' | 'rcs';
+  name: string;
 }
 
 export interface ShapeLine {
@@ -27,9 +29,14 @@ export interface ShapeLine {
 }
 
 const k = SHIP_SCALE;
-const SHAPES: ShapeLine[] = SHIP_SHAPES.map((s) => ({ pts: s.pts.map(([x, y]) => vec(x * k, y * k)), closed: !!s.closed, color: s.color, engine: s.engine }));
-const NOZZLES: Nozzle[] = SHIP_NOZZLES.map((n) => ({ at: vec(n.at[0] * k, n.at[1] * k), dir: vec(n.dir[0], n.dir[1]), channels: n.channels, size: n.size * k, kind: n.kind }));
-const COLLIDER: V[] = SHIP_COLLIDER.map(([x, y]) => vec(x * k, y * k));
+
+/** A hull's geometry at world scale. */
+export function hullGeometry(def: HullDef) {
+  const shapes: ShapeLine[] = def.shapes.map((s) => ({ pts: s.pts.map(([x, y]) => vec(x * k, y * k)), closed: !!s.closed, color: s.color, engine: s.engine }));
+  const nozzles: Nozzle[] = def.nozzles.map((n) => ({ at: vec(n.at[0] * k, n.at[1] * k), dir: vec(n.dir[0], n.dir[1]), channels: n.channels, size: n.size * k, kind: n.kind, name: n.name }));
+  const collider: V[] = def.collider.map(([x, y]) => vec(x * k, y * k));
+  return { shapes, nozzles, collider };
+}
 
 export class Ship implements Body {
   pos = vec();
@@ -38,23 +45,24 @@ export class Ship implements Body {
   angVel = 0;
   mass = 1;
   inertia = 1;
-  collider = COLLIDER;
-  radius = boundingRadius(COLLIDER);
-
-  readonly shapes = SHAPES;
-  readonly nozzles = NOZZLES;
-  readonly muzzle = vec(SHIP_MUZZLE[0] * k, SHIP_MUZZLE[1] * k);
+  /** The hull being flown; set with setHull(). */
+  hullDef: HullDef = STARTER_HULL;
+  collider: V[] = [];
+  radius = 0;
+  shapes: ShapeLine[] = [];
+  nozzles: Nozzle[] = [];
+  muzzle = vec();
   /** Nose-to-tail length (wu). */
-  readonly length = Math.max(...COLLIDER.map((p) => p.x)) - Math.min(...COLLIDER.map((p) => p.x));
+  length = 0;
   /** Distance from the ship's centre to its nose. */
-  readonly noseDist = Math.max(...COLLIDER.map((p) => p.x));
+  noseDist = 0;
 
   shield = tuning.shield.max;
   hull = tuning.hull.max;
   /** False once the hull is destroyed: game over. */
   alive = true;
   /** One flag per nozzle: false once that engine has been destroyed. */
-  engineAlive: boolean[] = NOZZLES.map(() => true);
+  engineAlive: boolean[] = [];
   sinceHit = 99;
   shieldFlash = 0;
   /** Lightning storm on the shield after a hit, 1 → 0. */
@@ -67,7 +75,37 @@ export class Ship implements Body {
 
   /** Last applied command and smoothed per-nozzle flame levels (for visuals). */
   cmd: Cmd = zeroCmd();
-  nozzleLevels: number[] = NOZZLES.map(() => 0);
+  nozzleLevels: number[] = [];
+
+  constructor() {
+    this.setHull(STARTER_HULL);
+  }
+
+  /** Fly a different hull: new shape, engines and handling, fully repaired. */
+  setHull(def: HullDef): void {
+    this.hullDef = def;
+    const g = hullGeometry(def);
+    this.shapes = g.shapes;
+    this.nozzles = g.nozzles;
+    this.collider = g.collider;
+    this.radius = boundingRadius(g.collider);
+    this.muzzle = vec(def.muzzle[0] * k, def.muzzle[1] * k);
+    this.noseDist = Math.max(...g.collider.map((p) => p.x));
+    this.length = this.noseDist - Math.min(...g.collider.map((p) => p.x));
+    this.engineAlive = g.nozzles.map(() => true);
+    this.nozzleLevels = g.nozzles.map(() => 0);
+    // The hull's handling becomes the live tuning (so the dev panel tunes the hull you're flying).
+    const s = tuning.ship;
+    s.mass = def.mass;
+    s.inertiaK = def.inertiaK;
+    s.thrustForward = def.accel.fwd * def.mass;
+    s.thrustReverse = def.accel.rev * def.mass;
+    s.thrustStrafe = def.accel.strafe * def.mass;
+    s.turnTorque = ((def.accel.turn * Math.PI) / 180) * def.mass * def.inertiaK;
+    tuning.hull.max = def.hullMax;
+    this.hull = def.hullMax;
+    this.syncTuning();
+  }
 
   /** Fraction of a control channel's engines still working (thrust scales with it). */
   channelPower(ch: Channel): number {
@@ -87,7 +125,7 @@ export class Ship implements Body {
     this.hull = tuning.hull.max;
     this.alive = true;
     this.damageCooldown = 0;
-    this.engineAlive = NOZZLES.map(() => true);
+    this.engineAlive = this.nozzles.map(() => true);
   }
 
   /** Pull mass/inertia from tuning; call each step so panel changes apply live. */

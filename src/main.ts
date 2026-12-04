@@ -13,12 +13,15 @@ const renderer = new Renderer(canvas);
 const ui: UiState = { showHelp: true, dev: import.meta.env.DEV };
 
 // The dev tuning panel only exists in dev builds (npm run dev); the live game doesn't have it.
-let panel: { toggle(): void } | undefined;
+let panel: { toggle(): void; readonly isOpen: boolean } | undefined;
 if (import.meta.env.DEV) import('./ui/devPanel').then(({ DevPanel }) => (panel = new DevPanel(game)));
 
 input.onPress = (a) => {
   if (a === 'help') ui.showHelp = !ui.showHelp;
   if (a === 'panel') panel?.toggle();
+  // Dev shortcuts: only with the dev panel open.
+  if (panel?.isOpen && a === 'devTeleport') game.devTeleportToStation();
+  if (panel?.isOpen && a === 'devCreds') game.credits += 100;
 };
 canvas.addEventListener('pointerdown', () => canvas.focus());
 

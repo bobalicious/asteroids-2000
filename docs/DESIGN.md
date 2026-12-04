@@ -241,14 +241,16 @@ Two distinct options. **Orbit lock on objects** is the more advanced of the two;
   - Cone weapon = wide emitter dish on the nose.
   - Missile pods = small boxes on the wings.
   - Auto-stop = small retro-thruster blocks on the corners.
-- **[OPEN]** Can you change hulls (bigger hulls with more slots and more mass), or is there one hull with expanding slots? See Q-S1.
+- **[DECIDED]** You can buy different hulls. See §5.11.
 - **[PROPOSED]** The collision shape stays a simplified hull polygon, plus maybe large modules, so collisions stay fair and readable.
 
 ### 5.10 Shields, Hull & Damage **[DECIDED]**
 
 - The ship has a **shield pool**. Collisions and weapon hits drain it, and you are not killed on the first contact.
 - Shield **regenerates** after a short time without damage **[PROPOSED]**.
-- Collision damage scales with **relative impact speed × mass**, so a gentle nudge is nearly free and ramming at full speed hurts.
+- Collision damage is based on the ship's **jolt**: how much the impact changes the ship's velocity **[DECIDED]**. So a gentle nudge is nearly free and ramming at full speed hurts.
+  - The jolt depends on the closing speed and on both masses. Against a big rock, every hull takes about the same damage at the same speed. Against smaller rocks, a heavier ship is jolted less and takes less damage, and a light ship gets thrown about and hurt.
+  - Build notes: damage = (jolt − threshold) × 0.33. The 0.33 keeps a Class 2 ship hitting a big rock at about the damage it took before. Bouncing off the station shield jolts the ship by the whole bounce.
 - **Bounce:** collisions resolve physically using the actual polygon shapes. Glancing blows deflect you, head-on hits bounce you back. Big rocks barely move, small ones get knocked away.
 - **Once the shield is out [DECIDED]:**
   - The **hull** takes damage. The hull can take about half as much damage as the shield (was a quarter; doubled after playtest).
@@ -263,6 +265,28 @@ Two distinct options. **Orbit lock on objects** is the more advanced of the two;
 - Visuals: a vector shield bubble or outline flashes on impact and fades as the shield runs low. Big screen shake for big hits.
 - **Shield hit [DECIDED]:** an electric storm / lightning effect comes off the shield, about twice the size of the ship.
 - **Alerts [DECIDED]:** a large cross pulses behind the play field (no text). Each arm is a row of bars that get shorter and thinner towards the tip: **yellow alert** when the shield is low, **red alert** when it's out. "Low" is a dev panel setting (start: below 30%).
+
+### 5.11 Hulls **[DECIDED: 5 hulls you can buy; names, prices and numbers are placeholders]**
+
+- There are **five hull shapes and weights** to buy at the station's **Shipyard**. They range from a **small, light, fast** hull that takes **little damage** up to a **big, hulking** one with **more manoeuvring jets** and **much more damage capacity**, but **much heavier and slower to manoeuvre**.
+- Each hull's **shape and size** shows where it sits on that scale.
+- Build notes (implementation choices, change freely). Names, prices and every number below are placeholders:
+
+  | Hull | Price | Mass | Hull | Engines | Thrust / reverse / strafe (wu/s²) | Turn (°/s²) |
+  |---|---|---|---|---|---|---|
+  | Class 1 Dart | 150 | 4 | 25 | 7 | 380 / 140 / 100 | 320 |
+  | Class 2 Standard (start) | 100 | 7 | 50 | 7 | 296 / 104 / 74 | 236 |
+  | Class 3 Corvette | 300 | 12 | 80 | 9 | 230 / 88 / 66 | 175 |
+  | Class 4 Gunship | 600 | 20 | 120 | 11 | 170 / 68 / 58 | 125 |
+  | Class 5 Hulk | 1000 | 34 | 180 | 14 (twin mains) | 120 / 50 / 48 | 85 |
+
+  - Class 2 is the ship from before, and you start in it.
+  - The extra engines are extra pairs of side manoeuvring jets. Only the front and rear pairs also turn the ship; the ones in between only strafe.
+  - Handling is set per hull as accelerations, so thrust and torque scale with mass. Bigger hulls also spread their mass further out, so they're slower to turn.
+  - A new hull comes fully repaired, with a full shield; your ammo carries over. The old hull isn't traded in.
+  - The Shipyard shows the hull under the cursor at the same scale for every hull, so the sizes compare, with its numbers. The Repair Bay sizes its diagram to the ship you're flying, and its list scrolls.
+  - The dev panel's Ship sliders tune the hull you're flying. Restarting the game puts you back in Class 2.
+  - With damage based on jolt (§5.10), heavier hulls take less damage from smaller rocks, and about the same as any hull from big ones, with more hull to lose.
 
 ---
 
@@ -352,13 +376,17 @@ To be designed. Starting ideas:
 - **Approach warning [DECIDED]:** when the ship is heading towards the station too fast to get through the shield, a warning shows, in the same style as the yellow/red alerts. It shows **only** while travelling towards the station too fast.
   - Build notes: it's a run of magenta chevrons behind the play field, pointing away from the station and tapering, with lights running along them. There's no text. It appears once the shield is within about 3 s at the current closing speed (dev panel "Too-fast warning").
 - **Docking:** come in **slowly** towards the docking port and the **station takes control of the ship and guides it in** [DECIDED].
+  - **[DECIDED]** It only takes control when the **ship's nose and the docking port are within a 60° arc** of each other, i.e. the nose points within 30° either side of the port (dev panel "Auto-dock nose arc").
   - Build notes: the station takes over when the ship is inside the shield, below the dock speed, and within 200 wu in front of the port. It turns the ship nose-first, lines it up on the approach, then draws it in along a cyan guidance beam, with "STATION CONTROL // DOCKING" on the HUD. Your controls are ignored until it latches. Once you undock, you have to back off past the capture range before it will take you again. There's no way to abort mid-approach yet.
 - **While docked:**
   - The **shield restores over time**.
   - A **full-screen station menu** appears, with sections:
     - **Armoury:** buy ammo (5 creds per 50 shots).
-    - **Repair Bay:** repair the hull. A full rebuild costs **100 creds**; you pay that share of the cost for the share of hull damage repaired. (Build note: if you can't afford the lot, it repairs as much as your creds cover.)
-    - **Shipyard:** nothing yet.
+    - **Repair Bay:** shows the ship with each part drawn, its status, and the ability to repair it.
+    - **Hull:** a full rebuild costs **100 creds**; you pay that share of the cost for the share of hull damage repaired. (Build note: if you can't afford the lot, it repairs as much as your creds cover.)
+    - **Main engine: 20 creds** to rebuild. **Manoeuvring jets: 10 creds** each (build note: the two retro jets count as manoeuvring jets).
+    - Build notes: the ship diagram colours the hull by condition (cyan, amber, red). Working engines are blue; destroyed ones are dashed red with a cross. The part you're looking at in the list is highlighted on the diagram.
+    - **Shipyard:** buy a different hull (§5.11).
     - **Job Centre:** nothing yet.
     - **Undock.**
   - **Undocking pushes the ship slowly backwards** out of the port.
@@ -370,9 +398,9 @@ To be designed. Starting ideas:
   - Bouncing off the shield, or hitting the station hull, is a normal collision, so it does damage like any other hit.
   - The ship can always leave the shield from inside, at any speed.
   - **Weapons [DECIDED]:** the player's weapons interact with the shield. Bullets are stopped by it, going in or out, and each hit sets off the shield's reaction (pulse, arcs, thrusters) on a smaller scale. Bullets also stop on the station's structure.
-  - The menu is keyboard-driven: W/S or the arrow keys to move, Enter or Space to choose, Esc to go back. The top bar shows creds, ammo, shield and hull. Engines lost in collisions aren't repaired by the Repair Bay (it does the hull only).
+  - The menu is keyboard-driven: W/S or the arrow keys to move, Enter or Space to choose, Esc to go back. The top bar shows creds, ammo, shield and hull.
   - The station shows on the radar as a magenta ring. When it's off screen it also gets a labelled **STATION** edge arrow, like the fragments.
-  - Tuning (dev panel "Station"): shield radius 300, pass speed 120 wu/s, dock speed 60 wu/s, dock alignment 30°, restore 25/s, undock push 40 wu/s.
+  - Tuning (dev panel "Station"): shield radius 300, pass speed 120 wu/s, dock speed 60 wu/s, capture range 200 wu, capture nose arc 60°, restore 25/s, undock push 40 wu/s.
 
 ---
 
@@ -402,6 +430,14 @@ To be designed. Starting ideas:
 - **Fend off pirates.**
 - **Fend off an invasion.**
 - **Destroy a large frigate.**
+- **Point-to-point race / urgent delivery.**
+- **Lap races.**
+- **Scan something:** a space anomaly, a planet or a moon.
+  - You need to **point at it, while stationary, and scan for a set number of seconds**.
+  - Anomaly types so far (more to come):
+    - **Black hole:** high gravity.
+    - **Anti-gravity thing:** negative gravity.
+    - **Space rift:** lightning comes out of it and teleports you small distances.
 
 Open questions for these are Q-M5 to Q-M8.
 
@@ -418,7 +454,7 @@ Open questions for these are Q-M5 to Q-M8.
 ### 9.1 Currency **[DECIDED: fragments in the build; bounties are an IDEA]**
 
 - **Mineral fragments [DECIDED, in the build]:**
-  - **1 in 5** asteroid destructions (splits and final destructions) drops a fragment.
+  - **2 in 5** asteroid destructions (splits and final destructions) drop a fragment (doubled from 1 in 5).
   - Three types: **Tritium = 10 creds**, **Platinum = 25 creds**, **Diamond = 50 creds**.
   - Fragments look like **little asteroids**, each type with its own colour and kind of outline: tritium is a radioactive-green lumpy rock, platinum a warm silver-grey smooth, round nugget, and diamond a bright ice-white spiky crystal with flickering star glints that now and then flash rainbow. (Real-world colours; platinum and diamond are told apart by the sparkle as much as by colour.)
   - They **throb** strongly (size, brightness and a swelling halo) so they read as pickups.
@@ -533,7 +569,7 @@ Units: world units (wu, roughly 1 px at zoom 1) and seconds.
 | Camera view height | 1250 wu | Ship drawn at 1.6× its data scale |
 | Camera lag | 0.4 s of velocity (max 350 wu) | Kept inside the deadzone (35% of half-screen) |
 | Restitution (bounce) | 0.5 | |
-| Shield | 100 | No regen, no damage threshold, damage = impact speed × 0.5 (was × 1; halved so shield and hull last twice as long) |
+| Shield | 100 | No regen, no damage threshold, damage = ship's jolt × 0.33 (was impact speed × 0.5; see §5.10) |
 | Hull | 50 | Half the shield |
 | Damage cooldown | 0.75 s | After a damaging hit, no more damage for this long |
 | Visuals | Phosphor trails 0.65, bloom 0.35 | Velocity arrow off, explosion pixels ×2 |
@@ -563,7 +599,7 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 - **Q-C3** Can players rebind keys or link thrusters to axes in the hangar, or is linking fixed by the module?
 
 ### Ship (S)
-- **Q-S1** Multiple hulls or one upgradeable hull?
+- ~~**Q-S1** Multiple hulls or one upgradeable hull?~~ Multiple hulls you buy (§5.11).
 - **Q-S3** Is there a power/energy budget alongside mass?
 - **Q-S6** The ship's look: what should it look like, and how should it show its engines and other parts? (The engine and thruster effects are right as they are.)
 - **Q-S5** Bays: do we want them? How many? Is there a real distinction between systems and assists?
@@ -641,3 +677,10 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-04 | Shields and hull twice as effective at taking damage | Done by halving damage per hit (impact speed × 0.5) |
 | 2026-12-04 | Docking: the station takes control and guides the ship in | Replaces the manual slow, lined-up entry |
 | 2026-12-04 | Upgrade idea: a true tractor beam | Point and engage to collect things. See §9.1 |
+| 2026-12-04 | Repair Bay repairs engines too, with a ship diagram | Main engine 20 creds, manoeuvring jets 10 each, hull as before |
+| 2026-12-04 | Fragment drops doubled | 2 in 5 destructions |
+| 2026-12-04 | Mission ideas: races and scanning | Point-to-point race / urgent delivery, lap races; scan an anomaly, planet or moon (point at it, stationary, for x seconds). Anomalies: black hole, anti-gravity, space rift. See §8.2 |
+| 2026-12-04 | Station only takes control for docking when the ship's nose and the port are within a 60° arc | |
+| 2026-12-04 | Five hulls to buy at the Shipyard | Small, light, fast and fragile up to a big, heavy hulk with more manoeuvring jets and more hull, slow to manoeuvre; shape and size show it. Names, prices and numbers are placeholders. See §5.11 |
+| 2026-12-04 | Collision damage based on the ship's jolt (its change in velocity), so mass counts | Replaces damage from closing speed alone, which ignored mass |
+| 2026-12-04 | Dev shortcuts: T teleports to the station, C adds 100 creds | Dev build only, and only while the dev panel is open |

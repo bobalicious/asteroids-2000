@@ -7,6 +7,7 @@ import { type V, add, clamp, cross, dot, len, norm, rotate, scale, sub, vec } fr
 import { type Body, boundingRadius, worldVerts } from './body';
 import { updateFlight } from './flight';
 import { MINERALS, type MineralType, mineralShape } from '../data/minerals';
+import { HULLS, STARTER_HULL } from '../data/hulls';
 import { Ship } from './ship';
 import { PORT_DIST, Station } from './station';
 import { tuning } from './tuning';
@@ -159,7 +160,7 @@ export class Game {
     const s = tuning.world.size;
     this.space = new Space(s, s);
     const ship = this.ship;
-    ship.syncTuning();
+    ship.setHull(STARTER_HULL);
     ship.pos = vec(s / 2, s / 2);
     ship.vel = vec();
     ship.angVel = 0;
@@ -424,7 +425,8 @@ export class Game {
           this.space.wrap(ship.pos);
           st.react(n, Math.min(1.5, (-vn * ship.mass) / 4000));
           const at = add(st.pos, scale(n, R));
-          this.onImpact(ship, st.parts[0], at, -vn, rotate(sub(at, ship.pos), -ship.angle));
+          // The station is immovable, so the ship's jolt is the whole bounce.
+          this.onImpact(ship, st.parts[0], at, -vn, (1 + e) * -vn, rotate(sub(at, ship.pos), -ship.angle));
         } else if (vn < 0) {
           this.insideShield = true;
         }
@@ -444,7 +446,10 @@ export class Game {
       const cap = tuning.station.captureDist;
       if (!this.dockArmed && portDist > cap + 40) this.dockArmed = true;
       const inFront = portDist > 1e-6 && dot(fromPort, st.portDir) / portDist > 0.5;
-      if (!this.autoDock && this.dockArmed && this.insideShield && portDist < cap && inFront && len(ship.vel) < tuning.station.dockSpeed) {
+      // ...and only with the nose pointing at the port, within the capture arc.
+      const nose = vec(Math.cos(ship.angle), Math.sin(ship.angle));
+      const facing = portDist > 1e-6 && -dot(fromPort, nose) / portDist >= Math.cos(((tuning.station.captureArc / 2) * Math.PI) / 180);
+      if (!this.autoDock && this.dockArmed && this.insideShield && portDist < cap && inFront && facing && len(ship.vel) < tuning.station.dockSpeed) {
         this.autoDock = 1;
         ship.cmd = { fwd: 0, rev: 0, strafe: 0, rot: 0 };
       }
@@ -506,6 +511,22 @@ export class Game {
     this.burst(this.station.portMouth, 40, 200, ['#e8b0ff', '#ffffff', '#39f6ff'], 1.2, false);
   }
 
+  /** Dev: put the ship, stopped, in front of the docking port and facing it, so the station takes it in. */
+  devTeleportToStation(): void {
+    if (this.docked || this.gameOver) return;
+    const st = this.station;
+    const ship = this.ship;
+    ship.pos = add(st.portMouth, scale(st.portDir, ship.noseDist + 120));
+    this.space.wrap(ship.pos);
+    ship.vel = vec();
+    ship.angVel = 0;
+    ship.angle = Math.atan2(-st.portDir.y, -st.portDir.x);
+    ship.cmd = { fwd: 0, rev: 0, strafe: 0, rot: 0 };
+    this.insideShield = true;
+    this.dockArmed = true;
+    this.autoDock = 0;
+  }
+
   // ---------- station services ----------
   /** Armoury: buy a pack of shots. Returns false if you can't afford it. */
   buyAmmo(): boolean {
@@ -513,6 +534,18 @@ export class Game {
     if (this.credits < t.ammoPrice) return false;
     this.credits -= t.ammoPrice;
     this.ship.ammo += t.ammoPack;
+    return true;
+  }
+
+  /** Shipyard: buy hull `id` and fly it from now on (it comes fully repaired; the old hull isn't traded in). */
+  buyHull(id: number): boolean {
+    const def = HULLS.find((h) => h.id === id);
+    if (!def || def === this.ship.hullDef || this.credits < def.price) return false;
+    this.credits -= def.price;
+    this.ship.setHull(def);
+    this.ship.shield = tuning.shield.max;
+    if (this.docked) this.ship.pos = add(this.station.pos, scale(this.station.portDir, PORT_DIST + this.ship.noseDist));
+    this.space.wrap(this.ship.pos);
     return true;
   }
 
@@ -534,6 +567,20 @@ export class Game {
     this.credits -= q.cost;
     this.ship.hull = Math.min(tuning.hull.max, this.ship.hull + q.amount);
     return q.amount;
+  }
+
+  /** Repair bay: what rebuilding engine i costs. */
+  engineRepairCost(i: number): number {
+    return this.ship.nozzles[i].kind === 'main' ? tuning.station.mainEngineRepairCost : tuning.station.jetRepairCost;
+  }
+
+  /** Repair bay: rebuild destroyed engine i. Returns false if it isn't destroyed or you can't afford it. */
+  repairEngine(i: number): boolean {
+    const cost = this.engineRepairCost(i);
+    if (this.ship.engineAlive[i] || this.credits < cost) return false;
+    this.credits -= cost;
+    this.ship.engineAlive[i] = true;
+    return true;
   }
 
   /** Leave the port: the ship is pushed slowly backwards. */
@@ -678,7 +725,9 @@ export class Game {
       }
       // Contact point in the ship's own frame, for finding the nearest engine.
       const shipLocal = A === ship ? rotate(ra, -ship.angle) : rotate(rb, -ship.angle);
-      this.onImpact(A, B, c.point, -vn, shipLocal);
+      // The ship's jolt: how much the impact changed its velocity (impulse / ship mass).
+      const jolt = A === ship ? j * invA : B === ship ? j * invB : 0;
+      this.onImpact(A, B, c.point, -vn, jolt, shipLocal);
     }
 
     // Push apart so bodies never sink into each other.
@@ -689,13 +738,14 @@ export class Game {
     this.space.wrap(B.pos);
   }
 
-  private onImpact(A: Body, B: Body, point: V, speed: number, shipLocal: V): void {
+  /** `speed` is the closing speed (for effects); `jolt` is the ship's change in velocity, which sets the damage (DESIGN §5.10). */
+  private onImpact(A: Body, B: Body, point: V, speed: number, jolt: number, shipLocal: V): void {
     const p = vec(point.x, point.y);
     this.space.wrap(p);
     if (A === this.ship || B === this.ship) {
       const ship = this.ship;
       const other = A === ship ? B : A;
-      const dmg = Math.max(0, speed - tuning.shield.threshold) * tuning.shield.damageScale;
+      const dmg = Math.max(0, jolt - tuning.shield.threshold) * tuning.shield.damageScale;
       this.burst(p, clamp(Math.round(speed / 4), 6, 90), speed, ['#ffd25a', '#ffffff', '#4a8cff'], 1.4, false);
       // Damage can only land once per cooldown, so there's a chance to escape after a hit.
       if (dmg > 0 && ship.damageCooldown <= 0) {

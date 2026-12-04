@@ -22,6 +22,7 @@ export class DevPanel {
 
   constructor(private game: Game) {
     this.gui = new GUI({ title: 'DEV PANEL  ( ` to hide )' });
+    this.gui.hide(); // hidden until ` is pressed
     this.build();
     this.load(false);
     this.refresh();
@@ -29,6 +30,10 @@ export class DevPanel {
 
   toggle(): void {
     this.gui.show(this.gui._hidden);
+  }
+
+  get isOpen(): boolean {
+    return !this.gui._hidden;
   }
 
   private refresh = (): void => {
@@ -94,6 +99,7 @@ export class DevPanel {
     st.add(t.station, 'passSpeed', 0, 600, 5).name('Shield pass speed');
     st.add(t.station, 'dockSpeed', 5, 300, 5).name('Dock max speed');
     st.add(t.station, 'captureDist', 40, 400, 10).name('Auto-dock capture range');
+    st.add(t.station, 'captureArc', 10, 360, 5).name('Auto-dock nose arc (°)');
     st.add(t.station, 'restoreRate', 0, 200, 1).name('Shield restore /s');
     st.add(t.station, 'undockSpeed', 5, 200, 5).name('Undock push speed');
     st.add(t.station, 'warnTime', 0.5, 10, 0.5).name('Too-fast warning (s ahead)');
@@ -105,8 +111,8 @@ export class DevPanel {
     p.add(t.physics, 'friction', 0, 1, 0.05).name('Contact friction');
 
     const s = this.gui.addFolder('Shield').close();
-    s.add(t.shield, 'threshold', 0, 200, 5).name('Damage threshold');
-    s.add(t.shield, 'damageScale', 0, 1, 0.01).name('Damage scale');
+    s.add(t.shield, 'threshold', 0, 200, 5).name('Damage threshold (jolt)');
+    s.add(t.shield, 'damageScale', 0, 1, 0.01).name('Damage per unit of jolt');
     s.add(t.shield, 'regenDelay', 0, 10, 0.5).name('Regen delay');
     s.add(t.shield, 'regenRate', 0, 100, 1).name('Regen rate');
     s.add(t.shield, 'hitCooldown', 0, 3, 0.05).name('Damage cooldown (s)');
