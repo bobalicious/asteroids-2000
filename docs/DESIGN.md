@@ -388,7 +388,7 @@ Open questions for these are Q-M5 to Q-M8.
 - **Mineral fragments [DECIDED, in the build]:**
   - **1 in 5** asteroid destructions (splits and final destructions) drops a fragment.
   - Three types: **Tritium = 10 creds**, **Platinum = 25 creds**, **Diamond = 50 creds**.
-  - Fragments look like **little asteroids**, each type with its own colour and kind of outline: tritium is a green lumpy rock, platinum a silver rounded nugget, diamond a violet spiky crystal.
+  - Fragments look like **little asteroids**, each type with its own colour and kind of outline: tritium is a radioactive-green lumpy rock, platinum a warm silver-grey smooth, round nugget, and diamond a bright ice-white spiky crystal with flickering star glints that now and then flash rainbow. (Real-world colours; platinum and diamond are told apart by the sparkle as much as by colour.)
   - They **throb** strongly (size, brightness and a swelling halo) so they read as pickups.
   - **Radar:** fragments are big, ringed, blinking blips in their mineral colour. Ones beyond radar range sit on the rim.
   - **Pointer arrows:** an arrow from the ship points to each fragment, in its colour. The **longer the arrow, the further away** the fragment is.
@@ -596,3 +596,4 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-04 | Fragments bounce off things like everything else | Asteroids and other fragments; the ship still collects them on contact |
 | 2026-12-04 | Station idea recorded | Circular shields that rocks bounce off, with effects as the station works to hold position. See §7.6 |
 | 2026-12-04 | Design doc moved to docs/DESIGN.md | |
+| 2026-12-04 | Fragment colours follow the real minerals | Tritium green; platinum warm silver-grey; diamond ice-white with sparkle glints (was violet) |

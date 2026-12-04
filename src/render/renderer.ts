@@ -249,6 +249,20 @@ export class Renderer {
       this.stroke(ctx, pts(size), true, m.line, 4, 0.3 + 0.3 * beat);
       this.stroke(ctx, pts(size), true, m.line, 1.8, 0.7 + 0.3 * beat);
       this.stroke(ctx, pts(size * 0.45), true, m.color, 1, 0.3 + 0.4 * beat);
+      if (m.sparkle) {
+        // Star glints flicker on the crystal's points, now and then flashing rainbow.
+        const tips = pts(size);
+        tips.forEach((p, i) => {
+          const g = Math.sin(game.time * (9 + i * 2.3) + i * 1.7 + f.pos.x * 0.03);
+          if (g < 0.55) return;
+          const k = (g - 0.55) / 0.45;
+          const r = (3 + 7 * k) * this.dpr;
+          const rainbow = Math.sin(game.time * 2.1 + i) > 0.6;
+          const c = rainbow ? `hsl(${(game.time * 240 + i * 70) % 360}, 100%, 72%)` : '#ffffff';
+          this.stroke(ctx, [vec(p.x - r, p.y), vec(p.x + r, p.y)], false, c, 1.2, k);
+          this.stroke(ctx, [vec(p.x, p.y - r), vec(p.x, p.y + r)], false, c, 1.2, k);
+        });
+      }
     }
 
     // Collection rings.

@@ -12,15 +12,17 @@ export interface MineralDef {
   /** Rock outline recipe: number of points and how much each point's radius varies (0..1). */
   points: [number, number];
   jitter: number;
+  /** Flickering star glints on its points. */
+  sparkle?: boolean;
 }
 
 export const MINERALS: Record<MineralType, MineralDef> = {
   // Type 1: tritium, a green lumpy rock.
   0: { name: 'TRITIUM', color: '#5cff7a', line: '#18b030', points: [7, 9], jitter: 0.35 },
-  // Type 2: platinum, a silver rounded nugget.
-  1: { name: 'PLATINUM', color: '#dfe6f2', line: '#8a93a6', points: [10, 12], jitter: 0.15 },
-  // Type 3: diamond, a pale violet sharp, spiky crystal rock.
-  2: { name: 'DIAMOND', color: '#c8a8ff', line: '#7a3ae0', points: [5, 6], jitter: 0.5 },
+  // Type 2: platinum, a warm silver-grey metallic nugget: smooth and round.
+  1: { name: 'PLATINUM', color: '#d2c9ba', line: '#8c8270', points: [10, 12], jitter: 0.15 },
+  // Type 3: diamond, a bright ice-white crystal that sparkles (glints drawn by the renderer).
+  2: { name: 'DIAMOND', color: '#eefaff', line: '#a8d4ff', points: [5, 6], jitter: 0.5, sparkle: true },
 };
 
 /** A fresh random outline for a fragment of this type, in units of its radius. */
