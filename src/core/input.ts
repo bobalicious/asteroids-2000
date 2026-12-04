@@ -1,0 +1,63 @@
+// Raw keys -> abstract actions (mirrors Godot's InputMap). Keyboard only, by design.
+
+export type Action = 'thrust' | 'reverse' | 'rotL' | 'rotR' | 'strafeL' | 'strafeR' | 'fire' | 'resetMotion' | 'help' | 'panel';
+
+export const BINDINGS: Record<string, Action> = {
+  KeyW: 'thrust',
+  ArrowUp: 'thrust',
+  KeyS: 'reverse',
+  ArrowDown: 'reverse',
+  KeyA: 'rotL',
+  ArrowLeft: 'rotL',
+  KeyD: 'rotR',
+  ArrowRight: 'rotR',
+  KeyQ: 'strafeL',
+  KeyE: 'strafeR',
+  Space: 'fire',
+  KeyZ: 'resetMotion',
+  KeyH: 'help',
+  Backquote: 'panel',
+};
+
+const isTyping = (t: EventTarget | null): boolean =>
+  t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement;
+
+export class Input {
+  private held = new Set<Action>();
+  private pressedQueue = new Set<Action>();
+  /** Called immediately on key press, for UI-level actions (panel, help). */
+  onPress?: (a: Action) => void;
+
+  constructor(target: Window) {
+    target.addEventListener('keydown', (e) => {
+      if (isTyping(e.target)) return;
+      const a = BINDINGS[e.code];
+      if (!a) return;
+      e.preventDefault();
+      if (!e.repeat) {
+        this.pressedQueue.add(a);
+        this.onPress?.(a);
+      }
+      this.held.add(a);
+    });
+    target.addEventListener('keyup', (e) => {
+      const a = BINDINGS[e.code];
+      if (a) this.held.delete(a);
+    });
+    target.addEventListener('blur', () => this.held.clear());
+  }
+
+  down(a: Action): boolean {
+    return this.held.has(a);
+  }
+
+  /** True on the first simulation step after the key went down. */
+  pressed(a: Action): boolean {
+    return this.pressedQueue.has(a);
+  }
+
+  /** Call after each simulation step. */
+  endStep(): void {
+    this.pressedQueue.clear();
+  }
+}

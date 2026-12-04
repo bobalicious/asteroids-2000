@@ -1,0 +1,144 @@
+// Dev panel: live tuning sliders and presets, for finding the initial settings.
+
+import GUI from 'lil-gui';
+import type { Game } from '../sim/game';
+import { TUNING_DEFAULTS, tuning } from '../sim/tuning';
+
+const STORAGE_KEY = 'asteroids-2000.tuning';
+
+function deepAssign(target: Record<string, unknown>, src: Record<string, unknown>): void {
+  for (const [k, v] of Object.entries(src)) {
+    if (!(k in target)) continue;
+    if (v && typeof v === 'object' && !Array.isArray(v)) deepAssign(target[k] as Record<string, unknown>, v as Record<string, unknown>);
+    else target[k] = v;
+  }
+}
+
+const blurActive = () => (document.activeElement as HTMLElement | null)?.blur();
+
+export class DevPanel {
+  gui: GUI;
+  private readout = { accelFwd: '', accelRev: '', accelStrafe: '', turnAccel: '' };
+
+  constructor(private game: Game) {
+    this.gui = new GUI({ title: 'DEV PANEL  ( ` to hide )' });
+    this.build();
+    this.load(false);
+    this.refresh();
+  }
+
+  toggle(): void {
+    this.gui.show(this.gui._hidden);
+  }
+
+  private refresh = (): void => {
+    const s = tuning.ship;
+    const D = 180 / Math.PI;
+    this.readout.accelFwd = `${Math.round(s.thrustForward / s.mass)} wu/s²`;
+    this.readout.accelRev = `${Math.round(s.thrustReverse / s.mass)} wu/s²`;
+    this.readout.accelStrafe = `${Math.round(s.thrustStrafe / s.mass)} wu/s²`;
+    this.readout.turnAccel = `${Math.round((s.turnTorque / (s.mass * s.inertiaK)) * D)} °/s²`;
+  };
+
+  private build(): void {
+    const t = tuning;
+
+    const sh = this.gui.addFolder('Ship');
+    sh.add(t.ship, 'mass', 2, 60, 0.5).name('Mass').onChange(this.refresh);
+    sh.add(t.ship, 'inertiaK', 50, 1000, 10).name('Inertia factor').onChange(this.refresh);
+    sh.add(t.ship, 'thrustForward', 0, 15000, 50).name('Thrust forward').onChange(this.refresh);
+    sh.add(t.ship, 'thrustReverse', 0, 15000, 50).name('Thrust reverse').onChange(this.refresh);
+    sh.add(t.ship, 'thrustStrafe', 0, 15000, 50).name('Thrust strafe').onChange(this.refresh);
+    sh.add(t.ship, 'turnTorque', 0, 80000, 250).name('Turn torque').onChange(this.refresh);
+    sh.add(this.readout, 'accelFwd').name('→ accel forward').listen().disable();
+    sh.add(this.readout, 'accelRev').name('→ accel reverse').listen().disable();
+    sh.add(this.readout, 'accelStrafe').name('→ accel strafe').listen().disable();
+    sh.add(this.readout, 'turnAccel').name('→ turn accel').listen().disable();
+
+    const g = this.gui.addFolder('Gun').close();
+    g.add(t.gun, 'fireMode', ['tap', 'auto']).name('Fire mode').onChange(blurActive);
+    g.add(t.gun, 'autoRate', 1, 30, 1).name('Auto rate (shots/s)');
+    g.add(t.gun, 'bulletSpeed', 200, 2000, 10).name('Bullet speed');
+    g.add(t.gun, 'bulletLife', 0.2, 4, 0.05).name('Bullet life (s)');
+    g.add(t.gun, 'maxBullets', 1, 30, 1).name('Max bullets');
+    g.add(t.gun, 'inheritShipVelocity').name('Add ship velocity');
+
+    const a = this.gui.addFolder('Asteroids').close();
+    a.add(t.asteroids, 'count', 0, 150, 1).name('Count');
+    a.add(t.asteroids, 'radiusLarge', 30, 250, 1).name('Large radius');
+    a.add(t.asteroids, 'radiusMedium', 15, 150, 1).name('Medium radius');
+    a.add(t.asteroids, 'radiusSmall', 8, 80, 1).name('Small radius');
+    a.add(t.asteroids, 'speedLargeMin', 0, 400, 5).name('Large speed min');
+    a.add(t.asteroids, 'speedLargeMax', 0, 400, 5).name('Large speed max');
+    a.add(t.asteroids, 'speedMediumMin', 0, 400, 5).name('Medium speed min');
+    a.add(t.asteroids, 'speedMediumMax', 0, 400, 5).name('Medium speed max');
+    a.add(t.asteroids, 'speedSmallMin', 0, 400, 5).name('Small speed min');
+    a.add(t.asteroids, 'speedSmallMax', 0, 400, 5).name('Small speed max');
+    a.add(t.asteroids, 'splitKick', 0, 300, 5).name('Split kick');
+    a.add({ regen: () => this.game.resetWorld() }, 'regen').name('Restart field');
+
+    const p = this.gui.addFolder('Physics').close();
+    p.add(t.physics, 'speedCap', 200, 2500, 10).name('Speed cap');
+    p.add(t.physics, 'spinCap', 60, 720, 10).name('Spin cap °/s');
+    p.add(t.physics, 'restitution', 0, 1, 0.05).name('Bounce');
+    p.add(t.physics, 'friction', 0, 1, 0.05).name('Contact friction');
+
+    const s = this.gui.addFolder('Shield').close();
+    s.add(t.shield, 'threshold', 0, 200, 5).name('Damage threshold');
+    s.add(t.shield, 'damageScale', 0, 1, 0.01).name('Damage scale');
+    s.add(t.shield, 'regenDelay', 0, 10, 0.5).name('Regen delay');
+    s.add(t.shield, 'regenRate', 0, 100, 1).name('Regen rate');
+
+    const c = this.gui.addFolder('Camera').close();
+    c.add(t.camera, 'viewHeight', 400, 3000, 50).name('View height (zoom)');
+    c.add(t.camera, 'deadzone', 0.05, 0.9, 0.05).name('Deadzone');
+    c.add(t.camera, 'lead', 0, 2, 0.05).name('Look-ahead');
+    c.add(t.camera, 'maxLead', 0, 1000, 10).name('Max look-ahead');
+    c.add(t.camera, 'smoothing', 0.5, 15, 0.5).name('Smoothing');
+    c.add(t.camera, 'shake', 0, 3, 0.1).name('Shake');
+
+    const v = this.gui.addFolder('Visual').close();
+    v.add(t.visual, 'persistence', 0, 0.9, 0.05).name('Phosphor trails');
+    v.add(t.visual, 'bloom', 0, 2, 0.05).name('Bloom');
+    v.add(t.visual, 'grid').name('Grid');
+    v.add(t.visual, 'stars').name('Stars');
+    v.add(t.visual, 'velocityArrow').name('Velocity arrow');
+    v.add(t.visual, 'exhaust').name('Exhaust particles');
+    v.add(t.visual, 'explosionDebris', 0, 4, 0.1).name('Explosion chunks ×');
+    v.add(t.visual, 'explosionParticles', 0, 4, 0.1).name('Explosion pixels ×');
+
+    const w = this.gui.addFolder('World').close();
+    w.add(t.world, 'size', 2000, 20000, 500).name('Size (wraps)').onFinishChange(() => this.game.resetWorld());
+
+    const pr = this.gui.addFolder('Presets').close();
+    pr.add({ save: () => localStorage.setItem(STORAGE_KEY, JSON.stringify(tuning)) }, 'save').name('Save settings (browser)');
+    pr.add({ load: () => this.load(true) }, 'load').name('Load saved settings');
+    pr.add({ reset: () => this.apply(structuredClone(TUNING_DEFAULTS)) }, 'reset').name('Reset to defaults');
+    pr.add({ copy: () => this.copy() }, 'copy').name('Copy settings JSON');
+  }
+
+  private apply(data: object): void {
+    deepAssign(tuning as unknown as Record<string, unknown>, data as Record<string, unknown>);
+    this.refresh();
+    this.gui.controllersRecursive().forEach((c) => c.updateDisplay());
+  }
+
+  private load(explicit: boolean): void {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      if (explicit) alert('No saved settings yet.');
+      return;
+    }
+    try {
+      this.apply(JSON.parse(raw));
+    } catch {
+      if (explicit) alert('Saved settings could not be read.');
+    }
+  }
+
+  private copy(): void {
+    const json = JSON.stringify(tuning, null, 2);
+    navigator.clipboard?.writeText(json).catch(() => undefined);
+    console.log(json);
+  }
+}

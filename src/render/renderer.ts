@@ -1,0 +1,409 @@
+// Vector renderer: glowing lines on black, phosphor persistence, cheap bloom.
+// Reads game state only; never changes the simulation (except reading/decaying nothing).
+
+import { type V, add, clamp, clampLen, len, rotate, scale, vec } from '../core/vec';
+import type { ColorRole } from '../data/shipDef';
+import type { Body } from '../sim/body';
+import type { Game } from '../sim/game';
+import type { Ship } from '../sim/ship';
+import { tuning } from '../sim/tuning';
+
+export const PALETTE: Record<ColorRole, string> & Record<string, string> = {
+  hull: '#39f6ff',
+  cockpit: '#ffffff',
+  engine: '#5cc8ff',
+  system: '#c8fff4',
+  weapon: '#e8f0ff',
+  wing: '#7fe9ff',
+  rock: '#ffb020',
+  flameMain: '#ff9a2e',
+  flameCore: '#fff4b0',
+  rcs: '#aef6ff',
+  vel: '#2aa8c8',
+  shield: '#4a8cff',
+  grid: '#0a1c3f',
+  gridMajor: '#123064',
+  hud: '#39f6ff',
+  hudDim: '#1f7f99',
+  warn: '#ff3d6e',
+  gold: '#ffd25a',
+};
+
+export interface UiState {
+  showHelp: boolean;
+}
+
+const FONT = '"Courier New", ui-monospace, monospace';
+
+export class Renderer {
+  private ctx: CanvasRenderingContext2D;
+  private scene = document.createElement('canvas');
+  private sctx: CanvasRenderingContext2D;
+  private b1 = document.createElement('canvas');
+  private b2 = document.createElement('canvas');
+  private W = 0;
+  private H = 0;
+  private dpr = 1;
+  private zoom = 1;
+  /** Camera position (wrapped world coords) and an unwrapped twin for parallax. */
+  private cam = vec();
+  private camTravel = vec();
+  private camInit = false;
+  private shakeOff = vec();
+  private stars: { x: number; y: number; b: number }[][] = [];
+
+  constructor(private canvas: HTMLCanvasElement) {
+    this.ctx = canvas.getContext('2d')!;
+    this.sctx = this.scene.getContext('2d')!;
+    for (let layer = 0; layer < 3; layer++) {
+      this.stars.push(Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), b: 0.3 + Math.random() * 0.7 })));
+    }
+    window.addEventListener('resize', () => this.resize());
+    this.resize();
+  }
+
+  private resize(): void {
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.W = Math.floor(window.innerWidth * this.dpr);
+    this.H = Math.floor(window.innerHeight * this.dpr);
+    for (const c of [this.canvas, this.scene]) {
+      c.width = this.W;
+      c.height = this.H;
+    }
+    this.b1.width = Math.max(1, this.W >> 2);
+    this.b1.height = Math.max(1, this.H >> 2);
+    this.b2.width = Math.max(1, this.W >> 3);
+    this.b2.height = Math.max(1, this.H >> 3);
+  }
+
+  // ---------- camera ----------
+  private updateCamera(game: Game, dt: number): void {
+    const { ship, space } = game;
+    const cfg = tuning.camera;
+    this.zoom = this.H / cfg.viewHeight;
+    if (!this.camInit) {
+      this.cam = vec(ship.pos.x, ship.pos.y);
+      this.camInit = true;
+    }
+    const target = add(ship.pos, clampLen(scale(ship.vel, cfg.lead), cfg.maxLead));
+    const d = space.delta(this.cam, target);
+    const k = 1 - Math.exp(-cfg.smoothing * dt);
+    let move = scale(d, k);
+
+    // Deadzone: never let the ship leave the central box.
+    const hw = (this.W / this.zoom / 2) * cfg.deadzone;
+    const hh = (this.H / this.zoom / 2) * cfg.deadzone;
+    const o = space.delta(add(this.cam, move), ship.pos);
+    if (o.x > hw) move.x += o.x - hw;
+    if (o.x < -hw) move.x += o.x + hw;
+    if (o.y > hh) move.y += o.y - hh;
+    if (o.y < -hh) move.y += o.y + hh;
+
+    this.cam = add(this.cam, move);
+    this.camTravel = add(this.camTravel, move);
+    space.wrap(this.cam);
+
+    const s = game.shake * cfg.shake * 12 * this.dpr;
+    this.shakeOff = vec((Math.random() - 0.5) * s, (Math.random() - 0.5) * s);
+  }
+
+  private toScreen(game: Game, p: V): V {
+    const d = game.space.delta(this.cam, p);
+    return vec(this.W / 2 + d.x * this.zoom + this.shakeOff.x, this.H / 2 + d.y * this.zoom + this.shakeOff.y);
+  }
+
+  private onScreen(s: V, r: number): boolean {
+    const m = r * this.zoom + 50;
+    return s.x > -m && s.y > -m && s.x < this.W + m && s.y < this.H + m;
+  }
+
+  // ---------- primitives ----------
+  private stroke(ctx: CanvasRenderingContext2D, pts: V[], closed: boolean, color: string, width = 1.6, alpha = 1): void {
+    if (pts.length < 2) return;
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width * this.dpr;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    if (closed) ctx.closePath();
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  private bodyPts(center: V, local: V[], angle: number, scaleBy = 1): V[] {
+    return local.map((p) => add(center, scale(rotate(p, angle), this.zoom * scaleBy)));
+  }
+
+  // ---------- frame ----------
+  render(game: Game, dt: number, ui: UiState): void {
+    this.updateCamera(game, dt);
+    const { ctx, sctx, W, H } = this;
+
+    // Scene layer: fade previous frame (phosphor persistence), then draw additive lines.
+    sctx.globalCompositeOperation = 'destination-out';
+    sctx.fillStyle = `rgba(0,0,0,${1 - tuning.visual.persistence})`;
+    sctx.fillRect(0, 0, W, H);
+    sctx.globalCompositeOperation = 'lighter';
+    sctx.lineCap = 'round';
+    sctx.lineJoin = 'round';
+    this.drawWorld(game);
+
+    // Display: background, scene, bloom, HUD.
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, W, H);
+    this.drawBackground();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.drawImage(this.scene, 0, 0);
+    if (tuning.visual.bloom > 0) {
+      const c1 = this.b1.getContext('2d')!;
+      const c2 = this.b2.getContext('2d')!;
+      c1.clearRect(0, 0, this.b1.width, this.b1.height);
+      c1.drawImage(this.scene, 0, 0, this.b1.width, this.b1.height);
+      c2.clearRect(0, 0, this.b2.width, this.b2.height);
+      c2.drawImage(this.b1, 0, 0, this.b2.width, this.b2.height);
+      ctx.imageSmoothingEnabled = true;
+      ctx.globalAlpha = tuning.visual.bloom;
+      ctx.drawImage(this.b1, 0, 0, W, H);
+      ctx.drawImage(this.b2, 0, 0, W, H);
+      ctx.drawImage(this.b2, 0, 0, W, H);
+      ctx.globalAlpha = 1;
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    this.drawHud(game, ui);
+  }
+
+  private drawBackground(): void {
+    const { ctx, W, H, zoom } = this;
+    if (tuning.visual.stars) {
+      this.stars.forEach((layer, li) => {
+        const par = [0.08, 0.18, 0.32][li];
+        ctx.fillStyle = ['#2a3a66', '#4a6aa0', '#9ab8ff'][li];
+        for (const s of layer) {
+          const x = (((s.x * W - this.camTravel.x * zoom * par) % W) + W) % W;
+          const y = (((s.y * H - this.camTravel.y * zoom * par) % H) + H) % H;
+          ctx.globalAlpha = s.b;
+          const sz = (li + 1) * this.dpr;
+          ctx.fillRect(x, y, sz, sz);
+        }
+      });
+      ctx.globalAlpha = 1;
+    }
+    if (tuning.visual.grid) {
+      const step = 200;
+      const halfW = W / zoom / 2;
+      const halfH = H / zoom / 2;
+      ctx.lineWidth = this.dpr;
+      const x0 = Math.floor((this.cam.x - halfW) / step) * step;
+      const y0 = Math.floor((this.cam.y - halfH) / step) * step;
+      for (let x = x0; x <= this.cam.x + halfW; x += step) {
+        const sx = W / 2 + (x - this.cam.x) * zoom + this.shakeOff.x;
+        ctx.strokeStyle = Math.round(x / step) % 5 === 0 ? PALETTE.gridMajor : PALETTE.grid;
+        ctx.beginPath();
+        ctx.moveTo(sx, 0);
+        ctx.lineTo(sx, H);
+        ctx.stroke();
+      }
+      for (let y = y0; y <= this.cam.y + halfH; y += step) {
+        const sy = H / 2 + (y - this.cam.y) * zoom + this.shakeOff.y;
+        ctx.strokeStyle = Math.round(y / step) % 5 === 0 ? PALETTE.gridMajor : PALETTE.grid;
+        ctx.beginPath();
+        ctx.moveTo(0, sy);
+        ctx.lineTo(W, sy);
+        ctx.stroke();
+      }
+    }
+  }
+
+  private drawWorld(game: Game): void {
+    const ctx = this.sctx;
+    const ship = game.ship;
+
+    for (const a of game.asteroids) this.drawRock(game, a);
+
+    // Particles.
+    for (const p of game.particles) {
+      const s = this.toScreen(game, p.pos);
+      if (!this.onScreen(s, 0)) continue;
+      const f = p.life / p.maxLife;
+      const color = p.burn ? (f > 0.75 ? '#fff4b0' : f > 0.5 ? '#ffd25a' : f > 0.25 ? '#ff7a1a' : '#d0281a') : p.color;
+      if (p.streak > 0) {
+        const tail = add(s, scale(p.vel, -0.03 * this.zoom));
+        this.stroke(ctx, [s, tail], false, color, Math.min(1.8, 0.9 * p.size), f);
+      } else {
+        ctx.globalAlpha = p.burn ? Math.min(1, f * 1.6) : f;
+        ctx.fillStyle = color;
+        const sz = Math.min(2.6, 1.1 * p.size) * this.dpr;
+        ctx.fillRect(s.x - sz / 2, s.y - sz / 2, sz, sz);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    // Explosion debris: mini asteroids that shrink and fade as they burn up.
+    for (const d of game.debris) {
+      const s = this.toScreen(game, d.pos);
+      if (!this.onScreen(s, 30)) continue;
+      const f = d.life / d.maxLife;
+      this.stroke(ctx, this.bodyPts(s, d.shape, d.angle, 0.4 + 0.6 * f), true, f > 0.5 ? PALETTE.rock : '#ff7a1a', 1.8, Math.min(1, f * 2));
+    }
+
+    // Bullets: short bright streaks.
+    for (const b of game.bullets) {
+      const p = this.toScreen(game, b.pos);
+      if (!this.onScreen(p, 0)) continue;
+      const tail = add(p, scale(b.vel, -0.018 * this.zoom));
+      this.stroke(ctx, [p, tail], false, '#ffffff', 2.2);
+      this.stroke(ctx, [p, tail], false, PALETTE.hull, 4, 0.35);
+    }
+
+    this.drawShip(game, ship);
+  }
+
+  private drawRock(game: Game, a: Body): void {
+    const s = this.toScreen(game, a.pos);
+    if (!this.onScreen(s, a.radius)) return;
+    this.stroke(this.sctx, this.bodyPts(s, a.collider, a.angle), true, PALETTE.rock, 1.6);
+  }
+
+  private drawShip(game: Game, ship: Ship): void {
+    const ctx = this.sctx;
+    const s = this.toScreen(game, ship.pos);
+
+    if (tuning.visual.velocityArrow && len(ship.vel) > 5) {
+      const v = clampLen(scale(ship.vel, 0.3), 220);
+      const tip = add(s, scale(v, this.zoom));
+      const dir = scale(v, 1 / len(v));
+      const back = scale(dir, -8 * this.dpr);
+      const side = scale(vec(-dir.y, dir.x), 5 * this.dpr);
+      this.stroke(ctx, [s, tip], false, PALETTE.vel, 1.2, 0.7);
+      this.stroke(ctx, [add(add(tip, back), side), tip, add(add(tip, back), scale(side, -1))], false, PALETTE.vel, 1.2, 0.7);
+    }
+
+    // Thruster flames.
+    ship.nozzles.forEach((n, i) => {
+      const lvl = ship.nozzleLevels[i];
+      if (lvl < 0.03) return;
+      const p = add(s, scale(rotate(n.at, ship.angle), this.zoom));
+      const dir = rotate(n.dir, ship.angle);
+      const side = vec(-dir.y, dir.x);
+      const main = n.kind === 'main';
+      const L = (main ? 18 : 6) * n.size * lvl * (0.75 + Math.random() * 0.5) * this.zoom;
+      const w = (main ? 2.4 : 1) * n.size * this.zoom;
+      const tip = add(p, scale(dir, L));
+      this.stroke(ctx, [add(p, scale(side, w)), tip, add(p, scale(side, -w))], false, main ? PALETTE.flameMain : PALETTE.rcs, 1.5);
+      this.stroke(ctx, [p, add(p, scale(dir, L * 0.55))], false, main ? PALETTE.flameCore : '#ffffff', 1.4);
+    });
+
+    for (const sh of ship.shapes) {
+      this.stroke(ctx, this.bodyPts(s, sh.pts, ship.angle), sh.closed, PALETTE[sh.color], 1.3);
+    }
+
+    if (ship.shieldFlash > 0) {
+      this.stroke(ctx, this.bodyPts(s, ship.collider, ship.angle, 1.5), true, PALETTE.shield, 2, ship.shieldFlash);
+    }
+  }
+
+  // ---------- HUD ----------
+  private text(str: string, x: number, y: number, color: string, size = 13, align: CanvasTextAlign = 'left'): void {
+    const ctx = this.ctx;
+    ctx.font = `bold ${size * this.dpr}px ${FONT}`;
+    ctx.textAlign = align;
+    ctx.textBaseline = 'top';
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 8 * this.dpr;
+    ctx.fillStyle = color;
+    ctx.fillText(str, x, y);
+    ctx.shadowBlur = 0;
+  }
+
+  private drawHud(game: Game, ui: UiState): void {
+    const { dpr, W, H } = this;
+    const ship = game.ship;
+    const pad = 16 * dpr;
+    const lh = 17 * dpr;
+    let y = pad;
+    const line = (s: string, color: string = PALETTE.hud) => {
+      this.text(s, pad, y, color);
+      y += lh;
+    };
+    const DEG = 180 / Math.PI;
+    const fmt = (n: number, w = 5) => Math.round(n).toString().padStart(w);
+
+    this.text('ASTEROIDS-2000', pad, y, PALETTE.hud, 18);
+    y += lh * 1.3;
+    line('FIND THE FUN  //  PHASE 1', PALETTE.hudDim);
+    y += lh * 0.5;
+    line(`SPEED  ${fmt(len(ship.vel))} wu/s`);
+    line(`SPIN   ${fmt(ship.angVel * DEG)} deg/s`);
+    line(`ROCKS  ${fmt(game.asteroids.length)}`);
+
+    // Shield bar.
+    y += lh * 0.3;
+    const frac = ship.shield / tuning.shield.max;
+    const bw = 180 * dpr;
+    const bh = 8 * dpr;
+    this.text('SHIELD', pad, y, PALETTE.hud);
+    const bx = pad + 80 * dpr;
+    this.ctx.strokeStyle = PALETTE.shield;
+    this.ctx.lineWidth = dpr;
+    this.ctx.strokeRect(bx, y + 3 * dpr, bw, bh);
+    this.ctx.fillStyle = frac > 0.3 ? PALETTE.shield : PALETTE.warn;
+    this.ctx.shadowColor = this.ctx.fillStyle;
+    this.ctx.shadowBlur = 10 * dpr;
+    this.ctx.fillRect(bx, y + 3 * dpr, bw * frac, bh);
+    this.ctx.shadowBlur = 0;
+    y += lh * 1.6;
+
+    // Help.
+    const hy = H - pad;
+    if (ui.showHelp) {
+      const help = [
+        'W / S       THRUST / REVERSE',
+        'A / D       ROTATE',
+        'Q / E       STRAFE',
+        'SPACE       FIRE',
+        'Z           ZERO MOTION (DEV)',
+        '`           DEV PANEL: TUNING',
+        'H           HIDE HELP',
+      ];
+      help.forEach((h, i) => this.text(h, pad, hy - (help.length - i) * lh, PALETTE.hudDim, 12));
+    } else {
+      this.text('H  HELP    `  DEV PANEL', pad, hy - lh, PALETTE.hudDim, 12);
+    }
+
+    this.drawScanner(game, W - pad - 90 * dpr, H - pad - 90 * dpr, 90 * dpr);
+  }
+
+  private drawScanner(game: Game, cx: number, cy: number, r: number): void {
+    const ctx = this.ctx;
+    const range = 3000;
+    const k = r / range;
+    const ship = game.ship;
+    ctx.strokeStyle = PALETTE.hudDim;
+    ctx.lineWidth = this.dpr;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 0.4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r / 2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    for (const a of game.asteroids) {
+      const d = game.space.delta(ship.pos, a.pos);
+      if (len(d) > range) continue;
+      const sz = clamp(a.radius * k * 2, 1.5 * this.dpr, 6 * this.dpr);
+      ctx.fillStyle = PALETTE.rock;
+      ctx.fillRect(cx + d.x * k - sz / 2, cy + d.y * k - sz / 2, sz, sz);
+    }
+    const h = rotate(vec(10 * this.dpr, 0), ship.angle);
+    ctx.strokeStyle = PALETTE.hull;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + h.x, cy + h.y);
+    ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(cx - 1.5 * this.dpr, cy - 1.5 * this.dpr, 3 * this.dpr, 3 * this.dpr);
+  }
+}

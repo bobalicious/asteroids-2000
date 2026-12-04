@@ -1,0 +1,40 @@
+/// <reference types="vite/client" />
+import { Input } from './core/input';
+import { Renderer, type UiState } from './render/renderer';
+import { Game } from './sim/game';
+import { DevPanel } from './ui/devPanel';
+
+const STEP = 1 / 120; // fixed simulation timestep
+
+const canvas = document.getElementById('game') as HTMLCanvasElement;
+const input = new Input(window);
+const game = new Game();
+const renderer = new Renderer(canvas);
+const panel = new DevPanel(game);
+const ui: UiState = { showHelp: true };
+
+input.onPress = (a) => {
+  if (a === 'help') ui.showHelp = !ui.showHelp;
+  if (a === 'panel') panel.toggle();
+};
+canvas.addEventListener('pointerdown', () => canvas.focus());
+canvas.focus();
+
+let last = performance.now();
+let acc = 0;
+function frame(now: number): void {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  acc += dt;
+  while (acc >= STEP) {
+    game.step(STEP, input);
+    input.endStep();
+    acc -= STEP;
+  }
+  renderer.render(game, dt, ui);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// Dev builds only: expose the game for console poking and automated screenshots.
+if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game;

@@ -1,0 +1,419 @@
+// The simulation. No rendering knowledge here (DESIGN §11.3 #1).
+
+import { convexHull, insideConvex, polygonArea, satCollide } from '../core/geom';
+import type { Input } from '../core/input';
+import { Space } from '../core/space';
+import { type V, add, clamp, cross, dot, len, norm, rotate, scale, sub, vec } from '../core/vec';
+import { type Body, boundingRadius, worldVerts } from './body';
+import { updateFlight } from './flight';
+import { Ship } from './ship';
+import { tuning } from './tuning';
+
+/** 0 = large, 1 = medium, 2 = small. Large splits into 2 medium, medium into 2 small, small is destroyed. */
+export type RockSize = 0 | 1 | 2;
+
+export interface Asteroid extends Body {
+  size: RockSize;
+}
+
+export interface Bullet {
+  pos: V;
+  vel: V;
+  life: number;
+}
+
+export interface Particle {
+  pos: V;
+  vel: V;
+  life: number;
+  maxLife: number;
+  color: string;
+  /** Streak length factor; 0 = dot. */
+  streak: number;
+  /** Pixel size multiplier. */
+  size: number;
+  /** Burning: colour runs white -> yellow -> orange -> red as it dies. */
+  burn: boolean;
+}
+
+/** A mini asteroid thrown out by an explosion. Visual only: it trails fire and disintegrates. */
+export interface Debris {
+  pos: V;
+  vel: V;
+  angle: number;
+  angVel: number;
+  shape: V[];
+  radius: number;
+  life: number;
+  maxLife: number;
+}
+
+const rand = (a: number, b: number) => a + Math.random() * (b - a);
+
+function sizeRadius(size: RockSize): number {
+  const a = tuning.asteroids;
+  return [a.radiusLarge, a.radiusMedium, a.radiusSmall][size] * rand(0.85, 1.15);
+}
+
+function sizeSpeed(size: RockSize): number {
+  const a = tuning.asteroids;
+  const [lo, hi] = [
+    [a.speedLargeMin, a.speedLargeMax],
+    [a.speedMediumMin, a.speedMediumMax],
+    [a.speedSmallMin, a.speedSmallMax],
+  ][size];
+  return rand(lo, Math.max(lo, hi));
+}
+
+function makeAsteroid(pos: V, size: RockSize, vel: V): Asteroid {
+  const radius = sizeRadius(size);
+  const n = 9 + Math.floor(Math.random() * 5);
+  const pts: V[] = [];
+  for (let i = 0; i < n; i++) {
+    const ang = ((i + rand(-0.3, 0.3)) / n) * Math.PI * 2;
+    pts.push(rotate(vec(radius * rand(0.6, 1), 0), ang));
+  }
+  const collider = convexHull(pts);
+  const mass = polygonArea(collider) * 0.004;
+  return {
+    size,
+    pos,
+    vel,
+    angle: rand(0, Math.PI * 2),
+    angVel: rand(-0.6, 0.6),
+    mass,
+    inertia: mass * radius * radius * 0.4,
+    collider,
+    radius: boundingRadius(collider),
+  };
+}
+
+export class Game {
+  space: Space;
+  ship = new Ship();
+  asteroids: Asteroid[] = [];
+  bullets: Bullet[] = [];
+  particles: Particle[] = [];
+  debris: Debris[] = [];
+  time = 0;
+  /** Camera shake energy, consumed by the renderer. */
+  shake = 0;
+
+  constructor() {
+    this.space = new Space(tuning.world.size, tuning.world.size);
+    this.resetWorld();
+  }
+
+  resetWorld(): void {
+    const s = tuning.world.size;
+    this.space = new Space(s, s);
+    const ship = this.ship;
+    ship.syncTuning();
+    ship.pos = vec(s / 2, s / 2);
+    ship.vel = vec();
+    ship.angVel = 0;
+    ship.angle = -Math.PI / 2;
+    ship.shield = tuning.shield.max;
+    this.asteroids = [];
+    this.bullets = [];
+    this.particles = [];
+    this.debris = [];
+    this.spawnField();
+  }
+
+  /** A mixed field of all three sizes, kept clear of the ship. */
+  private spawnField(): void {
+    const s = this.space.w;
+    const total = tuning.asteroids.count;
+    for (let i = 0; i < total; i++) {
+      const size: RockSize = i < total * 0.35 ? 0 : i < total * 0.7 ? 1 : 2;
+      const r = sizeRadius(size);
+      let p = vec();
+      for (let tries = 0; tries < 200; tries++) {
+        p = vec(rand(0, s), rand(0, s));
+        if (len(this.space.delta(this.ship.pos, p)) > 500 + r && this.asteroids.every((a) => len(this.space.delta(a.pos, p)) > a.radius + r + 30)) break;
+      }
+      this.asteroids.push(makeAsteroid(p, size, rotate(vec(sizeSpeed(size), 0), rand(0, Math.PI * 2))));
+    }
+  }
+
+  step(dt: number, input: Input): void {
+    this.time += dt;
+    const ship = this.ship;
+    updateFlight(ship, input, dt);
+    this.updateGun(input, dt);
+
+    const bodies: Body[] = [ship, ...this.asteroids];
+    for (const b of bodies) {
+      b.pos.x += b.vel.x * dt;
+      b.pos.y += b.vel.y * dt;
+      b.angle += b.angVel * dt;
+      this.space.wrap(b.pos);
+    }
+    for (let i = 0; i < bodies.length; i++) {
+      for (let j = i + 1; j < bodies.length; j++) this.collide(bodies[i], bodies[j]);
+    }
+
+    this.updateBullets(dt);
+
+    // Shields regenerate after a pause.
+    ship.sinceHit += dt;
+    ship.shieldFlash = Math.max(0, ship.shieldFlash - dt * 3);
+    if (ship.sinceHit > tuning.shield.regenDelay) ship.shield = Math.min(tuning.shield.max, ship.shield + tuning.shield.regenRate * dt);
+
+    // Field cleared: bring in a new one.
+    if (this.asteroids.length === 0) this.spawnField();
+
+    this.spawnExhaust(dt);
+    this.updateDebris(dt);
+    this.updateParticles(dt);
+    this.shake = Math.max(0, this.shake - dt * 2.5);
+  }
+
+  // ---------- gun ----------
+  private updateGun(input: Input, dt: number): void {
+    const g = tuning.gun;
+    const ship = this.ship;
+    ship.fireCooldown = Math.max(0, ship.fireCooldown - dt);
+    const wantsFire = g.fireMode === 'tap' ? input.pressed('fire') : input.down('fire') && ship.fireCooldown === 0;
+    if (!wantsFire || this.bullets.length >= g.maxBullets) return;
+    ship.fireCooldown = 1 / g.autoRate;
+    const dir = rotate(vec(1, 0), ship.angle);
+    const pos = add(ship.pos, rotate(ship.muzzle, ship.angle));
+    this.space.wrap(pos);
+    const vel = add(scale(dir, g.bulletSpeed), g.inheritShipVelocity ? ship.vel : vec());
+    this.bullets.push({ pos, vel, life: g.bulletLife });
+  }
+
+  private updateBullets(dt: number): void {
+    const bs = this.bullets;
+    for (let i = bs.length - 1; i >= 0; i--) {
+      const b = bs[i];
+      b.life -= dt;
+      b.pos.x += b.vel.x * dt;
+      b.pos.y += b.vel.y * dt;
+      this.space.wrap(b.pos);
+      let hit = b.life <= 0;
+      if (!hit) {
+        for (let j = 0; j < this.asteroids.length; j++) {
+          const a = this.asteroids[j];
+          const d = this.space.delta(a.pos, b.pos);
+          if (len(d) > a.radius) continue;
+          if (!insideConvex(a.collider, rotate(d, -a.angle))) continue;
+          this.destroyAsteroid(j, b.vel);
+          hit = true;
+          break;
+        }
+      }
+      if (hit) bs.splice(i, 1);
+    }
+  }
+
+  private destroyAsteroid(index: number, hitVel: V): void {
+    const a = this.asteroids[index];
+    this.asteroids.splice(index, 1);
+    const big = [1, 0.6, 0.35][a.size];
+    // Big pixel burst: a hot white/yellow core plus burning embers.
+    this.burst(a.pos, Math.round(90 * big + 20), 500 * big + 200, ['#ffffff', '#fff4b0', '#ffd25a', '#ffb020'], 1.6, false);
+    this.burst(a.pos, Math.round(70 * big + 15), 380 * big + 150, ['#ff9a2e'], 2.2, true);
+    // Mini asteroids that fly off trailing fire and disintegrate.
+    const chunks = Math.round([12, 7, 4][a.size] * tuning.visual.explosionDebris);
+    for (let i = 0; i < chunks; i++) {
+      const r = a.radius * rand(0.15, 0.3);
+      const n = 5 + Math.floor(Math.random() * 3);
+      const shape = convexHull(Array.from({ length: n }, (_, k) => rotate(vec(r * rand(0.5, 1), 0), ((k + rand(-0.3, 0.3)) / n) * Math.PI * 2)));
+      const life = rand(0.7, 1.6);
+      this.debris.push({
+        pos: add(a.pos, rotate(vec(a.radius * rand(0, 0.5), 0), rand(0, Math.PI * 2))),
+        vel: add(a.vel, rotate(vec(rand(120, 420) * (0.7 + big * 0.5), 0), rand(0, Math.PI * 2))),
+        angle: rand(0, Math.PI * 2),
+        angVel: rand(-8, 8),
+        shape,
+        radius: r,
+        life,
+        maxLife: life,
+      });
+    }
+    this.shake = Math.min(1.5, this.shake + 0.35 * big);
+    if (a.size === 2) return;
+
+    const next = (a.size + 1) as RockSize;
+    const push = scale(hitVel, 0.04 / Math.max(1, len(hitVel) / 750)); // a nudge in the direction of the shot
+    const side = rotate(vec(1, 0), Math.atan2(hitVel.y, hitVel.x) + Math.PI / 2);
+    for (const sign of [1, -1]) {
+      const kick = scale(rotate(side, rand(-0.5, 0.5)), sign * tuning.asteroids.splitKick * rand(0.7, 1.3));
+      const pos = add(a.pos, scale(side, sign * a.radius * 0.35));
+      this.space.wrap(pos);
+      this.asteroids.push(makeAsteroid(pos, next, add(add(a.vel, push), kick)));
+    }
+  }
+
+  // ---------- collisions ----------
+  private collide(A: Body, B: Body): void {
+    const d = this.space.delta(A.pos, B.pos);
+    if (len(d) > A.radius + B.radius) return;
+    const bPos = add(A.pos, d); // B's position in A's frame (handles the wrap seam)
+    const c = satCollide(worldVerts(A, A.pos), worldVerts(B, bPos));
+    if (!c) return;
+    const n = c.normal;
+    const ra = sub(c.point, A.pos);
+    const rb = sub(c.point, bPos);
+    const invA = 1 / A.mass;
+    const invB = 1 / B.mass;
+    const invIA = 1 / A.inertia;
+    const invIB = 1 / B.inertia;
+
+    const velAt = (b: Body, r: V): V => add(b.vel, vec(-b.angVel * r.y, b.angVel * r.x));
+    const vrel = sub(velAt(B, rb), velAt(A, ra));
+    const vn = dot(vrel, n);
+
+    if (vn < 0) {
+      const raN = cross(ra, n);
+      const rbN = cross(rb, n);
+      const j = (-(1 + tuning.physics.restitution) * vn) / (invA + invB + raN * raN * invIA + rbN * rbN * invIB);
+      const imp = scale(n, j);
+      A.vel = sub(A.vel, scale(imp, invA));
+      A.angVel -= cross(ra, imp) * invIA;
+      B.vel = add(B.vel, scale(imp, invB));
+      B.angVel += cross(rb, imp) * invIB;
+
+      // Friction: this is what makes glancing blows spin you.
+      const tv = sub(vrel, scale(n, vn));
+      const tl = len(tv);
+      if (tl > 1e-6) {
+        const t = scale(tv, 1 / tl);
+        const raT = cross(ra, t);
+        const rbT = cross(rb, t);
+        let jt = -dot(vrel, t) / (invA + invB + raT * raT * invIA + rbT * rbT * invIB);
+        jt = clamp(jt, -j * tuning.physics.friction, j * tuning.physics.friction);
+        const ti = scale(t, jt);
+        A.vel = sub(A.vel, scale(ti, invA));
+        A.angVel -= cross(ra, ti) * invIA;
+        B.vel = add(B.vel, scale(ti, invB));
+        B.angVel += cross(rb, ti) * invIB;
+      }
+      this.onImpact(A, B, c.point, -vn);
+    }
+
+    // Push apart so bodies never sink into each other.
+    const corr = (Math.max(c.depth - 0.3, 0) * 0.8) / (invA + invB);
+    A.pos = sub(A.pos, scale(n, corr * invA));
+    B.pos = add(B.pos, scale(n, corr * invB));
+    this.space.wrap(A.pos);
+    this.space.wrap(B.pos);
+  }
+
+  private onImpact(A: Body, B: Body, point: V, speed: number): void {
+    const p = vec(point.x, point.y);
+    this.space.wrap(p);
+    if (A === this.ship || B === this.ship) {
+      const ship = this.ship;
+      const dmg = Math.max(0, speed - tuning.shield.threshold) * tuning.shield.damageScale;
+      if (dmg > 0) {
+        ship.shield = Math.max(0, ship.shield - dmg);
+        ship.sinceHit = 0;
+        ship.shieldFlash = 1;
+        this.shake = Math.min(1.5, this.shake + dmg / 25);
+      }
+      this.burst(p, clamp(Math.round(speed / 4), 6, 90), speed, ['#ffd25a', '#ffffff', '#4a8cff'], 1.4, false);
+    } else if (speed > 30) {
+      this.burst(p, clamp(Math.round(speed / 8), 3, 30), speed * 0.6, ['#ffb020', '#ffd25a'], 1.2, false);
+    }
+  }
+
+  // ---------- particles ----------
+  burst(at: V, count: number, speed: number, colors: string[], size = 1, burn = false): void {
+    count = Math.round(count * tuning.visual.explosionParticles);
+    for (let i = 0; i < count; i++) {
+      const life = rand(0.35, 1.3);
+      this.particles.push({
+        pos: vec(at.x, at.y),
+        vel: rotate(vec(rand(0.15, 1) * Math.min(900, 120 + speed * 1.8), 0), rand(0, Math.PI * 2)),
+        life,
+        maxLife: life,
+        color: colors[i % colors.length],
+        streak: burn || Math.random() < 0.5 ? 0 : 1,
+        size: size * rand(0.7, 1.4),
+        burn,
+      });
+    }
+  }
+
+  private updateDebris(dt: number): void {
+    const ds = this.debris;
+    for (let i = ds.length - 1; i >= 0; i--) {
+      const d = ds[i];
+      d.life -= dt;
+      if (d.life <= 0) {
+        // Disintegrate into a final puff of embers.
+        this.burst(d.pos, 8, 120, ['#ffb020'], 1.6, true);
+        ds[i] = ds[ds.length - 1];
+        ds.pop();
+        continue;
+      }
+      d.pos.x += d.vel.x * dt;
+      d.pos.y += d.vel.y * dt;
+      d.angle += d.angVel * dt;
+      d.vel = scale(d.vel, 1 - dt * 0.6);
+      this.space.wrap(d.pos);
+      // Burning tail of pixel particles.
+      const f = d.life / d.maxLife;
+      const emit = 90 * dt * (0.4 + f);
+      const behind = scale(norm(d.vel), -d.radius * (0.4 + 0.6 * f));
+      for (let k = 0; k < Math.floor(emit) + (Math.random() < emit % 1 ? 1 : 0); k++) {
+        const life = rand(0.25, 0.7);
+        this.particles.push({
+          pos: vec(d.pos.x + behind.x + rand(-3, 3), d.pos.y + behind.y + rand(-3, 3)),
+          vel: add(scale(d.vel, rand(0.05, 0.25)), rotate(vec(rand(5, 40), 0), rand(0, Math.PI * 2))),
+          life,
+          maxLife: life,
+          color: '#ff9a2e',
+          streak: 0,
+          size: rand(1, 2.2),
+          burn: true,
+        });
+      }
+    }
+  }
+
+  private spawnExhaust(dt: number): void {
+    if (!tuning.visual.exhaust) return;
+    const ship = this.ship;
+    ship.nozzles.forEach((n, i) => {
+      const lvl = ship.nozzleLevels[i];
+      if (lvl < 0.15) return;
+      const rate = (n.kind === 'main' ? 70 : 25) * lvl * n.size;
+      if (Math.random() > rate * dt) return;
+      const dir = rotate(n.dir, ship.angle);
+      const at = add(ship.pos, rotate(n.at, ship.angle));
+      const life = rand(0.2, 0.5);
+      this.particles.push({
+        pos: at,
+        vel: add(ship.vel, scale(rotate(dir, rand(-0.25, 0.25)), rand(150, 320) * (n.kind === 'main' ? 1 : 0.5))),
+        life,
+        maxLife: life,
+        color: n.kind === 'main' ? '#ff9a2e' : '#aef6ff',
+        streak: 0,
+        size: 1,
+        burn: false,
+      });
+    });
+  }
+
+  private updateParticles(dt: number): void {
+    const ps = this.particles;
+    for (let i = ps.length - 1; i >= 0; i--) {
+      const p = ps[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        ps[i] = ps[ps.length - 1];
+        ps.pop();
+        continue;
+      }
+      p.pos.x += p.vel.x * dt;
+      p.pos.y += p.vel.y * dt;
+      p.vel = scale(p.vel, 1 - dt * 1.5);
+      this.space.wrap(p.pos);
+    }
+  }
+}

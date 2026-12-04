@@ -1,0 +1,529 @@
+# Design Document — *asteroids-2000* (working title)
+
+> **Status:** Living document. Started 2026-12-04.
+> Every feature below is tagged so we can see what is settled and what is still up for debate:
+>
+> - **[DECIDED]**: agreed, build to this
+> - **[PROPOSED]**: a suggested default; build to it unless someone objects
+> - **[OPEN]**: needs a decision (see [§14 Open Questions](#14-open-questions))
+> - **[LATER]**: a good idea, parked until after the current phase
+>
+> Change the tag when a decision is made and add a line to the [Decision Log](#15-decision-log).
+
+---
+
+## 1. The Pitch
+
+**A rock-breaking space shooter with real momentum and a loud neon-vector look.**
+
+You fly a small ship that drifts, slides and spins through a large, scrolling field of asteroids, debris, enemies and gravity wells. The ship flies on proper momentum, so the skill is in the piloting: thrust, brake, strafe, swing round a planet, fire.
+
+It should look like a late-70s/early-80s vector display that has been given colour and far too much energy. Everything is glowing lines. Rocks crack into neat polygon shards. Explosions are big and silly: bursts of lines and pixels, screen flashes and shockwaves. Nothing looks realistic.
+
+Between missions you spend credits to upgrade your ship. You bolt on engines, weapons and gadgets, and each one changes how the ship looks, how heavy it is and how it handles.
+
+### Design Pillars
+
+These are the tests every feature has to pass:
+
+1. **Flying is the fun.** Moving the ship around should feel good with nothing else on screen. If a feature gets in the way of that, the feature loses.
+2. **Momentum is honest.** The ship has mass and inertia. You can read what it is doing and predict where it will go. Assists (auto-stop, orbit lock) are tools you choose to fit, not invisible help.
+3. **Readable chaos.** The screen can be noisy and over the top, but you must always be able to pick out your ship, the threats and the things you must not shoot.
+4. **Your ship, your build.** Upgrades are choices with trade-offs (mostly mass against capability), and you can see them on the ship.
+5. **Quick to try things.** It is a fun project. Tuning values are data, a tuning panel is always one keypress away, and experiments are cheap.
+
+### Influences (feel, not copying)
+
+| Influence | What we take from it |
+|---|---|
+| Classic vector arcade shooters | Line-art look, splitting rocks, a lone ship among drifting debris |
+| Neon "2000-era" arcade remakes | Colour, glow, particle storms, screen-filling explosions, energy |
+| Side-scrolling defend-the-planet shooters | A world bigger than the screen, scanner/radar, rescue-and-protect objectives |
+| Cave-flying gravity games | Gravity, inertia, tethered cargo you have to carry and deliver |
+| Vectrex-style hardware | Sharp lines, slight phosphor glow and trails |
+
+This is an original game. We borrow the genre and the look, not any specific game's name, art, levels or audio.
+
+---
+
+## 2. What Makes It Different
+
+| Classic rock-shooter | This game |
+|---|---|
+| Single-screen, wraps at the edges | **Large world, no screen wrap.** The camera follows the ship, but the ship can move off centre. Each scenario sets its own world edges: a large-scale wrap, a wrap in one direction or open space |
+| Rotate + forward thrust only | **Four control axes:** forward thrust, reverse thrust, strafe, rotate |
+| Ship dies on any contact | **Shields.** Collisions drain shield and **bounce you off** according to the shapes involved |
+| Fixed ship | **Modular ship.** Engines, weapons and gadgets add mass and change handling and appearance |
+| One mode | **Missions:** clear rocks, clean up debris, protect satellites, capture and deliver with a tether |
+| Flat space | **Gravity bodies:** planets with pull, orbiting debris, slingshots |
+
+---
+
+## 3. Look & Feel
+
+### 3.1 Visual Style **[DECIDED]**
+
+- **Everything is a vector line.** Ship, rocks, enemies, HUD and text (a custom vector font) are all line segments. No filled sprites and no textures.
+- **Colour.** A saturated neon palette on pure black. Each type of thing gets its own colour so the screen is readable:
+  - Player ship: **cyan / white**
+  - Hostiles: **red / magenta**
+  - Asteroids and neutral debris: **amber / yellow**
+  - Protected objects (satellites, cargo): **green**, with a do-not-shoot marker
+  - Pickups and credits: **white / gold**, pulsing
+- **Glow.** Lines get a soft bloom. Brighter things glow more.
+- **Persistence and trails** **[PROPOSED]**: a faint phosphor afterglow (the previous frame fades out instead of clearing at once). It can be turned off.
+- **Optional CRT flavour** **[LATER]**: subtle scanlines, a slight barrel curve and flicker.
+
+### 3.2 Explosions & Juice **[DECIDED in spirit, details OPEN]**
+
+Over the top, never realistic:
+
+- **Shatter:** a destroyed object's outline breaks into its separate line segments. Each segment flies off spinning and fades.
+- **Spark bursts:** dozens to hundreds of short, bright line-particles with additive blending.
+- **Shockwave rings:** expanding vector circles or polygons.
+- **Pixel confetti:** square "pixel" particles mixed in for the Vectrex-meets-rave effect.
+- **Screen shake, hit-stop (a freeze of a few frames on big kills) and full-screen flashes** for large events.
+- **Score pop-ups:** "+250" in vector text, flying up from the kill.
+- Small hits get a small effect. Big kills get a big one.
+
+### 3.3 Thruster Visuals **[DECIDED]**
+
+Every manoeuvre shows on the ship:
+
+- Each thruster draws a small **vector flame**: flickering lines that point out of the nozzle. Their length scales with the thrust being produced.
+- Main engine: a long, layered flame. Reverse and strafe thrusters: short puffs.
+- Rotation shows as paired puffs on opposite corners.
+- Auto-stop and orbit-lock firing should be visible too, so the player can see the assist working.
+- **[PROPOSED]** Thrusters leave short-lived exhaust particles in world space, so your path leaves a faint trail.
+
+### 3.4 Camera **[PROPOSED]**
+
+- The world is much larger than the screen. The camera follows the ship but **does not pin it to the centre**:
+  - The ship can move freely inside a central **deadzone**, roughly the middle 30–40% of the screen.
+  - The camera **leads in the direction of velocity**, so at speed you see more of what is ahead.
+  - The camera moves with smoothing (spring/damper), never a hard lock.
+- **[OPEN]** Dynamic zoom: pull out at high speed or near large bodies?
+- **Scanner/radar:** a minimap strip or circle showing the wider world (rocks, enemies, objectives, planets).
+
+### 3.5 Audio **[OPEN — low priority]**
+
+- Synthesised retro sound effects (Web Audio): thrust hum that rises and falls with throttle, laser zaps, crunchy explosions, shield-hit warble.
+- Music: driving electronic, original. Not needed in Phase 1.
+
+---
+
+## 4. Core Loop
+
+```
+ ┌──────────────┐     ┌──────────────┐     ┌────────────────┐
+ │  Choose      │────▶│  Fly mission │────▶│  Earn credits  │
+ │  mission     │     │  (shoot, fly,│     │  + score       │
+ └──────────────┘     │   deliver)   │     └───────┬────────┘
+        ▲             └──────────────┘             │
+        │                                          ▼
+        │                                 ┌────────────────┐
+        └─────────────────────────────────│ Hangar: buy /  │
+                                          │ fit / tune     │
+                                          └────────────────┘
+```
+
+- **In mission (minute to minute):** fly, manage momentum, shoot, avoid collisions, complete the objective.
+- **Between missions:** spend credits, refit the ship, take a test flight.
+- **[OPEN]** Structure: a campaign of hand-made missions, endless procedurally generated sectors, or both? See Q-G1.
+
+---
+
+## 5. The Ship
+
+### 5.1 Flight Model **[DECIDED: Newtonian, PROPOSED: specifics]**
+
+- Top-down 2D rigid body with **position, velocity, angle, angular velocity, mass and moment of inertia**.
+- **[DECIDED] Newtonian physics in a vacuum.** There is no drag. The ship keeps drifting forever until you counter-thrust. Anything that damps drift is a player-controllable upgrade (see §5.4), never built in.
+- Forces come from **thrusters**. Acceleration = total thrust ÷ total mass, so a heavier ship is slower to start, stop and turn.
+- **[DECIDED] Rotational inertia:** rotation also has momentum. Once started, a spin carries on until you counter-rotate. A rotation damper is a player-controllable upgrade (see §5.4).
+- **Speed cap** **[PROPOSED]**: a soft cap (thrust fades out near the cap) to keep things readable and the camera manageable.
+
+### 5.2 Control Axes **[DECIDED]**
+
+| Axis | Base strength | Notes |
+|---|---|---|
+| Forward thrust (main engine) | **Strong** | The main way to move |
+| Reverse thrust (retro) | Weak, about 30–40% of forward | Braking without turning round |
+| Strafe left/right (lateral) | Weaker than reverse, about 20–30% of forward | Sidestep, fine positioning |
+| Rotate | Moderate | Turn rate depends on rotational inertia |
+
+The strengths above are starting points for tuning, not final values.
+
+### 5.3 Controls **[DECIDED: keyboard only; PROPOSED: key layout]**
+
+Old school: **keyboard only**. No mouse aiming, no gamepad. The ship points where you rotate it. Thrust keys are on/off, which suits keyboard play.
+
+| Action | Key |
+|---|---|
+| Forward / reverse thrust | W / S |
+| Rotate left / right | A / D (or ← / →) |
+| Strafe left / right | Q / E |
+| Fire primary | Space |
+| Fire secondary | Left Shift |
+| Auto-stop (parked idea, §5.6) | X (hold) |
+| Orbit lock (parked idea, §5.5) | F (toggle), R / T to shrink / grow the radius |
+| Damper toggles (parked idea, §5.4) | 1 = rotation damper, 2 = drift damper |
+| Tuning panel (dev) | ` (backtick) |
+
+### 5.4 Ideas: Bays, Systems & Assists **[IDEA — not in current build]**
+
+> Taken out of the build on 2026-12-04 so we can find the core fun first. They were tried in the first prototype; none of the details below are decided.
+
+#### Bays, systems and assists
+- Assists would be add-ons you fit, not standard equipment. They would use the ship's real thrusters, so:
+  - they are only as good as your engines,
+  - you can see them working,
+  - they add mass.
+- The first prototype had the hull carry **mount points / bays**, with assists fitted into "system bays". It used 3 system bays for 4 assists, so you couldn't fit everything.
+- **[OPEN]** Do we want bays at all? How many? Is there a real distinction between "systems" and "assists"? See Q-S5.
+
+#### Rotation damper and drift damper
+- From Q-F2 and Q-F1: player-controllable upgrades, not built in.
+- Rotation damper: stops the spin when you let go of rotate.
+- Drift damper: bleeds off drift when you aren't thrusting.
+- The first prototype had both switchable on and off in flight (keys 1 / 2).
+
+### 5.5 Ideas: Orbit Options **[IDEA — not in current build]**
+
+Two distinct options. **Orbit lock on objects** is the more advanced of the two; **orbital drift** is the simpler one.
+
+#### Orbit lock (on objects)
+- Lock onto a target object (an asteroid, a planet, an enemy) and set a radius.
+- Strafe moves the ship *around* the target instead of sideways in a straight line, and the thrusters correct to hold the radius.
+- The ship turns to face the target (from Q-F4).
+- The first prototype showed a dashed circle for the orbit and a tether line to the target.
+
+#### Orbital drift
+- From the original idea: centre on a point, set a radius and rotate around it. Simpler than orbit lock.
+- **[OPEN]** What exactly separates orbital drift from orbit lock? See Q-F10.
+
+#### Open questions
+- **[OPEN]** How do you increase and decrease speed round the orbit while locked? See Q-F9.
+- **[OPEN]** How do you change the radius while locked: forward/reverse, separate keys, or both? See Q-F4.
+
+### 5.6 Ideas: Auto-Stop Options **[IDEA — not in current build]**
+
+- Hold a button to bring the ship to a standstill using the fitted engines. From Q-F3: how it brakes depends on the engines installed.
+- Braking styles tried in the first prototype:
+  - **Hold attitude:** brake with the retro and strafe thrusters while keeping your facing and aim.
+  - **Flip and burn:** turn round to point the main engine against the motion, then burn. Faster with a strong main engine, but you lose your aim.
+  - **Automatic choice:** the controller works out which is quicker with the current engines.
+  - **Forced style:** a setting that always uses one style.
+- **[OPEN]** Which of these become player options, upgrades or nothing at all? See Q-F3b.
+
+### 5.7 Mass & Handling **[DECIDED]**
+
+- Every component has **mass**. Ship mass = hull + all fitted modules (+ any cargo on the tether).
+- Heavier ships accelerate, brake and turn more slowly, and **hit harder** in collisions.
+- **[PROPOSED]** Components also have a **mounting position** on the ship. That affects the moment of inertia (weight far from the centre makes turning slower) and possibly balance. See Q-F5.
+- **Cargo** (Phase 3+) adds temporary mass and changes the handling while carried. This is a big part of the fun in capture missions.
+
+### 5.8 Engines & Thruster Configuration **[DECIDED concept, OPEN model]**
+
+- The ship has **thrusters**, each with: position, direction, maximum thrust, mass and response (spool-up time).
+- Thrusters are **assigned to control axes** (forward, reverse, strafe L/R, rotate L/R).
+- **Linking engines:** one thruster can serve more than one axis, or several thrusters can be grouped to stack thrust on one axis (for example, link two strafe thrusters so you get a stronger sidestep).
+- **Upgrades:** better thrusters (more power, faster spool, less mass), plus extra thrusters on new mount points.
+- **[DECIDED]** How physically do we simulate this?
+  - **Start abstract:** each axis has a total thrust figure built up from the modules. Simple and easy to tune.
+  - **Keep the door open:** the data model stores each thruster's position and direction, so we can later move to per-thruster physics (off-centre thrust creates torque, a lopsided build pulls to one side), or a hybrid.
+
+### 5.9 Modular Construction & Appearance **[DECIDED]**
+
+- The ship is a **hull with mount points (slots)**. Each slot accepts certain types of module (engine, weapon, utility).
+- Each module has its **own vector shape**, which is drawn at its mount point. Fitting a module changes the ship's outline.
+  - Bigger engine = longer nacelle and bigger flame.
+  - Cone weapon = wide emitter dish on the nose.
+  - Missile pods = small boxes on the wings.
+  - Auto-stop = small retro-thruster blocks on the corners.
+- **[OPEN]** Can you change hulls (bigger hulls with more slots and more mass), or is there one hull with expanding slots? See Q-S1.
+- **[PROPOSED]** The collision shape stays a simplified hull polygon, plus maybe large modules, so collisions stay fair and readable.
+
+### 5.10 Shields & Damage **[DECIDED concept]**
+
+- The ship has a **shield pool**. Collisions and weapon hits drain it, and you are not killed on the first contact.
+- Shield **regenerates** after a short time without damage **[PROPOSED]**.
+- Collision damage scales with **relative impact speed × mass**, so a gentle nudge is nearly free and ramming at full speed hurts.
+- **Bounce:** collisions resolve physically using the actual polygon shapes. Glancing blows deflect you, head-on hits bounce you back. Big rocks barely move, small ones get knocked away.
+- **[OPEN]** What happens at 0 shield? See Q-S2:
+  - (a) instant death (classic),
+  - (b) a hull HP layer under the shield,
+  - (c) systems damage (modules get knocked offline).
+- Visuals: a vector shield bubble or outline flashes on impact and fades as the shield runs low. Big screen shake for big hits.
+
+---
+
+## 6. Weapons
+
+### 6.1 Weapon List **[PROPOSED]**
+
+| Weapon | Behaviour | Character |
+|---|---|---|
+| **Pulse Gun** (starter) | Single fast "pea-shooter" bolts, limited range | Classic, precise |
+| **Rapid Pulse** (upgrade) | Higher fire rate, maybe a slight spread | More DPS, more heat/energy |
+| **Scatter Cone** | Cone-shaped area blast: strong in a tight core, weaker as it spreads wide | Close-range crowd clearing |
+| **Homing Missiles** | Slow launch, then seek the nearest target or a locked target | Good against agile ships, limited ammo |
+| **Impact Charges** | Bolts or shells that **explode on contact** with area damage | Good against clusters, risky up close |
+
+Possible later additions **[LATER]**: beam/laser, mines dropped behind you, a gravity bomb that pulls debris in, a tractor/grapple (doubles as the capture tool), EMP.
+
+### 6.2 Weapon Rules **[OPEN]**
+
+- **Recoil:** firing pushes the ship back slightly, especially with heavy weapons. This ties into the momentum pillar (you could even use weapons as thrust). See Q-W1.
+- **Resource:** unlimited fire with a cooldown, an energy/heat bar, or ammo for heavy weapons? See Q-W2.
+- **Slots:** how many weapons can be fitted, and how many fire at once (primary + secondary)? See Q-W3.
+- **Fixed forward vs turrets:** do all weapons fire along the ship's nose, or can some auto-aim? See Q-W4.
+- **Projectile inheritance:** bullets inherit ship velocity **[PROPOSED: yes]**. It is more realistic and feeds the momentum skill, but needs testing for feel.
+
+---
+
+## 7. The World
+
+### 7.1 Play Space **[DECIDED]**
+
+- Each mission takes place in a **sector** much larger than the screen.
+- **The scenario decides the edges.** Possible set-ups:
+  - **Large-scale wrap:** the sector wraps, but over many screens, so it never feels like the classic single-screen wrap.
+  - **Wrap in one direction:** for example, a planet surface along the bottom, and the world wraps left/right. This suggests flying round a globe without simulating one.
+  - **Effectively infinite:** open space. The objectives and threats keep the action in one place.
+- **Never an arbitrary wall.** Any boundary is explained in the world: the walls of a cavern, a planet's surface, an asteroid belt too dense to fly through, and so on.
+- **[PROPOSED]** The Phase 1 sandbox uses a large-scale wrap, so the test asteroids stay nearby.
+- **[PROPOSED]** The scanner and camera must handle wrapping seamlessly (objects across the wrap seam are drawn on both sides).
+
+### 7.2 Asteroids **[DECIDED]**
+
+- Irregular vector polygons in several size classes (large → medium → small). When shot they **split into smaller pieces**, and the smallest pieces are destroyed.
+- Splits inherit the parent's momentum plus a spread, and are physically simulated (they collide with each other and with you).
+- **[PROPOSED]** Variants: metallic (tougher, worth more credits), crystalline (shatter into hazardous shards), explosive (chain reactions).
+
+### 7.3 Enemy Ships **[OPEN — TBC]**
+
+To be designed. Starting ideas:
+
+- **Drifter:** slow, flies straight across, fires occasional aimed shots (the classic saucer role).
+- **Hunter:** fast, uses the same flight model as the player, chases and strafes.
+- **Swarm:** small fragile drones that flock.
+- **Miner/Harvester:** ignores you and eats asteroids (competes for credits). Annoying in a good way.
+- **Carrier:** large and slow, launches swarms, can be broken apart in sections.
+
+**[PROPOSED]** Enemies obey the same physics (mass, inertia, gravity), so you can ram them, knock them into rocks or drop them into a planet.
+
+### 7.4 Planets & Gravity **[DECIDED concept]**
+
+- Some sectors contain **massive bodies** (planets, moons, a black hole?) that pull on everything with gravity.
+- Gravity affects the ship, debris, rocks, projectiles **[OPEN]** and enemies.
+- **[PROPOSED]** Touching the surface = heavy damage and bounce (or death?), not a landing.
+- Bodies can have **debris in orbit**: rings of junk that circle them and create moving hazards and targets.
+- Opens up: slingshot manoeuvres, using orbit lock round a planet, luring enemies into the pull.
+
+### 7.5 Protected Objects **[DECIDED concept]**
+
+- **Satellites, stations, cargo pods:** things you **must not destroy**.
+- They are clearly marked in green with a do-not-shoot indicator.
+- Destroying one fails the mission or costs a credit penalty **[OPEN]**.
+- This creates tension with area weapons (cone, explosives).
+
+---
+
+## 8. Missions
+
+| Mission type | Objective | Pressure |
+|---|---|---|
+| **Clear Field** | Destroy all asteroids in the sector (the classic) | Splitting rocks multiply, collisions |
+| **Debris Clean-up** | Clear junk orbiting a planet without hitting the satellites mixed in | Gravity, precise shooting, protected objects |
+| **Escort / Defend** | Keep a satellite or station alive while threats close in | Enemies, stray rocks |
+| **Capture & Deliver** | Grapple an object with a **tether** and tow it to a drop zone | Tethered mass swings your ship around; gravity |
+| **Survival** **[LATER]** | Last as long as possible against escalating waves | Pure arcade |
+
+### 8.1 Capture & Tether **[OPEN — Phase 3+]**
+
+- A grapple/tractor module fires a tether that attaches to a target.
+- The tether is a **physical rope or spring**. The towed object swings with momentum and pulls on the ship.
+- Heavy cargo changes the handling a lot. You'll want stronger engines and assists for these missions.
+- Questions: can the cargo be damaged? Can you release it and fling it? See Q-M1.
+
+---
+
+## 9. Progression & Economy
+
+- **Credits** come from kills, mission completion, bonus objectives (no damage taken, time bonus) and collected salvage.
+- **Hangar** screen: buy modules, fit them to slots, sell old parts, test-fly.
+- Each module shows its stats **and mass**, with a live readout of the ship's overall handling (acceleration, turn rate, braking distance).
+- **[OPEN]** Progression shape: linear unlocks, a shop with a random selection, or everything available and only cost limits it? See Q-G3.
+- **[OPEN]** Is there a power/energy budget as well as mass (for example, engines + weapons can't exceed reactor output)? See Q-S3.
+
+---
+
+## 10. HUD & UI
+
+- All HUD drawn in vector style: shield bar, credits, score, weapon/ammo, assist status.
+- **Velocity indicator:** a vector arrow from the ship showing the direction and size of drift. This is vital for flying with momentum. **[PROPOSED: always on, can be toggled]**
+- **Off-screen indicators:** edge-of-screen arrows pointing at objectives and threats.
+- **Scanner:** a minimap (see §3.4).
+- **Dev overlay:** physics numbers, thrust per axis, mass, FPS, collision shapes.
+
+---
+
+## 11. Technical Approach
+
+### 11.1 Platform **[DECIDED]**
+
+- **Browser first: JavaScript/TypeScript running in a web page.** Quick to iterate, nothing to install, easy to share.
+- **Built so it can be moved to Godot later** if the project grows.
+
+### 11.2 Proposed Stack **[PROPOSED]**
+
+| Concern | Proposal | Why |
+|---|---|---|
+| Language | **TypeScript** | Types make the data model (modules, slots, stats) easier to keep straight; ports cleanly to GDScript or C# |
+| Build/dev server | **Vite** | Instant reload, almost no config |
+| Rendering | **Canvas 2D** to start (additive blending + `shadowBlur` for glow) → **WebGL** (raw or a thin library) if glow or particle count needs it | Canvas is the quickest way to get lines on screen |
+| Physics | **Own lightweight physics** (rigid bodies, polygon collision via SAT, impulse response) | Full control over feel; small scope; Godot would replace it with its own anyway |
+| Audio | Web Audio API, synthesised sounds | No asset pipeline needed |
+| Data | JSON (or TS objects) for ships, modules, weapons, tuning | Data carries straight over to Godot resources |
+
+### 11.3 Architecture Principles (for portability) **[PROPOSED]**
+
+1. **Keep the simulation separate from rendering.** The game state updates on a **fixed timestep** (for example 120 Hz) with no knowledge of the canvas. The renderer only reads state.
+2. **Input → Actions.** Raw keys map to abstract actions (`thrust_forward`, `strafe_left`, `auto_stop`). Godot works the same way with its InputMap.
+3. **Data-driven content.** Modules, weapons and hull layouts are data. Code defines *behaviours*, data defines *instances*.
+4. **Entity + components** (a light version, not a full ECS): `Transform`, `RigidBody`, `Collider`, `VectorShape`, `ThrusterSet`, `Weapon`, `Health`, etc. These map naturally onto Godot nodes.
+5. **Vector shapes as data:** every visual is a list of polylines in local space, with a colour and glow strength. The same data can drive Godot's `Line2D` or a custom `_draw()`.
+6. **Live tuning:** every physics constant can be changed at runtime from a dev panel (for example lil-gui), and you can export the current values to JSON.
+
+> Realistically, moving to Godot would mean **rewriting the code but keeping the design, data and tuning numbers**. That is fine. The browser build is the prototype that proves the design.
+
+---
+
+## 12. Roadmap
+
+### Phase 1 — Find the Fun: Simple Asteroids ⭐ *current focus*
+
+**Goal:** a simple asteroids game with our flight model that is fun to play before anything is added to it. Find the initial settings.
+
+Built:
+- [x] Project skeleton (Vite + TS), fixed-timestep loop (120 Hz), keyboard input mapped to actions
+- [x] Vector renderer with glow, phosphor trails, starfield + grid
+- [x] One fixed ship: forward, reverse, strafe, rotate, with mass and inertia (no drag; spin carries on)
+- [x] Visible thruster flames and exhaust
+- [x] Large wrapping world, camera with deadzone and look-ahead, velocity arrow, scanner
+- [x] Simple pea shooter
+- [x] Asteroids split down 3 levels (large → 2 medium → 2 small → destroyed)
+- [x] More asteroids, some faster
+- [x] Shields and collisions (bounce, spin, shield drain; no death yet)
+- [x] Tuning panel for the ship, gun, asteroids, physics, camera and visuals, with save/load/reset
+- [ ] **Playtest and tune** ← next
+
+Taken out for now (see §5.4–5.6): module loadout and bays, auto-stop, rotation/drift dampers, orbit lock.
+
+**Done when:** it's fun to fly and shoot with nothing else added.
+
+### Phase 2 — Shoot Rocks
+Pulse gun, splitting asteroids, shields and collision damage, explosions and juice, score, a basic Clear Field mission, sector boundary.
+
+### Phase 3 — Variety
+More weapons (cone, homing, impact), first enemy types, planets and gravity, protected objects, Debris Clean-up mission.
+
+### Phase 4 — The Loop
+Credits, hangar/shop, mission select, tether and capture missions, audio and music pass.
+
+### Phase 5 — Maybe
+Godot port, more content, procedural sectors, polish.
+
+---
+
+## 13. Tuning Reference (starting values) **[PROPOSED — expect constant change]**
+
+Units: world units (wu, roughly 1 px at zoom 1) and seconds.
+
+| Parameter | Start value | Notes |
+|---|---|---|
+| Ship mass | 13.5 | |
+| Forward thrust | 4000 | → ~296 wu/s² |
+| Reverse thrust | 1400 | → ~104 wu/s² |
+| Strafe thrust | 1000 | → ~74 wu/s² |
+| Turn torque | 19500 | Inertia = mass × 350 → ~236°/s² |
+| Bullet speed / life / max on screen | 750 wu/s / 1.1 s / 4 | One shot per press; bullets add ship velocity |
+| Asteroid radii (large / medium / small) | 100 / 52 / 26 | 80 rocks at start, mixed sizes |
+| Asteroid speeds (large / medium / small) | 10–60 / 20–110 / 30–180 wu/s | |
+| Linear drag | 0 | Newtonian; damping only via the drift damper module |
+| Camera view height | 1250 wu | Ship drawn at 1.6× its data scale |
+| Restitution (bounce) | 0.5 | |
+| Shield | 100 | |
+
+---
+
+## 14. Open Questions
+
+Grouped by area. ⭐ = must be answered before or during Phase 1.
+
+### Game structure (G)
+- **Q-G1** Campaign of hand-made missions, endless procedural sectors, or a mix?
+- **Q-G3** Progression: linear unlocks, a shop, or everything open and limited by credits?
+- **Q-G4** Lives/continues or one life per mission? Is there a score-attack mode?
+- **Q-G5** A final title, if it's ever released? (Working title "asteroids-2000" is fine for a personal project.)
+
+### Flight (F)
+- **Q-F4** Orbit lock: do forward/reverse adjust the radius while locked? Can the anchor be a moving object? *(Settle by playtesting, once orbit options come back.)*
+- **Q-F9** Orbit lock: how do you increase and decrease speed round the orbit while locked?
+- **Q-F10** What exactly separates orbital drift from orbit lock on objects?
+- **Q-F3b** Auto-stop: which braking styles (hold attitude, flip and burn, automatic choice, forced) become player options or upgrades?
+- **Q-F5** Does module position matter (moment of inertia, balance)?
+- **Q-F7** Should keyboard thrust kick in at full power instantly, or ramp up over a fraction of a second (spool-up)?
+- **Q-F8** Is there a boost/afterburner with a resource cost?
+
+### Controls (C)
+- **Q-C3** Can players rebind keys or link thrusters to axes in the hangar, or is linking fixed by the module?
+
+### Ship (S)
+- **Q-S1** Multiple hulls or one upgradeable hull?
+- **Q-S2** What happens at 0 shield: death, hull HP or system damage?
+- **Q-S3** Is there a power/energy budget alongside mass?
+- **Q-S6** The ship's look: what should it look like, and how should it show its engines and other parts? (The engine and thruster effects are right as they are.)
+- **Q-S5** Bays: do we want them? How many? Is there a real distinction between systems and assists?
+- **Q-S4** How much should the ship's appearance change: subtle details or a dramatically different silhouette?
+
+### Weapons (W)
+- **Q-W1** Should weapons have recoil? Could it be used as an intentional movement tool?
+- **Q-W2** Ammo, energy, heat or just cooldowns?
+- **Q-W3** How many weapon slots, and how many weapons fire at once?
+- **Q-W4** Fixed forward only, or are turrets/auto-aim allowed?
+
+### World & Missions (M)
+- **Q-M1** Tether physics: rope (slack possible) or rigid rod? Can you fling cargo? Can cargo take damage?
+- **Q-M2** Does gravity affect projectiles?
+- **Q-M3** Planet surface contact: bounce + damage, or instant death?
+- **Q-M4** Enemy roster: which three to build first?
+
+### Tech (T)
+- **Q-T1** Canvas 2D first, or go straight to WebGL for glow and particle headroom?
+- **Q-T2** Our own physics or a library (e.g. Planck.js)? *(Proposal: our own.)*
+
+---
+
+## 15. Decision Log
+
+| Date | Decision | Notes |
+|---|---|---|
+| 2026-12-04 | Document created from initial brain dump | All initial concepts captured. Vector look, no-wrap large world, 4-axis flight, modular ship, browser first |
+| 2026-12-04 | Working title: **asteroids-2000** | Q-G5 (final title only matters if released) |
+| 2026-12-04 | Newtonian physics in a vacuum, no drag; drift damper is a module the player can switch on and off | Q-F1 |
+| 2026-12-04 | Rotation carries on until countered; rotation damper is a module the player can switch on and off | Q-F2 |
+| 2026-12-04 | Auto-stop braking style depends on the engines installed | Q-F3 |
+| 2026-12-04 | Orbit lock turns the ship to face the anchor; radius control via forward/reverse left to playtesting | Q-F4 (partly) |
+| 2026-12-04 | Abstract per-axis thrust to start; store thruster positions and directions for a possible per-thruster model later | Q-F6 |
+| 2026-12-04 | Keyboard only, old school. No mouse aim, no gamepad | Q-C1, Q-C2 |
+| 2026-12-04 | World edges set per scenario: large-scale wrap, wrap in one direction (e.g. over a planet surface) or effectively infinite. Never an arbitrary wall; any boundary is explained in the world | Q-G2 |
+| 2026-12-04 | Phase 1 sandbox built | See §12 checklist. Implementation choices below are provisional, so revisit them after playtesting |
+| 2026-12-04 | Three system bays for four assist modules | Builds a trade-off in from the start (you can't fit every assist) |
+| 2026-12-04 | Hull has a small built-in gyro | You can always turn slowly, even with no RCS fitted |
+| 2026-12-04 | Strafe thrust is tracked per side | A single aux pod gives one-way strafe; asymmetric builds handle asymmetrically |
+| 2026-12-04 | Collisions drain shield but don't kill yet | 0-shield outcome is still Q-S2 |
+| 2026-12-04 | Rewind to a simple asteroids game to find the fun | Removed from the build: module loadout and bays, auto-stop, dampers, orbit lock. Recorded as ideas in §5.4–5.6. Added: pea shooter, 3-level asteroid splitting, more and faster asteroids. Kept: shields and collisions |
+| 2026-12-04 | Orbit lock on objects and orbital drift are two distinct options | Orbit lock is the more advanced one. Speed control while locked is open (Q-F9) |
+| 2026-12-04 | The overall look is liked, and the engine/thruster effects are spot on | The ship design itself, and how it shows its engines and other parts, is still open (Q-S6) |
