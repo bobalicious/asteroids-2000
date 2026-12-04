@@ -6,6 +6,7 @@ import { Space } from '../core/space';
 import { type V, add, clamp, cross, dot, len, norm, rotate, scale, sub, vec } from '../core/vec';
 import { type Body, boundingRadius, worldVerts } from './body';
 import { updateFlight } from './flight';
+import { MINERALS, type MineralType, mineralShape } from '../data/minerals';
 import { Ship } from './ship';
 import { tuning } from './tuning';
 
@@ -46,6 +47,24 @@ export interface Debris {
   radius: number;
   life: number;
   maxLife: number;
+}
+
+/** A mineral fragment: fly into it to collect it, or shoot it like a small asteroid. Bounces off rocks and other fragments. */
+export interface Fragment extends Body {
+  type: MineralType;
+  /** Rock outline in units of \`size\` (the collider is its convex hull). */
+  shape: [number, number][];
+  size: number;
+}
+
+/** Short-lived collection effects: an expanding ring and a floating value. */
+export interface Pickup {
+  pos: V;
+  vel: V;
+  life: number;
+  maxLife: number;
+  color: string;
+  text: string;
 }
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -95,6 +114,11 @@ export class Game {
   bullets: Bullet[] = [];
   particles: Particle[] = [];
   debris: Debris[] = [];
+  fragments: Fragment[] = [];
+  pickups: Pickup[] = [];
+  credits = 0;
+  /** Fragments collected, per type. */
+  collected = [0, 0, 0];
   time = 0;
   /** Camera shake energy, consumed by the renderer. */
   shake = 0;
@@ -129,6 +153,10 @@ export class Game {
     this.bullets = [];
     this.particles = [];
     this.debris = [];
+    this.fragments = [];
+    this.pickups = [];
+    this.credits = 0;
+    this.collected = [0, 0, 0];
     this.spawnField();
   }
 
@@ -156,7 +184,8 @@ export class Game {
       this.updateGun(input, dt);
     }
 
-    const bodies: Body[] = ship.alive ? [ship, ...this.asteroids] : [...this.asteroids];
+    const bodies: Body[] = [...(ship.alive ? [ship] : []), ...this.asteroids, ...this.fragments];
+    const frags = new Set<Body>(this.fragments);
     for (const b of bodies) {
       b.pos.x += b.vel.x * dt;
       b.pos.y += b.vel.y * dt;
@@ -164,12 +193,17 @@ export class Game {
       this.space.wrap(b.pos);
     }
     for (let i = 0; i < bodies.length; i++) {
-      for (let j = i + 1; j < bodies.length; j++) this.collide(bodies[i], bodies[j]);
+      for (let j = i + 1; j < bodies.length; j++) {
+        // The ship collects fragments rather than bouncing off them (handled in updateFragments).
+        if (bodies[i] === ship && frags.has(bodies[j])) continue;
+        this.collide(bodies[i], bodies[j]);
+      }
     }
     [this.touching, this.touchingNow] = [this.touchingNow, this.touching];
     this.touchingNow.clear();
 
     this.updateBullets(dt);
+    this.updateFragments(dt);
 
     // Shields regenerate after a pause.
     ship.sinceHit += dt;
@@ -221,6 +255,16 @@ export class Game {
           hit = true;
           break;
         }
+        if (!hit) {
+          for (let j = 0; j < this.fragments.length; j++) {
+            const f = this.fragments[j];
+            if (len(this.space.delta(f.pos, b.pos)) > f.radius) continue;
+            this.fragments.splice(j, 1);
+            this.explode(f.pos, f.vel, f.radius, 2);
+            hit = true;
+            break;
+          }
+        }
       }
       if (hit) bs.splice(i, 1);
     }
@@ -229,6 +273,24 @@ export class Game {
   private destroyAsteroid(index: number, hitVel: V): void {
     const a = this.asteroids[index];
     this.asteroids.splice(index, 1);
+    this.explode(a.pos, a.vel, a.radius, a.size);
+    if (Math.random() < tuning.fragments.dropChance) this.dropFragment(a.pos, a.vel);
+    if (a.size === 2) return;
+
+    const next = (a.size + 1) as RockSize;
+    const push = scale(hitVel, 0.04 / Math.max(1, len(hitVel) / 750)); // a nudge in the direction of the shot
+    const side = rotate(vec(1, 0), Math.atan2(hitVel.y, hitVel.x) + Math.PI / 2);
+    for (const sign of [1, -1]) {
+      const kick = scale(rotate(side, rand(-0.5, 0.5)), sign * tuning.asteroids.splitKick * rand(0.7, 1.3));
+      const pos = add(a.pos, scale(side, sign * a.radius * 0.35));
+      this.space.wrap(pos);
+      this.asteroids.push(makeAsteroid(pos, next, add(add(a.vel, push), kick)));
+    }
+  }
+
+  /** The asteroid explosion: pixel bursts, burning mini-asteroid chunks and shake. */
+  private explode(pos: V, vel: V, radius: number, size: RockSize): void {
+    const a = { pos, vel, radius, size };
     const big = [1, 0.6, 0.35][a.size];
     // Big pixel burst: a hot white/yellow core plus burning embers.
     this.burst(a.pos, Math.round(90 * big + 20), 500 * big + 200, ['#ffffff', '#fff4b0', '#ffd25a', '#ffb020'], 1.6, false);
@@ -252,16 +314,67 @@ export class Game {
       });
     }
     this.shake = Math.min(1.5, this.shake + 0.35 * big);
-    if (a.size === 2) return;
+  }
 
-    const next = (a.size + 1) as RockSize;
-    const push = scale(hitVel, 0.04 / Math.max(1, len(hitVel) / 750)); // a nudge in the direction of the shot
-    const side = rotate(vec(1, 0), Math.atan2(hitVel.y, hitVel.x) + Math.PI / 2);
-    for (const sign of [1, -1]) {
-      const kick = scale(rotate(side, rand(-0.5, 0.5)), sign * tuning.asteroids.splitKick * rand(0.7, 1.3));
-      const pos = add(a.pos, scale(side, sign * a.radius * 0.35));
-      this.space.wrap(pos);
-      this.asteroids.push(makeAsteroid(pos, next, add(add(a.vel, push), kick)));
+  // ---------- mineral fragments ----------
+  private dropFragment(pos: V, vel: V): void {
+    const t = tuning.fragments;
+    const w = [t.weightTritium, t.weightPlatinum, t.weightDiamond];
+    const total = w[0] + w[1] + w[2];
+    if (total <= 0) return;
+    let r = Math.random() * total;
+    let type: MineralType = 0;
+    if ((r -= w[0]) >= 0) type = (r - w[1] < 0 ? 1 : 2) as MineralType;
+    const shape = mineralShape(type);
+    const collider = convexHull(shape.map(([x, y]) => vec(x * t.radius, y * t.radius)));
+    const mass = polygonArea(collider) * 0.004; // same density as the asteroids
+    this.fragments.push({
+      pos: vec(pos.x, pos.y),
+      vel: add(vel, rotate(vec(rand(20, 60), 0), rand(0, Math.PI * 2))),
+      angle: rand(0, Math.PI * 2),
+      angVel: rand(-1.5, 1.5),
+      mass,
+      inertia: mass * t.radius * t.radius * 0.4,
+      collider,
+      type,
+      radius: boundingRadius(collider),
+      shape,
+      size: t.radius,
+    });
+  }
+
+  private updateFragments(dt: number): void {
+    const ship = this.ship;
+    const t = tuning.fragments;
+    const fs = this.fragments;
+    for (let i = fs.length - 1; i >= 0; i--) {
+      const f = fs[i];
+      if (!ship.alive) continue;
+      // Collected by flying into it: no effect on the ship.
+      const d = this.space.delta(ship.pos, f.pos);
+      if (len(d) > ship.radius + f.radius) continue;
+      const local = rotate(d, -ship.angle);
+      if (len(d) > f.radius && !insideConvex(ship.collider.map((p) => scale(p, 1 + f.radius / ship.radius)), local)) continue;
+      fs.splice(i, 1);
+      const value = [t.valueTritium, t.valuePlatinum, t.valueDiamond][f.type];
+      this.credits += value;
+      this.collected[f.type]++;
+      const color = MINERALS[f.type].color;
+      this.burst(f.pos, 70, 420, [color, '#ffffff', color], 1.4, false);
+      this.burst(f.pos, 30, 260, [color], 1.8, false);
+      this.pickups.push({ pos: vec(f.pos.x, f.pos.y), vel: add(scale(ship.vel, 0.5), vec(0, -40)), life: 1.2, maxLife: 1.2, color, text: `${MINERALS[f.type].name}  +${value} CREDS` });
+    }
+    const ps = this.pickups;
+    for (let i = ps.length - 1; i >= 0; i--) {
+      const p = ps[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        ps.splice(i, 1);
+        continue;
+      }
+      p.pos.x += p.vel.x * dt;
+      p.pos.y += p.vel.y * dt;
+      this.space.wrap(p.pos);
     }
   }
 

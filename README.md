@@ -1,6 +1,6 @@
 # asteroids-2000
 
-A vector-style space shooter with momentum-based flight. Just for fun. See [DESIGN.md](DESIGN.md).
+A vector-style space shooter with momentum-based flight. Just for fun. See [docs/DESIGN.md](docs/DESIGN.md).
 
 **Play it:** https://bobalicious.github.io/asteroids-2000/ (redeploys on every push to `main`)
 

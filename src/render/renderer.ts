@@ -2,6 +2,7 @@
 // Reads game state only; never changes the simulation (except reading/decaying nothing).
 
 import { type V, add, clamp, clampLen, len, rotate, scale, sub, vec } from '../core/vec';
+import { MINERALS } from '../data/minerals';
 import type { ColorRole } from '../data/shipDef';
 import type { Body } from '../sim/body';
 import type { Game } from '../sim/game';
@@ -173,6 +174,18 @@ export class Renderer {
     }
     ctx.globalCompositeOperation = 'source-over';
     this.drawHud(game, ui);
+    this.drawPickupText(game);
+  }
+
+  /** Floating "+value" text where a fragment was collected. */
+  private drawPickupText(game: Game): void {
+    for (const p of game.pickups) {
+      const s = this.toScreen(game, p.pos);
+      const f = p.life / p.maxLife;
+      this.ctx.globalAlpha = Math.min(1, f * 2);
+      this.text(p.text, s.x, s.y - 30 * this.dpr, p.color, 20, 'center');
+      this.ctx.globalAlpha = 1;
+    }
   }
 
   private drawBackground(): void {
@@ -223,6 +236,30 @@ export class Renderer {
 
     for (const a of game.asteroids) this.drawRock(game, a);
 
+    // Mineral fragments: their own colour and shape, with a soft pulse so they stand out from rocks.
+    for (const f of game.fragments) {
+      const s = this.toScreen(game, f.pos);
+      if (!this.onScreen(s, f.radius * 2)) continue;
+      const m = MINERALS[f.type];
+      // A strong throb: size and brightness pulse together, plus a halo that swells out.
+      const beat = 0.5 + 0.5 * Math.sin(game.time * 7 + f.pos.x * 0.01);
+      const pts = (k: number) => this.bodyPts(s, f.shape.map(([x, y]) => vec(x * f.size, y * f.size)), f.angle, k);
+      const size = 0.85 + 0.35 * beat;
+      this.stroke(ctx, pts(size * 1.9), true, m.line, 1.2, 0.35 * beat);
+      this.stroke(ctx, pts(size), true, m.line, 4, 0.3 + 0.3 * beat);
+      this.stroke(ctx, pts(size), true, m.line, 1.8, 0.7 + 0.3 * beat);
+      this.stroke(ctx, pts(size * 0.45), true, m.color, 1, 0.3 + 0.4 * beat);
+    }
+
+    // Collection rings.
+    for (const p of game.pickups) {
+      const s = this.toScreen(game, p.pos);
+      const f = p.life / p.maxLife;
+      const r = (12 + 90 * (1 - f) ** 0.5) * this.zoom;
+      const ring = Array.from({ length: 28 }, (_, i) => add(s, scale(vec(Math.cos((i / 28) * Math.PI * 2), Math.sin((i / 28) * Math.PI * 2)), r)));
+      this.stroke(ctx, ring, true, p.color, 2.2 * f + 0.5, f);
+    }
+
     // Particles.
     for (const p of game.particles) {
       const s = this.toScreen(game, p.pos);
@@ -258,7 +295,32 @@ export class Renderer {
       this.stroke(ctx, [p, tail], false, PALETTE.hull, 4, 0.35);
     }
 
-    if (ship.alive) this.drawShip(game, ship);
+    if (ship.alive) {
+      this.drawShip(game, ship);
+      this.drawFragmentArrows(game);
+    }
+  }
+
+  /** An arrow from the ship towards each fragment; the longer the arrow, the further away it is. */
+  private drawFragmentArrows(game: Game): void {
+    const ctx = this.sctx;
+    const ship = game.ship;
+    const s = this.toScreen(game, ship.pos);
+    for (const f of game.fragments) {
+      const d = game.space.delta(ship.pos, f.pos);
+      const dist = len(d);
+      const start = 60; // wu from the ship's centre
+      if (dist < start + 40) continue;
+      const dir = scale(d, 1 / dist);
+      const L = clamp(15 + dist * 0.045, 20, 200); // wu
+      const a = add(s, scale(dir, start * this.zoom));
+      const b = add(s, scale(dir, (start + L) * this.zoom));
+      const side = vec(-dir.y, dir.x);
+      const head = 7 * this.dpr;
+      const color = MINERALS[f.type].line;
+      this.stroke(ctx, [a, b], false, color, 1.6, 0.6);
+      this.stroke(ctx, [add(sub(b, scale(dir, head)), scale(side, head * 0.6)), b, sub(sub(b, scale(dir, head)), scale(side, head * 0.6))], false, color, 1.6, 0.7);
+    }
   }
 
   private drawRock(game: Game, a: Body): void {
@@ -413,6 +475,17 @@ export class Renderer {
     line(`SPEED  ${fmt(len(ship.vel))} wu/s`);
     line(`SPIN   ${fmt(ship.angVel * DEG)} deg/s`);
     line(`ROCKS  ${fmt(game.asteroids.length)}`);
+    line(`CREDS  ${fmt(game.credits)}`, PALETTE.gold);
+    // Fragments collected, per type, in each mineral's colour.
+    const fy = y;
+    let fx = pad;
+    ([0, 1, 2] as const).forEach((t) => {
+      const label = `${MINERALS[t].name.slice(0, 4)} ${game.collected[t]}`;
+      this.text(label, fx, fy, MINERALS[t].color, 12);
+      this.ctx.font = `bold ${12 * dpr}px ${FONT}`;
+      fx += this.ctx.measureText(label).width + 14 * dpr;
+    });
+    y += lh;
 
     // Shield and hull bars. The hull bar is a quarter the length: it holds a quarter as much.
     y += lh * 0.3;
@@ -483,6 +556,29 @@ export class Renderer {
       const sz = clamp(a.radius * k * 2, 1.5 * this.dpr, 6 * this.dpr);
       ctx.fillStyle = PALETTE.rock;
       ctx.fillRect(cx + d.x * k - sz / 2, cy + d.y * k - sz / 2, sz, sz);
+    }
+    // Fragments: big blinking blips with a ring, in their mineral colour. Out of range ones sit on the rim.
+    const blink = 0.55 + 0.45 * Math.sin(game.time * 7);
+    for (const f of game.fragments) {
+      let d = game.space.delta(ship.pos, f.pos);
+      const dl = len(d);
+      if (dl > range) d = scale(d, range / dl);
+      const x = cx + d.x * k;
+      const y = cy + d.y * k;
+      const color = MINERALS[f.type].color;
+      ctx.fillStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 8 * this.dpr;
+      const sz = 6 * this.dpr;
+      ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz);
+      ctx.globalAlpha = blink;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5 * this.dpr;
+      ctx.beginPath();
+      ctx.arc(x, y, 8 * this.dpr, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.shadowBlur = 0;
     }
     if (!ship.alive) return;
     const h = rotate(vec(10 * this.dpr, 0), ship.angle);

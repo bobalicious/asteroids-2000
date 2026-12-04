@@ -77,6 +77,16 @@ export class DevPanel {
     a.add(t.asteroids, 'splitKick', 0, 300, 5).name('Split kick');
     a.add({ regen: () => this.game.resetWorld() }, 'regen').name('Restart field');
 
+    const fr = this.gui.addFolder('Fragments').close();
+    fr.add(t.fragments, 'dropChance', 0, 1, 0.05).name('Drop chance');
+    fr.add(t.fragments, 'valueTritium', 0, 200, 1).name('Tritium value');
+    fr.add(t.fragments, 'valuePlatinum', 0, 200, 1).name('Platinum value');
+    fr.add(t.fragments, 'valueDiamond', 0, 200, 1).name('Diamond value');
+    fr.add(t.fragments, 'weightTritium', 0, 10, 0.1).name('Tritium drop weight');
+    fr.add(t.fragments, 'weightPlatinum', 0, 10, 0.1).name('Platinum drop weight');
+    fr.add(t.fragments, 'weightDiamond', 0, 10, 0.1).name('Diamond drop weight');
+    fr.add(t.fragments, 'radius', 4, 40, 1).name('Size');
+
     const p = this.gui.addFolder('Physics').close();
     p.add(t.physics, 'speedCap', 200, 2500, 10).name('Speed cap');
     p.add(t.physics, 'spinCap', 60, 720, 10).name('Spin cap °/s');
@@ -96,7 +106,7 @@ export class DevPanel {
     const c = this.gui.addFolder('Camera').close();
     c.add(t.camera, 'viewHeight', 400, 3000, 50).name('View height (zoom)');
     c.add(t.camera, 'deadzone', 0.05, 0.9, 0.05).name('Deadzone');
-    c.add(t.camera, 'lead', 0, 2, 0.05).name('Look-ahead');
+    c.add(t.camera, 'lead', -2, 2, 0.05).name('Look-ahead (− = lag)');
     c.add(t.camera, 'maxLead', 0, 1000, 10).name('Max look-ahead');
     c.add(t.camera, 'smoothing', 0.5, 15, 0.5).name('Smoothing');
     c.add(t.camera, 'shake', 0, 3, 0.1).name('Shake');

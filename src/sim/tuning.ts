@@ -37,6 +37,19 @@ export const tuning = {
     /** Extra speed each piece gets when a rock splits. */
     splitKick: 130,
   },
+  fragments: {
+    /** Chance an asteroid destruction (split or final) drops a mineral fragment. */
+    dropChance: 0.2,
+    /** Credits per type: tritium, platinum, diamond. */
+    valueTritium: 10,
+    valuePlatinum: 25,
+    valueDiamond: 50,
+    /** Relative drop weights per type (equal for now). */
+    weightTritium: 1,
+    weightPlatinum: 1,
+    weightDiamond: 1,
+    radius: 16,
+  },
   physics: {
     /** Soft speed cap (wu/s): thrust fades out as you approach it. */
     speedCap: 900,
@@ -68,8 +81,8 @@ export const tuning = {
     viewHeight: 1250,
     /** Ship may roam this fraction of the half-screen before the camera is dragged along. */
     deadzone: 0.35,
-    /** Seconds of velocity the camera looks ahead. */
-    lead: 0.6,
+    /** Seconds of velocity the camera looks ahead. Negative = lag: the camera trails, so the ship drifts towards the edge it's heading for. */
+    lead: -0.4,
     maxLead: 350,
     /** Camera follow speed (higher = snappier). */
     smoothing: 3,

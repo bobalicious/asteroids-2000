@@ -100,7 +100,7 @@ Every manoeuvre shows on the ship:
 
 - The world is much larger than the screen. The camera follows the ship but **does not pin it to the centre**:
   - The ship can move freely inside a central **deadzone**, roughly the middle 30–40% of the screen.
-  - The camera **leads in the direction of velocity**, so at speed you see more of what is ahead.
+  - The camera **lags behind the ship [DECIDED]**, so as you move the ship drifts towards the edge of the screen it's heading for. (Was a look-ahead; the dev panel can still set either.)
   - The camera moves with smoothing (spring/damper), never a hard lock.
 - **[OPEN]** Dynamic zoom: pull out at high speed or near large bodies?
 - **Scanner/radar:** a minimap strip or circle showing the wider world (rocks, enemies, objectives, planets).
@@ -336,6 +336,12 @@ To be designed. Starting ideas:
 - Destroying one fails the mission or costs a credit penalty **[OPEN]**.
 - This creates tension with area weapons (cone, explosives).
 
+### 7.6 Stations **[IDEA — from the user, 2026-12-04]**
+
+- Stations have **circular shields**.
+- Asteroids and other objects **bounce off** a station's shield.
+- The station shows **effects reacting to the collision** as it works to **stay stationary** in space.
+
 ---
 
 ## 8. Missions
@@ -355,6 +361,18 @@ To be designed. Starting ideas:
 - Heavy cargo changes the handling a lot. You'll want stronger engines and assists for these missions.
 - Questions: can the cargo be damaged? Can you release it and fling it? See Q-M1.
 
+### 8.2 Mission Ideas **[IDEA — from the user, 2026-12-04]**
+
+- **Clear asteroids below a level:** thin the field out until it is below a given level.
+- **Repair a station:** dock with the station and wait while the repair happens.
+- **Deliver a package:** the package hangs off your ship while you carry it (see §8.1).
+  - **Dangerous packages:** pull more than a certain g and the package goes **volatile**. If it stays volatile, it **explodes**.
+- **Fend off pirates.**
+- **Fend off an invasion.**
+- **Destroy a large frigate.**
+
+Open questions for these are Q-M5 to Q-M8.
+
 ---
 
 ## 9. Progression & Economy
@@ -364,6 +382,23 @@ To be designed. Starting ideas:
 - Each module shows its stats **and mass**, with a live readout of the ship's overall handling (acceleration, turn rate, braking distance).
 - **[OPEN]** Progression shape: linear unlocks, a shop with a random selection, or everything available and only cost limits it? See Q-G3.
 - **[OPEN]** Is there a power/energy budget as well as mass (for example, engines + weapons can't exceed reactor output)? See Q-S3.
+
+### 9.1 Currency **[DECIDED: fragments in the build; bounties are an IDEA]**
+
+- **Mineral fragments [DECIDED, in the build]:**
+  - **1 in 5** asteroid destructions (splits and final destructions) drops a fragment.
+  - Three types: **Tritium = 10 creds**, **Platinum = 25 creds**, **Diamond = 50 creds**.
+  - Fragments look like **little asteroids**, each type with its own colour and kind of outline: tritium is a green lumpy rock, platinum a silver rounded nugget, diamond a violet spiky crystal.
+  - They **throb** strongly (size, brightness and a swelling halo) so they read as pickups.
+  - **Radar:** fragments are big, ringed, blinking blips in their mineral colour. Ones beyond radar range sit on the rim.
+  - **Pointer arrows:** an arrow from the ship points to each fragment, in its colour. The **longer the arrow, the further away** the fragment is.
+  - Fragments can be shot and destroyed the same way as small asteroids (no creds).
+  - Fragments **bounce off things** (asteroids, other fragments) the same as everything else. Flying into one with the ship collects it instead.
+  - **Collect** a fragment by flying into it. Collecting gives a **big effect** (burst, expanding ring, and floating text naming the pickup and the creds, e.g. "DIAMOND  +50 CREDS") and the creds. It has **no effect on the ship**.
+  - The HUD shows a **creds** counter and how many of each type you've collected. Both reset when the game restarts.
+- **Bounties [IDEA]:** completing missions, destroying pirates and so on pay bounties.
+
+Open questions for these are Q-E1 and Q-E4.
 
 ---
 
@@ -462,6 +497,7 @@ Units: world units (wu, roughly 1 px at zoom 1) and seconds.
 | Asteroid speeds (large / medium / small) | 10–60 / 20–110 / 30–295 wu/s | |
 | Linear drag | 0 | Newtonian; damping only via the drift damper module |
 | Camera view height | 1250 wu | Ship drawn at 1.6× its data scale |
+| Camera lag | 0.4 s of velocity (max 350 wu) | Kept inside the deadzone (35% of half-screen) |
 | Restitution (bounce) | 0.5 | |
 | Shield | 100 | No regen, no damage threshold, damage = impact speed × 1 |
 | Hull | 50 | Half the shield |
@@ -510,6 +546,14 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 - **Q-M2** Does gravity affect projectiles?
 - **Q-M3** Planet surface contact: bounce + damage, or instant death?
 - **Q-M4** Enemy roster: which three to build first?
+- **Q-M5** Clear below a level: what is measured (rock count, total mass, something else), and is the level fixed per mission?
+- **Q-M6** Station repair: what happens if you're knocked off the dock or leave early? Can you be attacked while docked?
+- **Q-M7** Volatile packages: how does a package stop being volatile (time below the g limit?), and how long can it stay volatile before it explodes? Does the explosion hurt the ship?
+- **Q-M8** Pirates, invasion, frigate: how do these differ from each other in play?
+
+### Economy (E)
+- **Q-E1** How likely is each fragment type to drop? *(The build uses equal chances; there are dev panel weights.)*
+- **Q-E4** Do creds carry over between games, or reset on restart as they do now?
 
 ### Tech (T)
 - **Q-T1** Canvas 2D first, or go straight to WebGL for glow and particle headroom?
@@ -544,3 +588,11 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-04 | Hull doubled; lightning on shield hits; yellow/red alert behind the screen | Hull 25 → 50. Lightning about twice the ship's size. Yellow alert when the shield is low, red when it's out |
 | 2026-12-04 | Lighter ship and a damage cooldown; simpler alert emblem | Damage was too punishing. Ship mass halved (handling kept the same) so it bounces off more. Damage can only land once per cooldown (start 0.75 s) |
 | 2026-12-04 | Alert emblem is a vertical/horizontal cross made of bars that taper towards the tips | Replaces the dome emblem |
+| 2026-12-04 | Camera lags the ship instead of leading it | As you move, the ship drifts towards the edge it's heading for |
+| 2026-12-04 | Mission ideas recorded | Clear below a level, station repair (dock and wait), package delivery (with volatile packages), pirates, invasion, large frigate. See §8.2 |
+| 2026-12-04 | Currency ideas recorded | Mineral fragments dropped by asteroids (shootable like small rocks, collected by flying into them for a big effect and currency), and bounties for missions, pirates, etc. See §9.1 |
+| 2026-12-04 | Mineral fragments added to the game | 1 in 5 destructions drop one; tritium 10, platinum 25, diamond 50 creds; collected by flying into them with no effect on the ship; distinct colours and shapes; creds counter on the HUD |
+| 2026-12-04 | Fragments made obvious pickups | Rock-like shapes per type, strong throb, radar blips, pointer arrows (length = distance), pickup text names the mineral and says CREDS |
+| 2026-12-04 | Fragments bounce off things like everything else | Asteroids and other fragments; the ship still collects them on contact |
+| 2026-12-04 | Station idea recorded | Circular shields that rocks bounce off, with effects as the station works to hold position. See §7.6 |
+| 2026-12-04 | Design doc moved to docs/DESIGN.md | |
