@@ -77,7 +77,7 @@ export class DockMenu {
       },
       {
         name: 'REPAIR BAY',
-        blurb: `Hull: a full rebuild costs ${t.hullRepairCost} creds, and you pay for the share of damage repaired. Main engine ${t.mainEngineRepairCost} creds; manoeuvring jets ${t.jetRepairCost} creds each.`,
+        blurb: `Hull: ${t.hullRepairPerPoint} creds per point of damage repaired, so bigger hulls cost more to rebuild. Main engine ${t.mainEngineRepairCost} creds; manoeuvring jets ${t.jetRepairCost} creds each.`,
         diagram: 'repair',
         items: [],
         build: () => [

@@ -11,6 +11,8 @@ export const tuning = {
     turnTorque: 10100,
   },
   gun: {
+    /** Damage per pea-shooter shot. */
+    damage: 1,
     /** 'tap' = one shot per key press; 'auto' = hold to fire at autoRate. */
     fireMode: 'tap' as 'tap' | 'auto',
     autoRate: 8,
@@ -38,6 +40,10 @@ export const tuning = {
     speedSmallMax: 295,
     /** Extra speed each piece gets when a rock splits. */
     splitKick: 130,
+    /** Damage each size can take before it splits / is destroyed (large, medium, small). */
+    hpLarge: 3,
+    hpMedium: 2,
+    hpSmall: 1,
   },
   fragments: {
     /** Chance an asteroid destruction (split or final) drops a mineral fragment. */
@@ -75,8 +81,8 @@ export const tuning = {
     /** Armoury: creds for a pack of shots, and shots per pack. */
     ammoPrice: 5,
     ammoPack: 50,
-    /** Repair bay: creds for a full hull rebuild; partial damage costs the same share. */
-    hullRepairCost: 100,
+    /** Repair bay: creds per point of hull damage repaired (2 keeps a Class 2 full rebuild at 100). */
+    hullRepairPerPoint: 2,
     /** Repair bay: rebuilding a destroyed main engine / manoeuvring jet (retros and side jets). */
     mainEngineRepairCost: 20,
     jetRepairCost: 10,

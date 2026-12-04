@@ -22,6 +22,7 @@ input.onPress = (a) => {
   // Dev shortcuts: only with the dev panel open.
   if (panel?.isOpen && a === 'devTeleport') game.devTeleportToStation();
   if (panel?.isOpen && a === 'devCreds') game.credits += 100;
+  if (panel?.isOpen && a === 'devBreakEngine') game.devDestroyRandomEngine();
 };
 canvas.addEventListener('pointerdown', () => canvas.focus());
 

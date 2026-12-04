@@ -263,6 +263,8 @@ Two distinct options. **Orbit lock on objects** is the more advanced of the two;
   - Thrust uses the abstract per-axis model, so a lost engine takes away its share of each axis it served (e.g. losing one retro halves reverse thrust). It doesn't add stray torque.
   - Scraping along a rock with the shield out destroys any engine the contact point passes close to (dev panel: "Scrape engine reach"), so a scrape strips engines on that side. Damage still builds up while scraping.
 - Visuals: a vector shield bubble or outline flashes on impact and fades as the shield runs low. Big screen shake for big hits.
+- **Part destroyed [DECIDED]:** when an engine (or, later, a mount) is destroyed, its name and "DESTROYED" appear small and red, then expand across the screen, lightening and fading.
+  - Build notes: it starts just above the ship, holds for a moment, then grows to about the screen's width over 2 s, turning from red to pale pink as it fades.
 - **Shield hit [DECIDED]:** an electric storm / lightning effect comes off the shield, about twice the size of the ship.
 - **Alerts [DECIDED]:** a large cross pulses behind the play field (no text). Each arm is a row of bars that get shorter and thinner towards the tip: **yellow alert** when the shield is low, **red alert** when it's out. "Low" is a dev panel setting (start: below 30%).
 
@@ -270,6 +272,16 @@ Two distinct options. **Orbit lock on objects** is the more advanced of the two;
 
 - There are **five hull shapes and weights** to buy at the station's **Shipyard**. They range from a **small, light, fast** hull that takes **little damage** up to a **big, hulking** one with **more manoeuvring jets** and **much more damage capacity**, but **much heavier and slower to manoeuvre**.
 - Each hull's **shape and size** shows where it sits on that scale.
+- **Mounts [DECIDED; name OPEN, e.g. "hardpoint"]:** each hull has mounts for weapons and equipment. Class 1 has **1**, Classes 2–4 have **2**, and Class 5 has **3**.
+  - The **tractor beam** goes in a mount. It isn't a weapon and does no damage, but it lives alongside them.
+  - The **pea shooter takes a mount** too [DECIDED].
+  - **Using them [DECIDED]:** you **cycle** between the fitted items.
+  - **Fitting [DECIDED]:** changed **at a station only**. Everything you've bought is **kept in storage**, and you can fit anything you own, swapping items in and out. That includes what's left over when you move to a hull with fewer mounts.
+  - **Linking mounts [DECIDED]:** link mounts so selecting them fires them together, e.g. two missiles at once.
+    - **Same weapon only.**
+    - Links are set **at the station only**.
+    - **Linked homing missiles** each take a different target: the next one in the cone. With two linked, **two target boxes** show at once.
+  - Not in the build yet.
 - Build notes (implementation choices, change freely). Names, prices and every number below are placeholders:
 
   | Hull | Price | Mass | Hull | Engines | Thrust / reverse / strafe (wu/s²) | Turn (°/s²) |
@@ -314,7 +326,7 @@ Possible later additions **[LATER]**: beam/laser, mines dropped behind you, a gr
 
 - **Recoil:** firing pushes the ship back slightly, especially with heavy weapons. This ties into the momentum pillar (you could even use weapons as thrust). See Q-W1.
 - **Resource:** unlimited fire with a cooldown, an energy/heat bar, or ammo for heavy weapons? See Q-W2.
-- **Slots:** how many weapons can be fitted, and how many fire at once (primary + secondary)? See Q-W3.
+- **Slots:** each hull has 1–3 mounts (§5.11), shared by weapons and equipment such as the tractor beam. You cycle between them, and can link mounts of the same weapon to fire together. See §5.11.
 - **Fixed forward vs turrets:** do all weapons fire along the ship's nose, or can some auto-aim? See Q-W4.
 - **Projectile inheritance:** bullets inherit ship velocity **[PROPOSED: yes]**. It is more realistic and feeds the momentum skill, but needs testing for feel.
 
@@ -337,6 +349,8 @@ Possible later additions **[LATER]**: beam/laser, mines dropped behind you, a gr
 
 - Irregular vector polygons in several size classes (large → medium → small). When shot they **split into smaller pieces**, and the smallest pieces are destroyed.
 - Splits inherit the parent's momentum plus a spread, and are physically simulated (they collide with each other and with you).
+- **Asteroid damage [DECIDED]:** asteroids can take some damage before they split. It's not much, but a single pea-shooter hit doesn't break the largest rock.
+  - Build notes (placeholders, on the dev panel): large rocks take 3 hits, medium 2, small 1, with the pea shooter doing 1 damage per shot. A hit that doesn't break the rock throws sparks and flashes its outline white. Fragments still break in one hit.
 - **[PROPOSED]** Variants: metallic (tougher, worth more credits), crystalline (shatter into hazardous shards), explosive (chain reactions).
 
 ### 7.3 Enemy Ships **[OPEN — TBC]**
@@ -383,7 +397,7 @@ To be designed. Starting ideas:
   - A **full-screen station menu** appears, with sections:
     - **Armoury:** buy ammo (5 creds per 50 shots).
     - **Repair Bay:** shows the ship with each part drawn, its status, and the ability to repair it.
-    - **Hull:** a full rebuild costs **100 creds**; you pay that share of the cost for the share of hull damage repaired. (Build note: if you can't afford the lot, it repairs as much as your creds cover.)
+    - **Hull:** the price **scales with the damage taken** [DECIDED]: you pay per point of hull damage repaired, so a bigger hull costs more to rebuild. (Build notes: 2 creds per point, which keeps a Class 2 full rebuild at 100 creds; a Dart costs 50 and a Hulk 360. If you can't afford the lot, it repairs as much as your creds cover.)
     - **Main engine: 20 creds** to rebuild. **Manoeuvring jets: 10 creds** each (build note: the two retro jets count as manoeuvring jets).
     - Build notes: the ship diagram colours the hull by condition (cyan, amber, red). Working engines are blue; destroyed ones are dashed red with a cross. The part you're looking at in the list is highlighted on the diagram.
     - **Shipyard:** buy a different hull (§5.11).
@@ -608,7 +622,7 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 ### Weapons (W)
 - **Q-W1** Should weapons have recoil? Could it be used as an intentional movement tool?
 - **Q-W2** Ammo, energy, heat or just cooldowns?
-- **Q-W3** How many weapon slots, and how many weapons fire at once?
+- ~~**Q-W3** How many weapon slots, and how many fire at once?~~ 1–3 mounts by hull; cycle between them; the pea shooter takes one (§5.11).
 - **Q-W4** Fixed forward only, or are turrets/auto-aim allowed?
 
 ### World & Missions (M)
@@ -684,3 +698,10 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-04 | Five hulls to buy at the Shipyard | Small, light, fast and fragile up to a big, heavy hulk with more manoeuvring jets and more hull, slow to manoeuvre; shape and size show it. Names, prices and numbers are placeholders. See §5.11 |
 | 2026-12-04 | Collision damage based on the ship's jolt (its change in velocity), so mass counts | Replaces damage from closing speed alone, which ignored mass |
 | 2026-12-04 | Dev shortcuts: T teleports to the station, C adds 100 creds | Dev build only, and only while the dev panel is open |
+| 2026-12-04 | Hull repair price scales with the damage taken | Charged per point of hull damage, so bigger hulls cost more to rebuild (was 100 creds for a full rebuild of any hull) |
+| 2026-12-04 | Hulls have mounts for weapons and equipment: Class 1 has 1, Classes 2–4 have 2, Class 5 has 3 | The tractor beam uses a mount but isn't a weapon. Name for a mount still open |
+| 2026-12-04 | Mounts: the pea shooter takes one; cycle between fitted items; fit at stations only; everything bought is kept in storage | Linking mounts to fire together is an idea |
+| 2026-12-04 | Destroyed parts announced on screen | Name + DESTROYED, small and red, expanding across the screen as it lightens |
+| 2026-12-04 | Linking mounts | Same weapon only; set at the station; linked homing missiles each take the next target in the cone, with a target box for each |
+| 2026-12-04 | Asteroids take damage before splitting | A single pea-shooter hit doesn't break the largest rock |
+| 2026-12-04 | Dev shortcut: X destroys a random engine | Dev build, dev panel open only |

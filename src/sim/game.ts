@@ -17,6 +17,10 @@ export type RockSize = 0 | 1 | 2;
 
 export interface Asteroid extends Body {
   size: RockSize;
+  /** Damage it can still take before it splits / is destroyed. */
+  hp: number;
+  /** Visual flash after a hit that didn't break it, 1 -> 0. */
+  hitFlash: number;
 }
 
 export interface Bullet {
@@ -61,6 +65,13 @@ export interface Fragment extends Body {
   tractor: number;
 }
 
+/** A part of the ship was destroyed: its name grows across the screen and fades (DESIGN §5.10). */
+export interface LossAlert {
+  text: string;
+  life: number;
+  maxLife: number;
+}
+
 /** Short-lived collection effects: an expanding ring and a floating value. */
 export interface Pickup {
   pos: V;
@@ -98,8 +109,11 @@ function makeAsteroid(pos: V, size: RockSize, vel: V): Asteroid {
   }
   const collider = convexHull(pts);
   const mass = polygonArea(collider) * 0.004;
+  const t = tuning.asteroids;
   return {
     size,
+    hp: [t.hpLarge, t.hpMedium, t.hpSmall][size],
+    hitFlash: 0,
     pos,
     vel,
     angle: rand(0, Math.PI * 2),
@@ -120,6 +134,7 @@ export class Game {
   debris: Debris[] = [];
   fragments: Fragment[] = [];
   pickups: Pickup[] = [];
+  lossAlerts: LossAlert[] = [];
   credits = 0;
   /** Fragments collected, per type. */
   collected = [0, 0, 0];
@@ -176,6 +191,7 @@ export class Game {
     this.debris = [];
     this.fragments = [];
     this.pickups = [];
+    this.lossAlerts = [];
     this.credits = 0;
     this.collected = [0, 0, 0];
     this.docked = false;
@@ -241,6 +257,7 @@ export class Game {
     [this.touching, this.touchingNow] = [this.touchingNow, this.touching];
     this.touchingNow.clear();
 
+    for (const a of this.asteroids) a.hitFlash = Math.max(0, a.hitFlash - dt * 4);
     this.updateBullets(dt);
     this.updateFragments(dt);
 
@@ -321,7 +338,13 @@ export class Game {
           const d = this.space.delta(a.pos, b.pos);
           if (len(d) > a.radius) continue;
           if (!insideConvex(a.collider, rotate(d, -a.angle))) continue;
-          this.destroyAsteroid(j, b.vel);
+          a.hp -= tuning.gun.damage;
+          if (a.hp <= 0) this.destroyAsteroid(j, b.vel);
+          else {
+            // Chipped, not broken: sparks off the surface and a flash.
+            a.hitFlash = 1;
+            this.burst(b.pos, 16, 220, ['#ffffff', '#fff4b0', '#ffd25a'], 1, false);
+          }
           hit = true;
           break;
         }
@@ -511,6 +534,16 @@ export class Game {
     this.burst(this.station.portMouth, 40, 200, ['#e8b0ff', '#ffffff', '#39f6ff'], 1.2, false);
   }
 
+  /** Dev: destroy one of the ship's working engines at random. */
+  devDestroyRandomEngine(): void {
+    const ship = this.ship;
+    if (!ship.alive || this.docked) return;
+    const working = ship.nozzles.map((_, i) => i).filter((i) => ship.engineAlive[i]);
+    if (working.length === 0) return;
+    const i = working[Math.floor(Math.random() * working.length)];
+    this.destroyEngineNear(ship.nozzles[i].at, 0.01);
+  }
+
   /** Dev: put the ship, stopped, in front of the docking port and facing it, so the station takes it in. */
   devTeleportToStation(): void {
     if (this.docked || this.gameOver) return;
@@ -553,7 +586,7 @@ export class Game {
   hullRepairQuote(): { damage: number; fullCost: number; cost: number; amount: number } {
     const max = tuning.hull.max;
     const damage = Math.max(0, max - this.ship.hull);
-    const perPoint = tuning.station.hullRepairCost / max;
+    const perPoint = tuning.station.hullRepairPerPoint;
     const fullCost = Math.ceil(damage * perPoint);
     if (this.credits >= fullCost) return { damage, fullCost, cost: fullCost, amount: damage };
     const amount = Math.floor(this.credits / perPoint);
@@ -655,6 +688,8 @@ export class Game {
       this.burst(f.pos, 30, 260, [color], 1.8, false);
       this.pickups.push({ pos: vec(f.pos.x, f.pos.y), vel: add(scale(ship.vel, 0.5), vec(0, -40)), life: 1.2, maxLife: 1.2, color, text: `${MINERALS[f.type].name}  +${value} CREDS` });
     }
+    for (const a of this.lossAlerts) a.life -= dt;
+    this.lossAlerts = this.lossAlerts.filter((a) => a.life > 0);
     const ps = this.pickups;
     for (let i = ps.length - 1; i >= 0; i--) {
       const p = ps[i];
@@ -783,6 +818,7 @@ export class Game {
     if (best < 0) return false;
     ship.engineAlive[best] = false;
     ship.nozzleLevels[best] = 0;
+    this.lossAlerts.push({ text: `${ship.nozzles[best].name} DESTROYED`, life: 2, maxLife: 2 });
     const at = add(ship.pos, rotate(ship.nozzles[best].at, ship.angle));
     this.space.wrap(at);
     this.burst(at, 40, 300, ['#ffffff', '#aef6ff', '#39f6ff'], 1.4, false);

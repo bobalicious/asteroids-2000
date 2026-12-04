@@ -4,8 +4,7 @@
 import { type V, add, clamp, clampLen, len, rotate, scale, sub, vec } from '../core/vec';
 import { MINERALS } from '../data/minerals';
 import type { ColorRole } from '../data/shipDef';
-import type { Body } from '../sim/body';
-import type { Game } from '../sim/game';
+import type { Asteroid, Game } from '../sim/game';
 import type { Ship } from '../sim/ship';
 import { CAPSULE_AFT, CAPSULE_FWD, NODE_R, PANELS, PORT_DIST, TRUSS } from '../sim/station';
 import { tuning } from '../sim/tuning';
@@ -179,6 +178,45 @@ export class Renderer {
     ctx.globalCompositeOperation = 'source-over';
     this.drawHud(game, ui);
     this.drawPickupText(game);
+    this.drawLossAlerts(game);
+  }
+
+  /** "X DESTROYED": starts small and red at the ship, then grows across the screen, lightening and fading. */
+  private drawLossAlerts(game: Game): void {
+    const { ctx, W, H, dpr } = this;
+    const ship = this.toScreen(game, game.ship.pos);
+    game.lossAlerts.forEach((a, i) => {
+      const t = 1 - a.life / a.maxLife; // 0 -> 1
+      // Hold small for a moment so it can be read, then grow out smoothly.
+      const u = Math.max(0, (t - 0.15) / 0.85);
+      const grow = u * u * (3 - 2 * u);
+      const base = 14 * dpr;
+      ctx.font = `bold ${base}px ${FONT}`;
+      const fullScale = (W * 0.9) / Math.max(1, ctx.measureText(a.text).width);
+      const scale = 1 + (fullScale - 1) * grow;
+      // Red, lightening towards pale pink; full strength at first, then fading out.
+      const mix = Math.min(1, t * 1.3);
+      const r = 255;
+      const g = Math.round(61 + (220 - 61) * mix);
+      const b = Math.round(110 + (230 - 110) * mix);
+      const color = `rgb(${r},${g},${b})`;
+      ctx.globalAlpha = t < 0.25 ? 1 : Math.max(0, 1 - (t - 0.25) / 0.75) ** 1.3;
+      // From just above the ship towards the middle of the screen; stacked if several at once.
+      const y = ship.y - 40 * dpr + (H * 0.42 - (ship.y - 40 * dpr)) * grow + i * 24 * dpr * scale * 0.15;
+      const x = ship.x + (W / 2 - ship.x) * grow;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      ctx.font = `bold ${base}px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 8 * dpr;
+      ctx.fillStyle = color;
+      ctx.fillText(a.text, 0, 0);
+      ctx.restore();
+    });
+    ctx.globalAlpha = 1;
   }
 
   /** Floating "+value" text where a fragment was collected. */
@@ -513,10 +551,13 @@ export class Renderer {
     }
   }
 
-  private drawRock(game: Game, a: Body): void {
+  private drawRock(game: Game, a: Asteroid): void {
     const s = this.toScreen(game, a.pos);
     if (!this.onScreen(s, a.radius)) return;
-    this.stroke(this.sctx, this.bodyPts(s, a.collider, a.angle), true, PALETTE.rock, 1.6);
+    const pts = this.bodyPts(s, a.collider, a.angle);
+    this.stroke(this.sctx, pts, true, PALETTE.rock, 1.6);
+    // A hit that didn't break it: the outline flashes white.
+    if (a.hitFlash > 0) this.stroke(this.sctx, pts, true, '#ffffff', 1.6 + 2.5 * a.hitFlash, a.hitFlash);
   }
 
   private drawShip(game: Game, ship: Ship): void {
@@ -797,7 +838,7 @@ export class Renderer {
         'Q / E       STRAFE',
         'SPACE       FIRE',
         ...(ui.dev
-          ? ['Z           ZERO MOTION (DEV)', '`           DEV PANEL: TUNING', 'T           TELEPORT TO STATION (DEV PANEL OPEN)', 'C           +100 CREDS (DEV PANEL OPEN)']
+          ? ['Z           ZERO MOTION (DEV)', '`           DEV PANEL: TUNING', 'T           TELEPORT TO STATION (DEV PANEL OPEN)', 'C           +100 CREDS (DEV PANEL OPEN)', 'X           DESTROY A RANDOM ENGINE (DEV PANEL OPEN)']
           : []),
         'H           HIDE HELP',
       ];

@@ -80,6 +80,10 @@ export class DevPanel {
     a.add(t.asteroids, 'speedSmallMin', 0, 400, 5).name('Small speed min');
     a.add(t.asteroids, 'speedSmallMax', 0, 400, 5).name('Small speed max');
     a.add(t.asteroids, 'splitKick', 0, 300, 5).name('Split kick');
+    a.add(t.asteroids, 'hpLarge', 1, 20, 1).name('Hits: large');
+    a.add(t.asteroids, 'hpMedium', 1, 20, 1).name('Hits: medium');
+    a.add(t.asteroids, 'hpSmall', 1, 20, 1).name('Hits: small');
+    a.add(t.gun, 'damage', 0.5, 10, 0.5).name('Pea shooter damage');
     a.add({ regen: () => this.game.resetWorld() }, 'regen').name('Restart field');
 
     const fr = this.gui.addFolder('Fragments').close();
