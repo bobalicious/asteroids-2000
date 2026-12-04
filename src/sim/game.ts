@@ -127,6 +127,8 @@ export class Game {
   docked = false;
   /** The ship must back away from the port before it can dock again. */
   private dockArmed = true;
+  /** "Approach slowly" warning strength, 0..1: heading for the station's shield too fast to pass through. */
+  approachWarning = 0;
   /** Whether the ship is inside the station's shield (it can always leave; entering needs a slow approach). */
   private insideShield = false;
   time = 0;
@@ -224,7 +226,7 @@ export class Game {
       }
     }
     // The station hull: solid, immovable.
-    for (const b of bodies) this.collide(this.station, b);
+    for (const part of this.station.parts) for (const b of bodies) this.collide(part, b);
     this.updateStation(dt, free);
     [this.touching, this.touchingNow] = [this.touchingNow, this.touching];
     this.touchingNow.clear();
@@ -269,10 +271,34 @@ export class Game {
     for (let i = bs.length - 1; i >= 0; i--) {
       const b = bs[i];
       b.life -= dt;
+      const st = this.station;
+      const before = len(this.space.delta(st.pos, b.pos));
       b.pos.x += b.vel.x * dt;
       b.pos.y += b.vel.y * dt;
       this.space.wrap(b.pos);
       let hit = b.life <= 0;
+      if (!hit) {
+        // The station's shield stops bullets, either way through, and reacts like any other hit.
+        const d = this.space.delta(st.pos, b.pos);
+        const after = len(d);
+        const R = st.shieldRadius;
+        if (before >= R !== after >= R) {
+          const n = scale(d, 1 / Math.max(1e-6, after));
+          const at = add(st.pos, scale(n, R));
+          st.react(n, 0.3);
+          this.burst(at, 14, 160, ['#e8b0ff', '#ffffff'], 1.1, false);
+          hit = true;
+        } else if (after < st.extent) {
+          // ...and the structure stops them too.
+          for (const part of st.parts) {
+            if (insideConvex(part.collider, rotate(d, -st.angle))) {
+              this.burst(b.pos, 10, 140, ['#ffffff', '#ffd25a'], 1, false);
+              hit = true;
+              break;
+            }
+          }
+        }
+      }
       if (!hit) {
         for (let j = 0; j < this.asteroids.length; j++) {
           const a = this.asteroids[j];
@@ -383,10 +409,18 @@ export class Game {
           this.space.wrap(ship.pos);
           st.react(n, Math.min(1.5, (-vn * ship.mass) / 4000));
           const at = add(st.pos, scale(n, R));
-          this.onImpact(ship, st, at, -vn, rotate(sub(at, ship.pos), -ship.angle));
+          this.onImpact(ship, st.parts[0], at, -vn, rotate(sub(at, ship.pos), -ship.angle));
         } else if (vn < 0) {
           this.insideShield = true;
         }
+      }
+
+      // Too fast for the shield and closing on it: warn.
+      {
+        const dir = scale(d, -1 / Math.max(1e-6, dist)); // towards the station
+        const closing = dot(ship.vel, dir);
+        const tooFast = !this.insideShield && len(ship.vel) > tuning.station.passSpeed && closing > 0 && (dist - R) / closing < tuning.station.warnTime;
+        this.approachWarning = clamp(this.approachWarning + (tooFast ? dt * 6 : -dt * 3), 0, 1);
       }
 
       // Docking: slow into the port, nose roughly lined up with it.
@@ -397,6 +431,7 @@ export class Game {
       const lined = dot(facing, scale(st.portDir, -1)) > Math.cos((tuning.station.dockAlign * Math.PI) / 180);
       if (this.dockArmed && ship.alive && portDist < 22 && len(ship.vel) < tuning.station.dockSpeed && lined) this.dock();
     }
+    if (!free) this.approachWarning = Math.max(0, this.approachWarning - dt * 3);
     if (this.docked) {
       // Held in the port: nose in, motionless.
       ship.angle = Math.atan2(-st.portDir.y, -st.portDir.x);
@@ -409,10 +444,10 @@ export class Game {
     // Station thruster exhaust.
     st.thrust.forEach((lvl, i) => {
       if (lvl < 0.1 || Math.random() > 60 * lvl * dt) return;
-      const dir = st.thrusterDir(i);
+      const { at, dir } = st.thruster(i);
       const life = rand(0.2, 0.5);
       this.particles.push({
-        pos: add(st.pos, scale(dir, 92)),
+        pos: vec(at.x, at.y),
         vel: scale(rotate(dir, rand(-0.2, 0.2)), rand(120, 260)),
         life,
         maxLife: life,

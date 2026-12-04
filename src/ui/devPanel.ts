@@ -96,6 +96,7 @@ export class DevPanel {
     st.add(t.station, 'dockAlign', 5, 90, 1).name('Dock alignment (°)');
     st.add(t.station, 'restoreRate', 0, 200, 1).name('Shield restore /s');
     st.add(t.station, 'undockSpeed', 5, 200, 5).name('Undock push speed');
+    st.add(t.station, 'warnTime', 0.5, 10, 0.5).name('Too-fast warning (s ahead)');
 
     const p = this.gui.addFolder('Physics').close();
     p.add(t.physics, 'speedCap', 200, 2500, 10).name('Speed cap');

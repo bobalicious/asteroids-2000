@@ -7,7 +7,7 @@ import type { ColorRole } from '../data/shipDef';
 import type { Body } from '../sim/body';
 import type { Game } from '../sim/game';
 import type { Ship } from '../sim/ship';
-import { PORT_DIST, THRUSTERS } from '../sim/station';
+import { CAPSULE_AFT, CAPSULE_FWD, NODE_R, PANELS, PORT_DIST, TRUSS } from '../sim/station';
 import { tuning } from '../sim/tuning';
 
 export const PALETTE: Record<ColorRole, string> & Record<string, string> = {
@@ -157,6 +157,7 @@ export class Renderer {
     ctx.fillRect(0, 0, W, H);
     this.drawBackground();
     this.drawAlert(game);
+    this.drawApproachWarning(game);
     ctx.globalCompositeOperation = 'lighter';
     ctx.drawImage(this.scene, 0, 0);
     if (tuning.visual.bloom > 0) {
@@ -367,20 +368,77 @@ export class Renderer {
       this.stroke(ctx, circle(R + 6 * rp.life, rp.angle - spread, rp.angle + spread, 10), false, '#ffffff', 1.4, rp.life * 0.8);
     }
 
-    // Hull: octagon, inner ring and spokes.
-    const hull = st.collider.map((p) => add(s, scale(rotate(p, st.angle), z)));
-    this.stroke(ctx, hull, true, '#c04aa0', 1.8);
-    this.stroke(ctx, circle(45, 0, Math.PI * 2, 24), true, '#c04aa0', 1.2, 0.8);
-    this.stroke(ctx, circle(14, 0, Math.PI * 2, 12), true, '#ff9ae0', 1.2, 0.6 + 0.4 * Math.sin(game.time * 2));
-    for (let i = 0; i < 4; i++) {
-      const d = rotate(vec(1, 0), st.angle + Math.PI / 4 + (i * Math.PI) / 2);
-      this.stroke(ctx, [add(s, scale(d, 45 * z)), add(s, scale(d, 84 * z))], false, '#c04aa0', 1.2, 0.8);
-    }
-
-    // Docking port: a mouth sticking out of the hull, with guide lights that run towards it.
+    // Structure, 2000s style: truss with solar-panel wings, a central node and capsule modules.
     const P = (x: number, y: number) => add(s, scale(rotate(vec(x, y), st.angle), z));
-    this.stroke(ctx, [P(84, -22), P(PORT_DIST, -22), P(PORT_DIST, -14)], false, '#ff9ae0', 1.6);
-    this.stroke(ctx, [P(84, 22), P(PORT_DIST, 22), P(PORT_DIST, 14)], false, '#ff9ae0', 1.6);
+    const FRAME = '#c04aa0';
+    const LIGHT = '#ff9ae0';
+    // Solar panels: a frame, a grid of cells and a mast back to the truss.
+    for (const pn of PANELS) {
+      const cols = 6;
+      const rows = 3;
+      this.stroke(ctx, [P(pn.x0, pn.y0), P(pn.x1, pn.y0), P(pn.x1, pn.y1), P(pn.x0, pn.y1)], true, '#3a5ae0', 1.6);
+      for (let c = 1; c < cols; c++) {
+        const x = pn.x0 + ((pn.x1 - pn.x0) * c) / cols;
+        this.stroke(ctx, [P(x, pn.y0), P(x, pn.y1)], false, '#2a3aa8', 1, 0.8);
+      }
+      for (let r = 1; r < rows; r++) {
+        const y = pn.y0 + ((pn.y1 - pn.y0) * r) / rows;
+        this.stroke(ctx, [P(pn.x0, y), P(pn.x1, y)], false, '#2a3aa8', 1, 0.8);
+      }
+      const my = (pn.y0 + pn.y1) / 2;
+      this.stroke(ctx, [P(pn.x0 < 0 ? pn.x1 : pn.x0, my), P(pn.x0 < 0 ? -TRUSS.hw : TRUSS.hw, my)], false, FRAME, 1.2);
+    }
+    // Truss: twin rails with zig-zag bracing.
+    this.stroke(ctx, [P(-TRUSS.hw, -TRUSS.len), P(-TRUSS.hw, TRUSS.len)], false, FRAME, 1.4);
+    this.stroke(ctx, [P(TRUSS.hw, -TRUSS.len), P(TRUSS.hw, TRUSS.len)], false, FRAME, 1.4);
+    const zig: V[] = [];
+    for (let y = -TRUSS.len, k = 0; y <= TRUSS.len; y += 14, k++) zig.push(P(k % 2 ? TRUSS.hw : -TRUSS.hw, y));
+    this.stroke(ctx, zig, false, FRAME, 1, 0.7);
+    // Capsules: cylinders with rounded ends, a row of lit windows.
+    const capsule = (x0: number, x1: number, hw: number) => {
+      const pts: V[] = [];
+      for (let i = 0; i <= 8; i++) {
+        const a = -Math.PI / 2 + (Math.PI * i) / 8;
+        pts.push(P(x1 - hw * 0.5 + Math.cos(a) * hw * 0.5, Math.sin(a) * hw));
+      }
+      for (let i = 0; i <= 8; i++) {
+        const a = Math.PI / 2 + (Math.PI * i) / 8;
+        pts.push(P(x0 + hw * 0.5 + Math.cos(a) * hw * 0.5, Math.sin(a) * hw));
+      }
+      this.stroke(ctx, pts, true, FRAME, 1.8);
+      for (let x = x0 + 16; x < x1 - 12; x += 12) {
+        const p = P(x, 0);
+        ctx.globalAlpha = 0.5 + 0.5 * Math.sin(game.time * 1.3 + x);
+        ctx.fillStyle = '#ffe9a0';
+        const sz = 2 * this.dpr;
+        ctx.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz);
+      }
+      ctx.globalAlpha = 1;
+    };
+    capsule(CAPSULE_AFT.x0, CAPSULE_AFT.x1, CAPSULE_AFT.hw);
+    capsule(CAPSULE_FWD.x0, CAPSULE_FWD.x1, CAPSULE_FWD.hw);
+    // Radiator fins on the aft capsule.
+    for (const sy of [-1, 1]) {
+      this.stroke(ctx, [P(-82, sy * 20), P(-82, sy * 62), P(-58, sy * 62), P(-58, sy * 20)], false, '#8a8aa8', 1.1, 0.8);
+      this.stroke(ctx, [P(-70, sy * 20), P(-70, sy * 62)], false, '#8a8aa8', 1, 0.5);
+    }
+    // Central node.
+    this.stroke(ctx, circle(NODE_R, 0, Math.PI * 2, 20).map((p) => add(p, sub(P(0, 0), s))), true, FRAME, 1.8);
+    this.stroke(ctx, circle(10, 0, Math.PI * 2, 12), true, LIGHT, 1.2, 0.6 + 0.4 * Math.sin(game.time * 2));
+    // Docking adapter: a short cone to the port mouth.
+    this.stroke(ctx, [P(CAPSULE_FWD.x1 - 4, -14), P(PORT_DIST, -11), P(PORT_DIST, 11), P(CAPSULE_FWD.x1 - 4, 14)], false, LIGHT, 1.6);
+    // Beacon lights on the panel tips.
+    const blinkOn = Math.floor(game.time * 1.5) % 2 === 0;
+    for (const pn of PANELS) {
+      const p = P(pn.x0 < 0 ? pn.x0 : pn.x1, pn.y0 < 0 ? pn.y0 : pn.y1);
+      ctx.globalAlpha = blinkOn ? 1 : 0.15;
+      ctx.fillStyle = pn.x0 < 0 ? '#ff3030' : '#30ff60';
+      const sz = 3 * this.dpr;
+      ctx.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz);
+    }
+    ctx.globalAlpha = 1;
+
+    // Guide lights that run towards the docking port.
     const ship = game.ship;
     const facing = rotate(vec(1, 0), ship.angle);
     const ready =
@@ -401,12 +459,12 @@ export class Renderer {
     ctx.globalAlpha = 1;
 
     // Station-keeping thrusters.
-    for (let i = 0; i < THRUSTERS; i++) {
+    for (let i = 0; i < st.thrust.length; i++) {
       const lvl = st.thrust[i];
       if (lvl < 0.03) continue;
-      const d = st.thrusterDir(i);
+      const { at, dir: d } = st.thruster(i);
       const side = vec(-d.y, d.x);
-      const p = add(s, scale(d, 92 * z));
+      const p = add(s, scale(sub(at, st.pos), z));
       const L = 26 * lvl * (0.75 + Math.random() * 0.5) * z;
       const w = 5 * z;
       this.stroke(ctx, [add(p, scale(side, w)), add(p, scale(d, L)), sub(p, scale(side, w))], false, '#ff9ae0', 1.6);
@@ -487,6 +545,46 @@ export class Renderer {
     if (ship.shieldFlash > 0) {
       this.stroke(ctx, this.bodyPts(s, ship.collider, ship.angle, 1.5), true, PALETTE.shield, 2, ship.shieldFlash);
     }
+  }
+
+  /**
+   * "Approach slowly": heading for the station's shield too fast to get through. Same ethos as the
+   * alerts: a big, faint, pulsing emblem behind the play field, no text. Chevrons stacked in a line
+   * point away from the station (back off), lighting in sequence, and taper as they go.
+   */
+  private drawApproachWarning(game: Game): void {
+    const k = game.approachWarning;
+    if (k <= 0.01 || !game.ship.alive) return;
+    const { ctx, W, H } = this;
+    const away = game.space.delta(game.station.pos, game.ship.pos);
+    const ang = Math.atan2(away.y, away.x);
+    const R = Math.min(W, H) * 0.42;
+    const color = '#ff4fd0';
+    const n = 5;
+    const sweep = (game.time * 2.5) % 1; // lights run outward, away from the station
+    ctx.save();
+    ctx.translate(W / 2, H / 2);
+    ctx.rotate(ang);
+    ctx.strokeStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 30 * this.dpr;
+    ctx.lineJoin = 'miter';
+    ctx.lineCap = 'butt';
+    for (let i = 0; i < n; i++) {
+      const f = 1 - i / n; // 1 nearest the station side, shrinking outwards
+      const x = -R * 0.75 + (R * 1.5 * i) / (n - 1);
+      const h = R * (0.22 + 0.3 * f);
+      const w = h * 0.55;
+      const lit = 1 - Math.min(1, Math.abs(((i / n - sweep + 1.5) % 1) - 0.5) * 4);
+      ctx.globalAlpha = k * (0.06 + 0.06 * Math.max(0, lit) + 0.04 * (0.5 + 0.5 * Math.sin(game.time * 14)));
+      ctx.lineWidth = R * 0.07 * (0.35 + 0.65 * f);
+      ctx.beginPath();
+      ctx.moveTo(x - w / 2, -h / 2);
+      ctx.lineTo(x + w / 2, 0);
+      ctx.lineTo(x - w / 2, h / 2);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   /** Lightning crackling off the shield after a hit: jagged bolts out to about twice the ship's size. */

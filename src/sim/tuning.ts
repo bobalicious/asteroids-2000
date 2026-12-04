@@ -66,6 +66,8 @@ export const tuning = {
     restoreRate: 25,
     /** Speed the ship is pushed backwards at when undocking (wu/s). */
     undockSpeed: 40,
+    /** Show the "approach slowly" warning when the shield is this many seconds away at the current closing speed. */
+    warnTime: 3,
   },
   physics: {
     /** Soft speed cap (wu/s): thrust fades out as you approach it. */

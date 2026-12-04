@@ -343,6 +343,8 @@ To be designed. Starting ideas:
 - The station shows **effects reacting to the collision** as it works to **stay stationary** in space.
 - **Shield hits:** the whole shield **pulses**, and an **electrical effect** crackles over the shield near the collision point.
 - **The ship and the shield:** the ship passes through the shield only on a **slow approach**. Come in fast and it bounces off.
+- **Approach warning [DECIDED]:** when the ship is heading towards the station too fast to get through the shield, a warning shows, in the same style as the yellow/red alerts. It shows **only** while travelling towards the station too fast.
+  - Build notes: it's a run of magenta chevrons behind the play field, pointing away from the station and tapering, with lights running along them. There's no text. It appears once the shield is within about 3 s at the current closing speed (dev panel "Too-fast warning").
 - **Docking:** fly **slowly into the docking port**, roughly lined up, and the ship latches on.
 - **While docked:**
   - The **shield restores over time**.
@@ -350,11 +352,12 @@ To be designed. Starting ideas:
   - **Undocking pushes the ship slowly backwards** out of the port.
 - **Placement:** one station, at a random spot each game.
 - Build notes (implementation choices, change freely):
-  - The station is a magenta octagon with a docking port. Its shield is a dashed violet ring that lights up and ripples where it's hit. Station-keeping thrusters fire on the side away from an impact, and the station wobbles slightly before settling back.
+  - **Look [DECIDED: 2000s solar-panel-and-capsules style]:** a long braced truss with four blue solar-panel wings, a central node, two capsule modules (lit windows, radiator fins on the aft one) and a docking adapter on the end of the forward capsule. Beacon lights blink on the panel tips. The structure is drawn in magenta. Every part is solid.
+  - The shield is a dashed violet ring that lights up and ripples where it's hit. Station-keeping thrusters on the truss ends, panel corners and aft capsule fire on the side away from an impact, and the station wobbles slightly before settling back.
   - Guide lights run along the port's approach. They're amber normally and turn **green when your speed and alignment are good enough to dock**.
   - Bouncing off the shield, or hitting the station hull, is a normal collision, so it does damage like any other hit.
   - The ship can always leave the shield from inside, at any speed.
-  - Bullets pass through the shield and stop on the station hull.
+  - **Weapons [DECIDED]:** the player's weapons interact with the shield. Bullets are stopped by it, going in or out, and each hit sets off the shield's reaction (pulse, arcs, thrusters) on a smaller scale. Bullets also stop on the station's structure.
   - The menu is keyboard-driven: W/S or the arrow keys to select, Enter or Space to choose.
   - The station shows on the radar as a magenta ring. When it's off screen it also gets a labelled **STATION** edge arrow, like the fragments.
   - Tuning (dev panel "Station"): shield radius 300, pass speed 120 wu/s, dock speed 60 wu/s, dock alignment 30°, restore 25/s, undock push 40 wu/s.
@@ -618,3 +621,6 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-04 | First station built | Slow approach passes the shield; slow, lined-up entry to the port docks; while docked the shield restores and a Buy / Missions / Undock menu appears; undocking pushes the ship slowly back; one station at a random spot. See §7.6 |
 | 2026-12-04 | Tractor beam for fragments | Within a ship's length, the fragment is pulled in |
 | 2026-12-04 | Station shield pulses with electrical arcs on impact; pointer arrows moved to screen edge | Arrows only for things outside the viewport, labelled with what they point to |
+| 2026-12-04 | Station redesigned as a 2000s solar-panel-and-capsules station; player weapons interact with its shield | Truss, four solar wings, node, two capsules, docking adapter. Bullets stop at the shield (either way) with the shield reaction |
+| 2026-12-04 | "Approach slowly" warning for the station | Alert-style emblem, only when heading towards the station too fast for its shield |
+| 2026-12-04 | Screenshot gallery added | docs/screenshots/ |
