@@ -16,7 +16,7 @@ export function updateFlight(ship: Ship, input: Input, dt: number): void {
     strafe: (input.down('strafeR') ? 1 : 0) - (input.down('strafeL') ? 1 : 0),
     rot: (input.down('rotR') ? 1 : 0) - (input.down('rotL') ? 1 : 0),
   };
-  if (input.pressed('resetMotion')) {
+  if (import.meta.env.DEV && input.pressed('resetMotion')) {
     ship.vel = vec();
     ship.angVel = 0;
   }

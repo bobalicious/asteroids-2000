@@ -127,6 +127,13 @@ export class Game {
   docked = false;
   /** The ship must back away from the port before it can dock again. */
   private dockArmed = true;
+  /** Auto-docking: 0 = off, 1 = lining up on the approach, 2 = drawing in to the port. The station flies the ship. */
+  private autoDock: 0 | 1 | 2 = 0;
+  get autoDocking(): boolean {
+    return this.autoDock > 0;
+  }
+  /** Flashes when you try to fire with no ammo, 1 → 0. */
+  noAmmoFlash = 0;
   /** "Approach slowly" warning strength, 0..1: heading for the station's shield too fast to pass through. */
   approachWarning = 0;
   /** Whether the ship is inside the station's shield (it can always leave; entering needs a slow approach). */
@@ -158,6 +165,7 @@ export class Game {
     ship.angVel = 0;
     ship.angle = -Math.PI / 2;
     ship.repair();
+    ship.ammo = tuning.gun.ammoStart;
     ship.nozzleLevels.fill(0);
     this.touching.clear();
     this.shake = 0;
@@ -171,6 +179,7 @@ export class Game {
     this.collected = [0, 0, 0];
     this.docked = false;
     this.dockArmed = true;
+    this.autoDock = 0;
     // One station, somewhere random but not on top of the start.
     let sp = vec();
     for (let tries = 0; tries < 100; tries++) {
@@ -205,10 +214,10 @@ export class Game {
     this.time += dt;
     const ship = this.ship;
     const free = ship.alive && !this.docked;
-    if (free) {
+    if (free && !this.autoDock) {
       updateFlight(ship, input, dt);
       this.updateGun(input, dt);
-    }
+    } else if (free) this.autopilot(dt);
 
     const bodies: Body[] = [...(free ? [ship] : []), ...this.asteroids, ...this.fragments];
     const frags = new Set<Body>(this.fragments);
@@ -249,6 +258,7 @@ export class Game {
     this.updateDebris(dt);
     this.updateParticles(dt);
     this.shake = Math.max(0, this.shake - dt * 2.5);
+    this.noAmmoFlash = Math.max(0, this.noAmmoFlash - dt * 1.5);
   }
 
   // ---------- gun ----------
@@ -259,6 +269,11 @@ export class Game {
     const wantsFire = g.fireMode === 'tap' ? input.pressed('fire') : input.down('fire') && ship.fireCooldown === 0;
     if (!wantsFire || this.bullets.length >= g.maxBullets) return;
     ship.fireCooldown = 1 / g.autoRate;
+    if (ship.ammo <= 0) {
+      this.noAmmoFlash = 1;
+      return;
+    }
+    ship.ammo--;
     const dir = rotate(vec(1, 0), ship.angle);
     const pos = add(ship.pos, rotate(ship.muzzle, ship.angle));
     this.space.wrap(pos);
@@ -423,13 +438,16 @@ export class Game {
         this.approachWarning = clamp(this.approachWarning + (tooFast ? dt * 6 : -dt * 3), 0, 1);
       }
 
-      // Docking: slow into the port, nose roughly lined up with it.
-      const toPort = this.space.delta(add(ship.pos, rotate(vec(ship.noseDist, 0), ship.angle)), st.portMouth);
-      const portDist = len(toPort);
-      if (!this.dockArmed && portDist > 90) this.dockArmed = true;
-      const facing = rotate(vec(1, 0), ship.angle);
-      const lined = dot(facing, scale(st.portDir, -1)) > Math.cos((tuning.station.dockAlign * Math.PI) / 180);
-      if (this.dockArmed && ship.alive && portDist < 22 && len(ship.vel) < tuning.station.dockSpeed && lined) this.dock();
+      // Docking: come in slowly, in front of the port, and the station takes control and guides you in.
+      const fromPort = this.space.delta(st.portMouth, ship.pos);
+      const portDist = len(fromPort);
+      const cap = tuning.station.captureDist;
+      if (!this.dockArmed && portDist > cap + 40) this.dockArmed = true;
+      const inFront = portDist > 1e-6 && dot(fromPort, st.portDir) / portDist > 0.5;
+      if (!this.autoDock && this.dockArmed && this.insideShield && portDist < cap && inFront && len(ship.vel) < tuning.station.dockSpeed) {
+        this.autoDock = 1;
+        ship.cmd = { fwd: 0, rev: 0, strafe: 0, rot: 0 };
+      }
     }
     if (!free) this.approachWarning = Math.max(0, this.approachWarning - dt * 3);
     if (this.docked) {
@@ -459,13 +477,63 @@ export class Game {
     });
   }
 
+  /** The station flies the ship: turn nose-first to the port, line up on the approach, then draw it in. */
+  private autopilot(dt: number): void {
+    const ship = this.ship;
+    const st = this.station;
+    const want = Math.atan2(-st.portDir.y, -st.portDir.x);
+    let da = want - ship.angle;
+    da = Math.atan2(Math.sin(da), Math.cos(da));
+    ship.angVel = clamp(da * 4, -2.5, 2.5);
+    const approach = add(st.portMouth, scale(st.portDir, ship.noseDist + (this.autoDock === 1 ? 70 : 0)));
+    const d = this.space.delta(ship.pos, approach);
+    const dist = len(d);
+    const speed = Math.min(this.autoDock === 1 ? 90 : 45, dist * 2.5);
+    const want_v = dist > 1e-6 ? scale(d, speed / dist) : vec();
+    ship.vel = add(ship.vel, scale(sub(want_v, ship.vel), Math.min(1, dt * 6)));
+    ship.nozzleLevels.forEach((l, i) => (ship.nozzleLevels[i] = l * (1 - Math.min(1, dt * 8))));
+    if (this.autoDock === 1 && dist < 6 && Math.abs(da) < 0.06) this.autoDock = 2;
+    else if (this.autoDock === 2 && dist < 2.5) this.dock();
+  }
+
   private dock(): void {
+    this.autoDock = 0;
     this.docked = true;
     this.dockArmed = false;
     this.insideShield = true;
     const ship = this.ship;
     ship.nozzleLevels.fill(0);
     this.burst(this.station.portMouth, 40, 200, ['#e8b0ff', '#ffffff', '#39f6ff'], 1.2, false);
+  }
+
+  // ---------- station services ----------
+  /** Armoury: buy a pack of shots. Returns false if you can't afford it. */
+  buyAmmo(): boolean {
+    const t = tuning.station;
+    if (this.credits < t.ammoPrice) return false;
+    this.credits -= t.ammoPrice;
+    this.ship.ammo += t.ammoPack;
+    return true;
+  }
+
+  /** Repair bay: what a hull repair costs now, and how much hull it would restore with the creds you have. */
+  hullRepairQuote(): { damage: number; fullCost: number; cost: number; amount: number } {
+    const max = tuning.hull.max;
+    const damage = Math.max(0, max - this.ship.hull);
+    const perPoint = tuning.station.hullRepairCost / max;
+    const fullCost = Math.ceil(damage * perPoint);
+    if (this.credits >= fullCost) return { damage, fullCost, cost: fullCost, amount: damage };
+    const amount = Math.floor(this.credits / perPoint);
+    return { damage, fullCost, cost: Math.ceil(amount * perPoint), amount };
+  }
+
+  /** Repair bay: repair the hull (fully, or as far as your creds go). Returns hull points restored. */
+  repairHull(): number {
+    const q = this.hullRepairQuote();
+    if (q.amount <= 0) return 0;
+    this.credits -= q.cost;
+    this.ship.hull = Math.min(tuning.hull.max, this.ship.hull + q.amount);
+    return q.amount;
   }
 
   /** Leave the port: the ship is pushed slowly backwards. */

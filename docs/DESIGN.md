@@ -280,6 +280,12 @@ Two distinct options. **Orbit lock on objects** is the more advanced of the two;
 
 Possible later additions **[LATER]**: beam/laser, mines dropped behind you, a gravity bomb that pulls debris in, a tractor/grapple (doubles as the capture tool), EMP.
 
+### 6.1b Ammo **[DECIDED]**
+
+- Ammo is **limited**. You start with **100 shots**, and each shot uses one. With none left the gun won't fire, and the HUD flashes NO AMMO.
+- Buy more at a station's **Armoury**: **5 creds per 50 shots**.
+- Build notes: there's no cap on how much you can carry. Ammo resets to 100 on restart.
+
 ### 6.2 Weapon Rules **[OPEN]**
 
 - **Recoil:** firing pushes the ship back slightly, especially with heavy weapons. This ties into the momentum pillar (you could even use weapons as thrust). See Q-W1.
@@ -345,20 +351,26 @@ To be designed. Starting ideas:
 - **The ship and the shield:** the ship passes through the shield only on a **slow approach**. Come in fast and it bounces off.
 - **Approach warning [DECIDED]:** when the ship is heading towards the station too fast to get through the shield, a warning shows, in the same style as the yellow/red alerts. It shows **only** while travelling towards the station too fast.
   - Build notes: it's a run of magenta chevrons behind the play field, pointing away from the station and tapering, with lights running along them. There's no text. It appears once the shield is within about 3 s at the current closing speed (dev panel "Too-fast warning").
-- **Docking:** fly **slowly into the docking port**, roughly lined up, and the ship latches on.
+- **Docking:** come in **slowly** towards the docking port and the **station takes control of the ship and guides it in** [DECIDED].
+  - Build notes: the station takes over when the ship is inside the shield, below the dock speed, and within 200 wu in front of the port. It turns the ship nose-first, lines it up on the approach, then draws it in along a cyan guidance beam, with "STATION CONTROL // DOCKING" on the HUD. Your controls are ignored until it latches. Once you undock, you have to back off past the capture range before it will take you again. There's no way to abort mid-approach yet.
 - **While docked:**
   - The **shield restores over time**.
-  - A **menu** appears: **Buy** (nothing for sale yet), **Missions** (none yet) and **Undock**.
+  - A **full-screen station menu** appears, with sections:
+    - **Armoury:** buy ammo (5 creds per 50 shots).
+    - **Repair Bay:** repair the hull. A full rebuild costs **100 creds**; you pay that share of the cost for the share of hull damage repaired. (Build note: if you can't afford the lot, it repairs as much as your creds cover.)
+    - **Shipyard:** nothing yet.
+    - **Job Centre:** nothing yet.
+    - **Undock.**
   - **Undocking pushes the ship slowly backwards** out of the port.
 - **Placement:** one station, at a random spot each game.
 - Build notes (implementation choices, change freely):
   - **Look [DECIDED: 2000s solar-panel-and-capsules style]:** a long braced truss with four blue solar-panel wings, a central node, two capsule modules (lit windows, radiator fins on the aft one) and a docking adapter on the end of the forward capsule. Beacon lights blink on the panel tips. The structure is drawn in magenta. Every part is solid.
   - The shield is a dashed violet ring that lights up and ripples where it's hit. Station-keeping thrusters on the truss ends, panel corners and aft capsule fire on the side away from an impact, and the station wobbles slightly before settling back.
-  - Guide lights run along the port's approach. They're amber normally and turn **green when your speed and alignment are good enough to dock**.
+  - Guide lights run along the port's approach. They're amber when you're too fast, **green when you're slow enough to be taken in**, and cyan while the station is docking you.
   - Bouncing off the shield, or hitting the station hull, is a normal collision, so it does damage like any other hit.
   - The ship can always leave the shield from inside, at any speed.
   - **Weapons [DECIDED]:** the player's weapons interact with the shield. Bullets are stopped by it, going in or out, and each hit sets off the shield's reaction (pulse, arcs, thrusters) on a smaller scale. Bullets also stop on the station's structure.
-  - The menu is keyboard-driven: W/S or the arrow keys to select, Enter or Space to choose.
+  - The menu is keyboard-driven: W/S or the arrow keys to move, Enter or Space to choose, Esc to go back. The top bar shows creds, ammo, shield and hull. Engines lost in collisions aren't repaired by the Repair Bay (it does the hull only).
   - The station shows on the radar as a magenta ring. When it's off screen it also gets a labelled **STATION** edge arrow, like the fragments.
   - Tuning (dev panel "Station"): shield radius 300, pass speed 120 wu/s, dock speed 60 wu/s, dock alignment 30°, restore 25/s, undock push 40 wu/s.
 
@@ -415,8 +427,9 @@ Open questions for these are Q-M5 to Q-M8.
   - Fragments can be shot and destroyed the same way as small asteroids (no creds).
   - Fragments **bounce off things** (asteroids, other fragments) the same as everything else. Flying into one with the ship collects it instead.
   - **Tractor beam:** when the ship is within **a ship's length** of a fragment, a tractor beam locks on and pulls the fragment in.
+  - **Upgrade idea [IDEA — from the user]: a true tractor beam.** Point it at a thing and engage it to pull the thing in and collect it, which makes fragments easier to collect.
   - **Collect** a fragment by flying into it. Collecting gives a **big effect** (burst, expanding ring, and floating text naming the pickup and the creds, e.g. "DIAMOND  +50 CREDS") and the creds. It has **no effect on the ship**.
-  - The HUD shows a **creds** counter and how many of each type you've collected. Both reset when the game restarts.
+  - The HUD shows the **creds** total only (no per-type counts). Creds reset when the game restarts.
 - **Bounties [IDEA]:** completing missions, destroying pirates and so on pay bounties.
 
 Open questions for these are Q-E1 and Q-E4.
@@ -520,7 +533,7 @@ Units: world units (wu, roughly 1 px at zoom 1) and seconds.
 | Camera view height | 1250 wu | Ship drawn at 1.6× its data scale |
 | Camera lag | 0.4 s of velocity (max 350 wu) | Kept inside the deadzone (35% of half-screen) |
 | Restitution (bounce) | 0.5 | |
-| Shield | 100 | No regen, no damage threshold, damage = impact speed × 1 |
+| Shield | 100 | No regen, no damage threshold, damage = impact speed × 0.5 (was × 1; halved so shield and hull last twice as long) |
 | Hull | 50 | Half the shield |
 | Damage cooldown | 0.75 s | After a damaging hit, no more damage for this long |
 | Visuals | Phosphor trails 0.65, bloom 0.35 | Velocity arrow off, explosion pixels ×2 |
@@ -624,3 +637,7 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-04 | Station redesigned as a 2000s solar-panel-and-capsules station; player weapons interact with its shield | Truss, four solar wings, node, two capsules, docking adapter. Bullets stop at the shield (either way) with the shield reaction |
 | 2026-12-04 | "Approach slowly" warning for the station | Alert-style emblem, only when heading towards the station too fast for its shield |
 | 2026-12-04 | Screenshot gallery added | docs/screenshots/ |
+| 2026-12-04 | Limited ammo; full-screen station menu (Armoury, Repair Bay, Shipyard, Job Centre); dev panel removed from the live game; HUD shows creds only | 100 shots to start, 5 creds per 50 shots; full hull rebuild 100 creds, charged by share of damage. Dev panel and zero-motion key are dev-build only |
+| 2026-12-04 | Shields and hull twice as effective at taking damage | Done by halving damage per hit (impact speed × 0.5) |
+| 2026-12-04 | Docking: the station takes control and guides the ship in | Replaces the manual slow, lined-up entry |
+| 2026-12-04 | Upgrade idea: a true tractor beam | Point and engage to collect things. See §9.1 |

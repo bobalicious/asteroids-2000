@@ -62,6 +62,8 @@ export class Ship implements Body {
   /** Seconds left before the ship can take damage again. */
   damageCooldown = 0;
   fireCooldown = 0;
+  /** Shots left. */
+  ammo = tuning.gun.ammoStart;
 
   /** Last applied command and smoothed per-nozzle flame levels (for visuals). */
   cmd: Cmd = zeroCmd();

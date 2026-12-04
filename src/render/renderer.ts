@@ -33,6 +33,8 @@ export const PALETTE: Record<ColorRole, string> & Record<string, string> = {
 
 export interface UiState {
   showHelp: boolean;
+  /** Dev build: show the dev-only keys in the help. */
+  dev: boolean;
 }
 
 const FONT = '"Courier New", ui-monospace, monospace';
@@ -440,11 +442,8 @@ export class Renderer {
 
     // Guide lights that run towards the docking port.
     const ship = game.ship;
-    const facing = rotate(vec(1, 0), ship.angle);
-    const ready =
-      game.docked ||
-      (len(ship.vel) < tuning.station.dockSpeed && -(facing.x * st.portDir.x + facing.y * st.portDir.y) > Math.cos((tuning.station.dockAlign * Math.PI) / 180));
-    const light = game.docked ? '#39f6ff' : ready ? '#40ff70' : '#ffb020';
+    const ready = game.docked || game.autoDocking || len(ship.vel) < tuning.station.dockSpeed;
+    const light = game.docked || game.autoDocking ? '#39f6ff' : ready ? '#40ff70' : '#ffb020';
     for (let k = 0; k < 4; k++) {
       const on = game.docked || Math.floor(game.time * 6) % 4 === 3 - k;
       const x = PORT_DIST + 30 + k * 28;
@@ -457,6 +456,20 @@ export class Renderer {
       }
     }
     ctx.globalAlpha = 1;
+
+    // Auto-docking: a guidance beam from the port mouth holding the ship as the station draws it in.
+    if (game.autoDocking) {
+      const sp = this.toScreen(game, ship.pos);
+      const nose = add(sp, scale(rotate(vec(ship.noseDist, 0), ship.angle), z));
+      const side = scale(rotate(vec(0, 1), ship.angle), 12 * z);
+      for (const sgn of [-1, 1]) this.stroke(ctx, [P(PORT_DIST, sgn * 11), add(nose, scale(side, sgn))], false, '#39f6ff', 1.2, 0.6);
+      for (let k = 0; k < 4; k++) {
+        const t = (game.time * 1.8 + k / 4) % 1;
+        const a = add(P(PORT_DIST, -11), scale(sub(sub(nose, side), P(PORT_DIST, -11)), t));
+        const b = add(P(PORT_DIST, 11), scale(sub(add(nose, side), P(PORT_DIST, 11)), t));
+        this.stroke(ctx, [a, b], false, '#39f6ff', 1.2, 0.3 + 0.5 * (1 - t));
+      }
+    }
 
     // Station-keeping thrusters.
     for (let i = 0; i < st.thrust.length; i++) {
@@ -738,16 +751,9 @@ export class Renderer {
     line(`SPIN   ${fmt(ship.angVel * DEG)} deg/s`);
     line(`ROCKS  ${fmt(game.asteroids.length)}`);
     line(`CREDS  ${fmt(game.credits)}`, PALETTE.gold);
-    // Fragments collected, per type, in each mineral's colour.
-    const fy = y;
-    let fx = pad;
-    ([0, 1, 2] as const).forEach((t) => {
-      const label = `${MINERALS[t].name.slice(0, 4)} ${game.collected[t]}`;
-      this.text(label, fx, fy, MINERALS[t].color, 12);
-      this.ctx.font = `bold ${12 * dpr}px ${FONT}`;
-      fx += this.ctx.measureText(label).width + 14 * dpr;
-    });
-    y += lh;
+    const ammo = ship.ammo;
+    const flash = game.noAmmoFlash > 0 && Math.floor(game.time * 8) % 2 === 0;
+    line(ammo > 0 ? `AMMO   ${fmt(ammo)}` : `AMMO   ${fmt(0)}  NO AMMO`, ammo === 0 ? (flash ? '#ffffff' : PALETTE.warn) : ammo < 20 ? PALETTE.warn : PALETTE.hud);
 
     // Shield and hull bars. The hull bar is a quarter the length: it holds a quarter as much.
     y += lh * 0.3;
@@ -773,6 +779,11 @@ export class Renderer {
     if (lost > 0) line(`ENGINES LOST  ${lost}/${ship.engineAlive.length}`, PALETTE.warn);
     y += lh * 0.4;
 
+    if (game.autoDocking) {
+      const on = Math.floor(game.time * 3) % 2 === 0;
+      this.text('STATION CONTROL  //  DOCKING', W / 2, 24 * dpr, on ? '#39f6ff' : PALETTE.hudDim, 16, 'center');
+    }
+
     if (game.gameOver) {
       this.text('GAME OVER', W / 2, H / 2 - 60 * dpr, PALETTE.warn, 44, 'center');
     }
@@ -785,13 +796,12 @@ export class Renderer {
         'A / D       ROTATE',
         'Q / E       STRAFE',
         'SPACE       FIRE',
-        'Z           ZERO MOTION (DEV)',
-        '`           DEV PANEL: TUNING',
+        ...(ui.dev ? ['Z           ZERO MOTION (DEV)', '`           DEV PANEL: TUNING'] : []),
         'H           HIDE HELP',
       ];
       help.forEach((h, i) => this.text(h, pad, hy - (help.length - i) * lh, PALETTE.hudDim, 12));
     } else {
-      this.text('H  HELP    `  DEV PANEL', pad, hy - lh, PALETTE.hudDim, 12);
+      this.text(ui.dev ? 'H  HELP    `  DEV PANEL' : 'H  HELP', pad, hy - lh, PALETTE.hudDim, 12);
     }
 
     this.drawScanner(game, W - pad - 90 * dpr, H - pad - 90 * dpr, 90 * dpr);

@@ -2,7 +2,6 @@
 import { Input } from './core/input';
 import { Renderer, type UiState } from './render/renderer';
 import { Game } from './sim/game';
-import { DevPanel } from './ui/devPanel';
 import { DockMenu } from './ui/dockMenu';
 
 const STEP = 1 / 120; // fixed simulation timestep
@@ -11,12 +10,15 @@ const canvas = document.getElementById('game') as HTMLCanvasElement;
 const input = new Input(window);
 const game = new Game();
 const renderer = new Renderer(canvas);
-const panel = new DevPanel(game);
-const ui: UiState = { showHelp: true };
+const ui: UiState = { showHelp: true, dev: import.meta.env.DEV };
+
+// The dev tuning panel only exists in dev builds (npm run dev); the live game doesn't have it.
+let panel: { toggle(): void } | undefined;
+if (import.meta.env.DEV) import('./ui/devPanel').then(({ DevPanel }) => (panel = new DevPanel(game)));
 
 input.onPress = (a) => {
   if (a === 'help') ui.showHelp = !ui.showHelp;
-  if (a === 'panel') panel.toggle();
+  if (a === 'panel') panel?.toggle();
 };
 canvas.addEventListener('pointerdown', () => canvas.focus());
 

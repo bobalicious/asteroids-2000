@@ -20,6 +20,8 @@ export const tuning = {
     maxBullets: 4,
     /** Bullets start with the ship's velocity added. */
     inheritShipVelocity: true,
+    /** Shots you start with. Each shot uses one; buy more at a station's armoury. */
+    ammoStart: 100,
   },
   asteroids: {
     count: 99,
@@ -60,14 +62,21 @@ export const tuning = {
     passSpeed: 120,
     /** Max speed (wu/s) to latch on to the docking port. */
     dockSpeed: 60,
-    /** How far off line (degrees) the ship's nose can be and still dock. */
+    /** How far off line (degrees) the ship's nose can be and still dock. (Unused while auto-docking guides you in.) */
     dockAlign: 30,
+    /** Auto-docking: inside the shield, slow, and within this distance (wu) in front of the port, the station takes over. */
+    captureDist: 200,
     /** Shield restored per second while docked. */
     restoreRate: 25,
     /** Speed the ship is pushed backwards at when undocking (wu/s). */
     undockSpeed: 40,
     /** Show the "approach slowly" warning when the shield is this many seconds away at the current closing speed. */
     warnTime: 3,
+    /** Armoury: creds for a pack of shots, and shots per pack. */
+    ammoPrice: 5,
+    ammoPack: 50,
+    /** Repair bay: creds for a full hull rebuild; partial damage costs the same share. */
+    hullRepairCost: 100,
   },
   physics: {
     /** Soft speed cap (wu/s): thrust fades out as you approach it. */
@@ -83,7 +92,8 @@ export const tuning = {
     regenRate: 0,
     /** Impacts slower than this (wu/s, along the normal) do no damage. */
     threshold: 0,
-    damageScale: 1,
+    /** Damage per wu/s of impact speed. Halved from 1 so the shield and hull take twice the punishment. */
+    damageScale: 0.5,
     /** Yellow alert when the shield falls below this fraction of max (red alert when it's out). */
     lowAlert: 0.3,
     /** After a damaging hit, no more damage for this long (s): a chance to get clear. */

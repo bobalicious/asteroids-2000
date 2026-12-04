@@ -93,7 +93,7 @@ export class DevPanel {
     st.add(t.station, 'shieldRadius', 150, 800, 10).name('Shield radius');
     st.add(t.station, 'passSpeed', 0, 600, 5).name('Shield pass speed');
     st.add(t.station, 'dockSpeed', 5, 300, 5).name('Dock max speed');
-    st.add(t.station, 'dockAlign', 5, 90, 1).name('Dock alignment (°)');
+    st.add(t.station, 'captureDist', 40, 400, 10).name('Auto-dock capture range');
     st.add(t.station, 'restoreRate', 0, 200, 1).name('Shield restore /s');
     st.add(t.station, 'undockSpeed', 5, 200, 5).name('Undock push speed');
     st.add(t.station, 'warnTime', 0.5, 10, 0.5).name('Too-fast warning (s ahead)');
