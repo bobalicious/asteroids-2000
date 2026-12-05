@@ -112,6 +112,17 @@ Every manoeuvre shows on the ship:
 
 ---
 
+### 3.6 Presentation **[DECIDED direction; details OPEN]**
+
+- **Where it stands:** the game engine itself is in line and working well. It's really the **typeface and HUD** that aren't quite right yet.
+- **Pretty much exclusively vector graphics.** So a **vector-based typeface** is needed for all text. (The build currently uses an ordinary canvas font.)
+- **Messages fly at you:** messages expand out so you effectively **fly through them**, and they're behind the camera before they disappear.
+- **Numbers:** drawn in vectors, in **LCD style**.
+- **Overall feel:** a general **early-80s digital** feel to the whole thing.
+- Station looks: see §7.6. Ship looks: see §5.12.
+
+---
+
 ## 4. Core Loop
 
 ```
@@ -300,6 +311,18 @@ Two distinct options. **Orbit lock on objects** is the more advanced of the two;
 
 ---
 
+### 5.12 Ship Types & Shipyard Building **[DECIDED direction; details OPEN]**
+
+- **Ultimately there will be additional ships.** Ship types: **fighter**, **dart**, **corvette**, **frigate** and **hauler**.
+- **The Shipyard will be extended** so you can:
+  - add **wings**;
+  - **beef up engines**;
+  - **swap body parts** out.
+- **A core body shape with additional things to add.** You should be able to make shapes that look like **80s arcade game ships**, just in vector style. Think Galaga, Galaxian, X-wings, Y-wings, Space: 1999, and the shapes of Star Wars-style corvettes. (Influences for the shapes only, not copies; see §1.)
+- OPEN: what sets each ship type apart in play, how the types relate to today's five hull classes (§5.11), and how body parts, wings and engines affect handling.
+
+---
+
 ## 6. Weapons
 
 ### 6.1 Weapons & Equipment **[DECIDED: the list and how each works; numbers are placeholders]**
@@ -411,6 +434,7 @@ To be designed. Starting ideas:
 
 ### 7.6 Stations **[DECIDED — first version in the build]**
 
+- **Station designs [DECIDED direction; details OPEN]:** each station has a **slightly different design**, but they all look like **contemporary space station setups**. They can be **different sizes** and have **multiple docking ports**. (Today all five use the same design with one port.)
 - Stations have **circular shields**.
 - Asteroids and other objects **bounce off** a station's shield.
 - The station shows **effects reacting to the collision** as it works to **stay stationary** in space.
@@ -767,4 +791,7 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-05 | 5 second grace after undocking before a station will take you in again | Replaces having to back off past the capture range |
 | 2026-12-05 | Destroying a rock has a 1 in 5 chance of spawning a new one off screen | See §7.1 |
 | 2026-12-05 | Keep the number of rocks fairly steady | Respawned rocks' size mix changed to 60% large, 20% medium, 20% small, so the total amount of rock holds steady. See §7.1 |
+| 2026-12-05 | Presentation: vector typeface, messages you fly through, LCD-style vector numbers, early-80s digital feel | The engine is working well; the typeface and HUD are what's not right. See §3.6 |
+| 2026-12-05 | Each station a slightly different contemporary-space-station design; different sizes, multiple docking ports | See §7.6 |
+| 2026-12-05 | More ships to come: fighter, dart, corvette, frigate, hauler. Shipyard to add wings, beef up engines and swap body parts on a core body | 80s-arcade-style ships in vector. See §5.12 |
 | 2026-12-05 | HUD: no tagline, speed, spin or rock count; dev shortcuts only while the dev panel is open | |
