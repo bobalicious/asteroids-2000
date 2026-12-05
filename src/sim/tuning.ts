@@ -272,6 +272,8 @@ export const tuning = {
     towTimeFactor: 0.6,
     /** Grapple jobs (heavy packages and captures): their whole time limit × this. */
     grappleTimeFactor: 3,
+    /** Warn on the board when towing it would leave your ship less than this share of its acceleration. */
+    heavyWarn: 0.67,
     /** A capture's object is this far from the station (wu). */
     captureMin: 2500,
     captureMax: 8000,

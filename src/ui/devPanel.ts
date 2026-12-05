@@ -129,6 +129,7 @@ export class DevPanel {
     mi.add(t.missions, 'payPerMass', 0, 0.5, 0.01).name('Pay × per unit of mass');
     mi.add(t.missions, 'towTimeFactor', 0.2, 1, 0.05).name('Time: towing speed share');
     mi.add(t.missions, 'grappleTimeFactor', 1, 6, 0.1).name('Time: grapple jobs ×');
+    mi.add(t.missions, 'heavyWarn', 0, 1, 0.01).name('Heavy warning below accel share');
     mi.add(t.missions, 'captureMin', 500, 15000, 100).name('Capture: min distance');
     mi.add(t.missions, 'captureMax', 500, 15000, 100).name('Capture: max distance');
 

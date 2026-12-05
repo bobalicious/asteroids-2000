@@ -28,6 +28,8 @@ export interface Cargo extends Body {
   lastVel: V;
   /** Flash after a knock, 1 → 0. */
   flash: number;
+  /** The "critical" warning has been shown (until it cools off again). */
+  warned: boolean;
 }
 
 /** A small package in the hold: only volatility matters (knocks don't reach it). */
@@ -36,6 +38,7 @@ export interface HoldItem {
   volatile: boolean;
   strain: number;
   accel: number;
+  warned?: boolean;
 }
 
 export const isCargo = (b: Body): b is Cargo => 'jobId' in b;
@@ -83,6 +86,7 @@ export class CargoSystem {
       accel: 0,
       lastVel: vec(),
       flash: 0,
+      warned: false,
     };
     this.game.space.wrap(c.pos);
     this.items.push(c);
@@ -160,6 +164,7 @@ export class CargoSystem {
     c.hp -= dmg;
     c.flash = 1;
     if (c.hp <= 0) this.destroy(c, c.volatile ? 'EXPLODED' : 'DESTROYED');
+    else if (dmg >= 3) this.game.announce(`${CARGO[c.type].name} HIT: ${Math.round((100 * c.hp) / CARGO[c.type].hp)}%`, 'warn', 1.6);
   }
 
   /** Each step: volatile strain, knock flashes. `quiet`: the ship is docked or being docked (nothing strains). */
@@ -167,10 +172,15 @@ export class CargoSystem {
     const t = tuning.cargo;
     const ship = this.game.ship;
     const k = Math.min(1, dt / t.gSmoothing);
-    const strain = (item: { strain: number; accel: number }, a: number) => {
+    const strain = (item: { strain: number; accel: number; warned?: boolean }, a: number) => {
       item.accel += (a - item.accel) * k;
       const over = item.accel / t.gLimit - 1;
       item.strain = over > 0 ? item.strain + t.strainRate * over * over * dt : Math.max(0, item.strain - t.recoverRate * dt);
+      // Warn once as it nears critical; again only after it has cooled right off.
+      if (item.strain > 0.6 && !item.warned) {
+        item.warned = true;
+        this.game.announce('VOLATILE: EASE OFF', 'warn', 1.8);
+      } else if (item.strain < 0.25) item.warned = false;
     };
     for (const c of [...this.items]) {
       c.flash = Math.max(0, c.flash - dt * 3);

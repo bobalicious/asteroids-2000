@@ -199,15 +199,15 @@ export class Renderer {
       ctx.font = `bold ${base}px ${FONT}`;
       const fullScale = (W * 0.9) / Math.max(1, ctx.measureText(a.text).width);
       const scale = 1 + (fullScale - 1) * grow;
-      // Red, lightening towards pale pink; full strength at first, then fading out.
+      // Its tone's colour, lightening as it grows; full strength at first, then fading out.
       const mix = Math.min(1, t * 1.3);
-      const r = 255;
-      const g = Math.round(61 + (220 - 61) * mix);
-      const b = Math.round(110 + (230 - 110) * mix);
-      const color = `rgb(${r},${g},${b})`;
+      const [c0, c1] = { warn: [[255, 61, 110], [255, 220, 230]], good: [[255, 205, 80], [255, 245, 205]], info: [[57, 246, 255], [215, 255, 255]] }[a.tone];
+      const ch = (k: number) => Math.round(c0[k] + (c1[k] - c0[k]) * mix);
+      const color = `rgb(${ch(0)},${ch(1)},${ch(2)})`;
       ctx.globalAlpha = t < 0.25 ? 1 : Math.max(0, 1 - (t - 0.25) / 0.75) ** 1.3;
       // From just above the ship towards the middle of the screen; stacked if several at once.
-      const y = ship.y - 40 * dpr + (H * 0.42 - (ship.y - 40 * dpr)) * grow + i * 24 * dpr * scale * 0.15;
+      // Each one below the last, the gap growing with the text.
+      const y = ship.y - 40 * dpr + (H * 0.42 - (ship.y - 40 * dpr)) * grow + i * 20 * dpr * scale;
       const x = ship.x + (W / 2 - ship.x) * grow;
       ctx.save();
       ctx.translate(x, y);
@@ -676,16 +676,16 @@ export class Renderer {
       const jit = c.volatile && c.strain > 0.5 ? (c.strain - 0.5) * 6 * this.dpr : 0;
       const at = add(s, vec((Math.random() - 0.5) * jit, (Math.random() - 0.5) * jit));
       const hurt = 1 - Math.max(0, c.hp) / def.hp;
-      for (const l of def.lines) {
-        const pts = l.pts.map(([x, y]) => add(at, scale(rotate(vec(x, y), c.angle), z)));
-        this.stroke(ctx, pts, l.closed, hurt > 0.66 && Math.floor(game.time * 6) % 2 === 0 ? '#ffb020' : GREEN, 1.6);
-        if (c.flash > 0) this.stroke(ctx, pts, l.closed, '#ffffff', 1.6 + 2 * c.flash, c.flash);
+      const shapes = def.lines.map((l) => ({ closed: l.closed, pts: l.pts.map(([x, y]) => add(at, scale(rotate(vec(x, y), c.angle), z))) }));
+      for (const l of shapes) {
+        this.stroke(ctx, l.pts, l.closed, hurt > 0.66 && Math.floor(game.time * 6) % 2 === 0 ? '#ffb020' : GREEN, 1.6);
+        if (c.flash > 0) this.stroke(ctx, l.pts, l.closed, '#ffffff', 1.6 + 2 * c.flash, c.flash);
       }
-      if (c.volatile) this.drawStrain(game, at, c.radius, c.strain);
+      if (c.volatile) this.drawStrain(game, at, c.radius, c.strain, shapes);
     }
-    // A volatile small package in the hold: the strain shows around the ship.
+    // A volatile small package in the hold: the strain crackles off the ship.
     const h = game.cargo.hold;
-    if (h?.volatile && game.ship.alive) this.drawStrain(game, this.toScreen(game, game.ship.pos), game.ship.radius, h.strain);
+    if (h?.volatile && game.ship.alive) this.drawStrain(game, this.toScreen(game, game.ship.pos), game.ship.radius * 0.6, h.strain, []);
   }
 
   /** A circle of n points around p (screen space). */
@@ -694,28 +694,31 @@ export class Renderer {
   }
 
   /**
-   * Volatile strain, 0..1: a pulsing ring that beats faster and brighter as strain rises, turning from amber
-   * to red to white, with sparks crackling off it near the end. Calm cargo shows a slow, faint amber pulse.
+   * Volatile strain, 0..1. Nothing while it's calm. As strain builds, the thing's own outline glows and
+   * throbs, faster and brighter, amber to red to flashing white; past about a third, sparks crackle out
+   * of it, more and longer the closer it is to going critical. (No ring: it would read as a shield.)
    */
-  private drawStrain(game: Game, s: V, radius: number, strain: number): void {
+  private drawStrain(game: Game, s: V, radius: number, strain: number, shapes: { closed: boolean; pts: V[] }[]): void {
+    if (strain < 0.04) return;
     const ctx = this.sctx;
     const z = this.zoom;
     const rate = 1.5 + 14 * strain * strain;
     const beat = 0.5 + 0.5 * Math.sin(game.time * rate * Math.PI * 2);
     const color = strain < 0.4 ? '#ffb020' : strain < 0.8 ? '#ff4030' : beat > 0.5 ? '#ffffff' : '#ff4030';
-    const r = (radius + 8 + 6 * beat * strain) * z;
-    this.stroke(ctx, this.ring(s, r, 28), true, color, 1 + 2.5 * strain, 0.25 + 0.75 * Math.max(strain, 0.15) * (0.5 + 0.5 * beat));
-    if (strain > 0.35) {
-      const arcs = Math.round(strain * 6);
-      for (let i = 0; i < arcs; i++) {
-        const a0 = Math.random() * Math.PI * 2;
+    for (const l of shapes) this.stroke(ctx, l.pts, l.closed, color, 2 + 3 * strain * beat, Math.min(1, 0.35 + strain * 1.5) * (0.4 + 0.6 * beat));
+    if (strain > 0.33) {
+      const sparks = Math.round(1 + strain * 7);
+      for (let i = 0; i < sparks; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r0 = radius * (0.6 + Math.random() * 0.4) * z;
+        const reach = (8 + 30 * strain * Math.random()) * z;
         const pts: V[] = [];
-        for (let k = 0; k <= 4; k++) {
-          const a = a0 + k * 0.12;
-          const rr = r + (Math.random() - 0.5) * 10 * z * strain;
-          pts.push(add(s, vec(Math.cos(a) * rr, Math.sin(a) * rr)));
+        for (let k = 0; k <= 3; k++) {
+          const rr = r0 + (reach * k) / 3;
+          const aa = a + (Math.random() - 0.5) * 0.5;
+          pts.push(add(s, vec(Math.cos(aa) * rr, Math.sin(aa) * rr)));
         }
-        this.stroke(ctx, pts, false, '#ffffff', 1, strain);
+        this.stroke(ctx, pts, false, Math.random() < 0.5 ? '#ffffff' : color, 1.1, 0.4 + 0.6 * strain);
       }
     }
   }

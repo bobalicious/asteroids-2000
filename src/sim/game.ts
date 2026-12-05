@@ -12,6 +12,7 @@ import { WEAPONS, type WeaponKind } from '../data/weapons';
 import { HOME_STATION, STATIONS } from '../data/stations';
 import { Loadout } from './loadout';
 import { CargoSystem, isCargo } from './cargo';
+import { CARGO } from '../data/cargo';
 import { Missions } from './missions';
 import { Ship } from './ship';
 import { Weapons } from './weapons';
@@ -73,12 +74,18 @@ export interface Fragment extends Body {
   tractor: number;
 }
 
-/** A part of the ship was destroyed: its name grows across the screen and fades (DESIGN §5.10). */
+/**
+ * Text that grows across the screen from the ship and fades: a part of the ship destroyed (DESIGN §5.10),
+ * and job events (grapple attached, delivered, failed...). Tone sets the colour.
+ */
 export interface LossAlert {
   text: string;
   life: number;
   maxLife: number;
+  tone: AlertTone;
 }
+/** warn: red (losses, failures); good: gold (delivered, grappled); info: cyan. */
+export type AlertTone = 'warn' | 'good' | 'info';
 
 /** Short-lived collection effects: an expanding ring and a floating value. */
 export interface Pickup {
@@ -286,7 +293,10 @@ export class Game {
     if (free && !this.autoDock) {
       updateFlight(ship, input, dt);
       this.weapons.updateControls(input, dt);
-      if (input.pressed('release') && this.cargo.towed) this.cargo.release();
+      if (input.pressed('release') && this.cargo.towed) {
+        this.cargo.release();
+        this.announce('GRAPPLE RELEASED', 'info');
+      }
     } else if (free) this.autopilot(dt);
     if (!ship.alive && this.cargo.towed) this.cargo.release();
 
@@ -851,12 +861,20 @@ export class Game {
   }
 
   /** Leave the port: the ship is pushed slowly backwards. */
+  /** Grow a message across the screen (not while docked: the station menu is up). */
+  announce(text: string, tone: AlertTone = 'warn', life = 2): void {
+    if (this.docked) return;
+    this.lossAlerts.push({ text, life, maxLife: life, tone });
+  }
+
   undock(): void {
     if (!this.docked) return;
     this.docked = false;
     this.autoDock = 0;
     this.dockGrace = tuning.station.redockDelay;
     this.ship.vel = scale(this.station.portDir, tuning.station.undockSpeed);
+    const c = this.cargo.towed;
+    if (c) this.announce(`${CARGO[c.type].name} ON THE GRAPPLE`, 'info');
   }
 
   // ---------- mineral fragments ----------
@@ -1070,12 +1088,12 @@ export class Game {
     if (bestHp) {
       ship.hardpointAlive[best] = false;
       const kind = this.loadout.kindOn(best);
-      this.lossAlerts.push({ text: `HARDPOINT ${best + 1}${kind ? ` (${WEAPONS[kind].name})` : ''} DESTROYED`, life: 2, maxLife: 2 });
+      this.lossAlerts.push({ text: `HARDPOINT ${best + 1}${kind ? ` (${WEAPONS[kind].name})` : ''} DESTROYED`, life: 2, maxLife: 2, tone: 'warn' });
       partAt = ship.hardpoints[best];
     } else {
       ship.engineAlive[best] = false;
       ship.nozzleLevels[best] = 0;
-      this.lossAlerts.push({ text: `${ship.nozzles[best].name} DESTROYED`, life: 2, maxLife: 2 });
+      this.lossAlerts.push({ text: `${ship.nozzles[best].name} DESTROYED`, life: 2, maxLife: 2, tone: 'warn' });
       partAt = ship.nozzles[best].at;
     }
     const at = add(ship.pos, rotate(partAt, ship.angle));

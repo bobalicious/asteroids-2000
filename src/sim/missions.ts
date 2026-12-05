@@ -183,8 +183,10 @@ export class Missions {
     this.nextId = 1;
   }
 
+  /** A job event: on the HUD (and the station menu), and grown across the screen in flight. */
   private say(text: string, good: boolean): void {
     this.notice = { text, good, life: 4 };
+    this.game.announce(text, good ? 'good' : 'warn', 2.4);
   }
 
   board(station: Station): Job[] {
@@ -247,7 +249,21 @@ export class Missions {
   /** Board text for the job's needs and traits, e.g. "ON THE GRAPPLE · VOLATILE · WITHIN 1:05 · FAILS IF LATE". */
   terms(job: Job): string {
     const base = job.kind === 'capture' ? ['NEEDS A TRACTOR BEAM'] : CARGO[job.cargo].towed ? ['ON THE GRAPPLE'] : [];
+    const w = this.weight(job);
+    if (w) base.push(w.warn ? `WEIGHT ${w.mass} (YOUR SHIP ${w.ship}): !! HEAVY FOR YOUR SHIP, ${w.accelPct}% ACCELERATION` : `WEIGHT ${w.mass} (YOUR SHIP ${w.ship})`);
     return [...base, ...job.traits.map((t) => rules(t).describe(t, job))].join('  ·  ');
+  }
+
+  /**
+   * A towed job's weight against the ship you're flying: how much of its acceleration you'd keep with it on
+   * the bar, and whether that's enough to warn about. Null for cargo in the hold.
+   */
+  weight(job: Job): { mass: number; ship: number; accelPct: number; warn: boolean } | null {
+    const mass = CARGO[job.cargo].mass;
+    if (!CARGO[job.cargo].towed || !mass) return null;
+    const ship = this.game.ship.mass;
+    const keep = ship / (ship + mass);
+    return { mass, ship: +ship.toFixed(1), accelPct: Math.round(keep * 100), warn: keep < m().heavyWarn };
   }
 
   /** Live status of the held job (e.g. its countdown), or null. */
@@ -308,7 +324,7 @@ export class Missions {
   onGrapple(c: Cargo): void {
     const job = this.active;
     if (!job || job.id !== c.jobId) return;
-    if (!job.grappled && job.kind === 'capture') this.say(`${CARGO[c.type].name} GRAPPLED`, true);
+    this.say(`GRAPPLE ATTACHED: ${CARGO[c.type].name}`, true);
     job.grappled = true;
   }
 

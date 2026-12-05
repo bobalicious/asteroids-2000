@@ -20,6 +20,8 @@ interface Item {
   part?: Part;
   /** Which hull this item sells, for the shipyard preview. */
   hull?: HullDef;
+  /** Show it in the warning colour (e.g. a job too heavy for your ship). */
+  warn?: () => boolean;
 }
 
 /** A part of the ship picked out on the diagram: the hull, engine i, or hardpoint i. */
@@ -238,6 +240,7 @@ export class DockMenu {
       if (!it) return;
       b.textContent = it.label();
       b.classList.toggle('disabled', !it.enabled());
+      b.classList.toggle('warn', !!it.warn?.());
     });
     const sec = this.sections[this.sec];
     if (sec.diagram === 'repair' || sec.diagram === 'armoury') this.drawRepair();
@@ -314,6 +317,7 @@ export class DockMenu {
           return `${ms.title(j)}  ·  ${km(j.distance)}  —  ${j.pay} CREDS${terms ? `  ·  ${terms}` : ''}${why ? `  (${why})` : ''}`;
         },
         enabled: () => !ms.active && !ms.blocker(j),
+        warn: () => !!ms.weight(j)?.warn,
         run: () => {
           if (ms.active) return 'FINISH OR ABANDON YOUR CURRENT JOB FIRST';
           const why = ms.blocker(j);
