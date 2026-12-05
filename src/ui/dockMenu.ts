@@ -3,6 +3,7 @@
 //   W/S or arrows move, Enter/Space (or D/→) chooses, Esc (or A/←) goes back.
 
 import { CARGO } from '../data/cargo';
+import { SCANS } from '../data/anomalies';
 import { HULLS, type HullDef } from '../data/hulls';
 import { SHIP_SCALE } from '../data/shipDef';
 import { WEAPON_ORDER, WEAPONS, ammoKind, type WeaponKind } from '../data/weapons';
@@ -301,7 +302,7 @@ export class DockMenu {
           return `YOUR JOB: ${ms.title(job)}  —  ${job.pay} CREDS${st ? `  ·  ${st.text}` : ''}`;
         },
         enabled: () => false,
-        run: () => (ms.waypoint()?.cargo ? `GRAPPLE THE ${CARGO[job.cargo].name}, THEN DOCK AT ${ms.destination()?.name ?? ''}` : `DELIVER TO ${ms.destination()?.name ?? ''}`),
+        run: () => (job.kind === 'scan' && !job.scanned ? `SCAN THE ${SCANS[job.scan!].name}, THEN DOCK AT ${ms.destination()?.name ?? ''}` : ms.waypoint()?.cargo ? `GRAPPLE THE ${CARGO[job.cargo].name}, THEN DOCK AT ${ms.destination()?.name ?? ''}` : `DELIVER TO ${ms.destination()?.name ?? ''}`),
       });
       items.push({
         label: () => `ABANDON JOB${job.traits.some((t) => t.kind === 'timed' && t.onExpire === 'fine' && !t.expired) ? '  (YOU WILL BE FINED)' : ''}`,
@@ -325,6 +326,7 @@ export class DockMenu {
           if (!ms.accept(game.station, j)) return 'JOB NO LONGER AVAILABLE';
           const to = ms.destination()?.name;
           const name = CARGO[j.cargo].name;
+          if (j.kind === 'scan') return `JOB TAKEN: FIND THE ${SCANS[j.scan!].name}, POINT THE SCANNER AT IT, HOLD STILL AND SCAN. THEN DOCK AT ${to}`;
           if (j.kind === 'capture') return `JOB TAKEN: FIND THE ${name}, GRAPPLE IT WITH THE TRACTOR BEAM, DOCK AT ${to} WITH IT`;
           if (CARGO[j.cargo].towed) return `JOB TAKEN: THE ${name} IS ON YOUR GRAPPLE. DOCK AT ${to} WITH IT`;
           return `JOB TAKEN: DELIVER TO ${to}`;

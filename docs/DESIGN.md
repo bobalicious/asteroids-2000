@@ -1,4 +1,4 @@
-# Design Document — *asteroids-2000* (working title)
+# Design Document — *Delta-V* (working title)
 
 > **Status:** Living document. Started 2026-12-04.
 > Every feature below is tagged so we can see what is settled and what is still up for debate:
@@ -336,6 +336,7 @@ Five weapons, plus the tractor beam (equipment). Each takes a hardpoint (§5.11)
 | **Missiles** | Powered missiles with an **area effect**. The blast **can damage you** and **knocks rocks around**. Launching **kicks the ship back** (recoil). |
 | **Homing missiles** | Targets inside a **30° cone** ahead of the nose. While selected, it **always targets the first thing in the cone**; **LEFT SHIFT** switches to the next. The cone isn't drawn, only a box on the target. The **lock holds** once the target leaves the cone. **Can't fire with no target.** Weaker than plain missiles, with a **smaller explosion**. Guidance lasts a **limited time** before they lose the lock. They fly under the **same rules as the ship**: actually powered, visibly, turning and thrusting like a ship. Recoil as for missiles. |
 | **Shockwave** | A cone-shaped wave that shoves everything ahead away and damages it up close, drawn as **rippling, wavy** fronts. Runs on an **energy bar**, not ammo: it drains while the shockwave is on; run it dry and there's a **cooldown**; the energy **fills back up once it's switched off**. |
+| **Scanner** (equipment) | Not a weapon. Point it at a scan target, **hold still**, and hold FIRE until the scan completes (§8.4). |
 | **Tractor beam** (equipment) | Not a weapon, does no damage. Point it at a fragment or a **rock** and hold FIRE to pull it in. It also **grapples job objects** for capture jobs (§8.3). **Pulling a rock also pulls the ship** towards it. Drawn with a **pulling animation**. Its effect, **both the animation and the pull, fades with distance**. |
 
 - **Controls [DECIDED]:** **TAB** cycles the fitted weapons; **SPACE** fires; **LEFT SHIFT** switches homing targets; **R** releases the grapple (build note).
@@ -351,6 +352,7 @@ Five weapons, plus the tractor beam (equipment). Each takes a hardpoint (§5.11)
   | Missiles | 300 | 5 for 25 | engine burns 1.5 s; +4 damage on the rock it hits; blast radius 170, up to 5 damage; recoil kicks a Class 2 ship back ~43 wu/s |
   | Homing missiles | 500 | 4 for 40 | lock lasts 3.5 s, then it coasts; +2 damage on the rock it hits; blast radius 90, up to 3 damage; target range 1800 |
   | Shockwave | 400 | none | hold FIRE: 8 waves/s, each a 60° cone reaching 700, up to 0.5 damage and a shove point-blank, falling off with distance. Energy 100: drains 40/s (2.5 s of use); run dry → 3 s locked out; refills 35/s starting 0.4 s after you let go |
+  | Scanner | 150 | none | 1,200 wu reach, ±10°, 5 s scans; see §8.4 |
   | Tractor beam | 200 | none | ±8° beam, reach 900. Holds the nearest rock or fragment any part of which is in the beam. The pull fades in a straight line from full at point-blank to nothing at 900. A rock and the ship pull on each other with the same force (1,000 at point-blank), each moved by force ÷ its own mass: a small rock (mass 5) comes to you faster than you go to it, and a large one (mass 280) barely moves and drags you over. Fragments are reeled in (1,400 wu/s² at point-blank) without tugging the ship. Visual: rings sweep in along the beam and brighten as they near the ship; a tether with rungs reels in the target, and a ring grips it, all brighter the stronger the pull |
 
   - Missiles start with the ship's velocity plus a small launch push, then their own engine accelerates them. They fizzle out harmlessly when their time runs out.
@@ -486,22 +488,21 @@ To be designed. Starting ideas:
 | **Clear Field** | Destroy all asteroids in the sector (the classic) | Splitting rocks multiply, collisions |
 | **Debris Clean-up** | Clear junk orbiting a planet without hitting the satellites mixed in | Gravity, precise shooting, protected objects |
 | **Escort / Defend** | Keep a satellite or station alive while threats close in | Enemies, stray rocks |
-| **Capture & Deliver** | Grapple an object with a **tether** and tow it to a drop zone | Tethered mass swings your ship around; gravity |
+| **Capture & Deliver** | Grapple an object and tow it to a station on a solid bar (in the build: §8.3) | Towed mass swings your ship around; knocks; volatility |
 | **Survival** **[LATER]** | Last as long as possible against escalating waves | Pure arcade |
 
-### 8.1 Capture & Tether **[OPEN — Phase 3+]**
+### 8.1 Capture & Grapple **[DECIDED — in the build, see §8.3]**
 
-- A grapple/tractor module fires a tether that attaches to a target.
-- The tether is a **physical rope or spring**. The towed object swings with momentum and pulls on the ship.
-- Heavy cargo changes the handling a lot. You'll want stronger engines and assists for these missions.
-- Questions: can the cargo be damaged? Can you release it and fling it? See Q-M1.
+- The **tractor beam** reels the object in and it locks on to the **grapple**: a **solid bar** (not a rope or spring). The towed object has mass, swings with momentum and pulls on the ship, as in Thrust.
+- Heavy cargo changes the handling a lot; the board warns when a job is heavy for your ship.
+- **Towed cargo can be damaged** by knocks. You can **release** it (R), and it drifts on as it was moving, so it can be flung.
 
 ### 8.2 Mission Ideas **[IDEA — from the user, 2026-12-04]**
 
 - **Clear asteroids below a level:** thin the field out until it is below a given level.
 - **Repair a station:** dock with the station and wait while the repair happens.
-- **Deliver a package:** the package hangs off your ship while you carry it (see §8.1).
-  - **Dangerous packages:** pull more than a certain g and the package goes **volatile**. If it stays volatile, it **explodes**.
+- **Deliver a package:** the package hangs off your ship while you carry it. **In the build** (§8.3): small packages in the hold, heavy ones on the grapple.
+  - **Dangerous packages:** pull more than a certain g and the package goes **volatile**. If it stays volatile, it **explodes**. **In the build** as volatile cargo (§8.3): strain builds above the g limit, recovers below it, and the explosion damages the ship.
 - **Fend off pirates.**
 - **Fend off an invasion.**
 - **Destroy a large frigate.**
@@ -526,6 +527,7 @@ Open questions for these are Q-M5 to Q-M8.
 - **Heavy packages [DECIDED]:** towed on the grapple. You **leave the station with it already grappled**; no tractor beam needed.
 - **Capturing [DECIDED]:** you need a **tractor beam** to grapple the object. **No tractor beam, you can't sign up** for the job.
   - **Timed captures [DECIDED]:** some are timed. If time runs out before you grapple it, the thing **disintegrates / is destroyed / explodes**. **Once it's grappled it will no longer explode** on the timer.
+  - **Say what happened [DECIDED]:** when one runs out, the expanding text says what became of it, e.g. **ASTRONAUT DEAD**.
   - **Grappling [DECIDED]:** hold the tractor beam on it; once it's reeled in close it **locks on**. A key **releases** it (build note: **R**).
   - **Delivering [DECIDED]:** **dock with it still attached**.
 - **The grapple [DECIDED]:** a **solid bar** between the ship and the item grabbed. The item has **mass**, and the ship and the item **affect each other** (think of the classic game Thrust).
@@ -542,7 +544,7 @@ Open questions for these are Q-M5 to Q-M8.
 - **Small packages [DECIDED]:** no effect on the ship (for now).
 - Build notes for cargo, grapple and volatility (placeholders; dev panel "Missions" and "Cargo & grapple"):
   - Weights (the starter ship is 7): heavy package 8, satellite 6, stranded ship 12, rare element 3, astronaut 2. Toughness: 60, 40, 80, 30, 20.
-  - What happens when a timed capture runs out: the satellite is destroyed, the stranded ship **explodes**, the rare element disintegrates, the astronaut is lost. A volatile one explodes whatever it is. Once grappled, the job has no time limit left.
+  - What happens when a timed capture runs out: the satellite is destroyed, the stranded ship **explodes**, the rare element disintegrates, the astronaut dies ("OR THEY DIE" on the board). When it happens: SATELLITE DESTROYED, STRANDED SHIP EXPLODED, RARE ELEMENT DISINTEGRATED, ASTRONAUT DEAD in expanding text, and "OUT OF TIME: ... : JOB FAILED" on the HUD. A volatile one explodes whatever it is. Once grappled, the job has no time limit left.
   - Each has its own green vector outline (green: protected, §3.1): a braced crate, a satellite with panels and a dish, a blunt little freighter, a crystal in a ring, a figure in a suit.
   - The bar runs from the ship's centre to the cargo's centre, at ship radius + cargo radius + 30 wu. It neither stretches nor compresses, and the pull and push along it are shared by mass. It's attached at the ship's centre, so towing doesn't twist the ship; the cargo spins freely. The ship and its own towed cargo never collide. Drawn as a double rail with a joint at each end.
   - The tractor locks an object on once it's within 40 wu of the bar's length. One thing on the grapple at a time. Let go (R), it drifts on; with a tractor fitted you can grab it again.
@@ -563,6 +565,36 @@ Open questions for these are Q-M5 to Q-M8.
   - **ABANDON JOB** in the Job Centre gives the job up. A fails + fine job charges its fine if you abandon it before time runs out; other jobs cost nothing.
   - HUD: "JOB  SMALL PACKAGE → HALCYON", then the distance and countdown underneath (flashing red under 15 s, then LATE and a count up on a late-pays-less job).
   - In the code: a job has a base (deliver or capture) and a cargo from a table (`src/data/cargo.ts`). The other pieces are "traits", each one rule (how it reads on the board, its pay factor, a check before you can take it, its countdown, what happens when it runs out, what it changes on delivery): today the time limit and volatile. Stops are already a list, delivered in order; the board only makes one-stop jobs for now.
+
+### 8.4 Scan Jobs **[DECIDED: in the build; numbers are placeholders]**
+
+- **Scan something [DECIDED]:** go to it, **point at it, while stationary, and scan for a set number of seconds**, then **dock at a station with the data** to be paid.
+- **Needs a scanner [DECIDED]:** fitted in a hardpoint, bought at the Armoury. **No scanner fitted, you can't take a scan job.**
+- **What there is to scan [DECIDED]:**
+  - **Strange artifact:** does nothing; it just has to be scanned.
+  - **Black hole:** high gravity, pulling you in.
+  - **Anomaly:** the anti-gravity thing, pushing you away.
+  - **Space rift:** lightning comes out of it and teleports you small distances.
+- **More artifacts to come [DECIDED]**, so there's variation.
+- **Timed scans [DECIDED]:** when the time runs out, **the event ends**, so there's no "late pays less": a timed scan either **fails with nothing** or **fails with a fine**. The event ending has its own **animation**, and the text says what happened to it.
+- **Artifact recovery bonus [DECIDED]:** after scanning a strange artifact, **1 in 3** offer a **bonus: double pay for recovering it**.
+- Build notes (placeholders; dev panel "Scan targets", Weapons → scanner, Missions):
+  - Scanner: 150 creds. Scanning needs the target within 1,200 wu (to its edge) and within 10° of the nose, the ship under 20 wu/s and turning under 15°/s, and FIRE held. Each scan takes 5 s. Interrupted or let go, the progress falls back at half the rate. Progress shows **next to the ship**, not on the HUD: a bar under the ship with the seconds left (SCAN 2.3s), or why it isn't scanning (OUT OF RANGE, POINT AT IT, HOLD STILL), and a **5, 4, 3, 2, 1 countdown in expanding text**, then SCAN COMPLETE; a sweeping violet fan from the emitter, and brackets on the target that close in as the scan runs.
+  - Gravity (black hole in, anomaly out) [DECIDED: weaker, so you stand a chance of scanning]: stronger with the square of closeness, capped at 1,500 wu/s², out to 4,000 wu. The same for everything whatever its mass: the ship, rocks, fragments and cargo (not bullets or missiles). Set by its pull at 1,200 wu: **black hole 20 wu/s², anomaly 12 wu/s²** (were both about 75). So the black hole pulls 80 at 600 wu and 320 at 300 (more than a starter ship's forward thrust of 296); the anomaly pushes 48 at 600 wu.
+  - Holding still next to the gravity ones means thrusting against them. The black hole pulls you towards it while you face it, so you hold off on **reverse** thrust (104 wu/s² on the starter): that holds from about 530 wu out to the edge of scan range. Against the anomaly you hold with forward thrust, from about 240 wu out.
+  - **Holding the black hole scan takes skill [DECIDED: keep it this way]:** holding reverse balances the pull at only one distance (about 526 wu on the starter), and that balance is unstable. Everywhere else you **feather reverse**: mostly coasting and tapping further out, harder and more often closer in. Too close and you fall in. It's possible, there's jeopardy if you get too close, and it takes skill; that's important.
+  - Timed scans: the clock is to **finish the scan** (time to get there, plus 30 s, plus 3× the scan time); it **stops once it's scanned**, and you take the data in at your own pace. Out of time, the event ends: it spins up and collapses to a point while a ring rushes in, then flashes out (1.4 s), "BLACK HOLE COLLAPSED" (the artifact VANISHED, the anomaly FADED, the rift CLOSED). Half of timed scans fine you (half the pay), half just fail. Board text: "SCAN WITHIN 1:06 OR IT COLLAPSES · FAILS IF LATE".
+  - Artifact bonus: on scanning, the artifact stops turning and becomes something you can grapple (weight 4). "SCAN COMPLETE" then "BONUS: ×2 FOR RECOVERY". It's optional: deliver the data with it on the grapple for double pay, or without it for the normal pay. Its edge arrow reads "STRANGE ARTIFACT · BONUS". It needs a tractor beam to pick up. If it's destroyed, the bonus is lost but the job carries on.
+  - The black hole's core (60 wu) crushes the ship (25 damage per hit, every damage cooldown) and swallows rocks and fragments; cargo that falls in is lost. A starter ship left drifting 900 wu out falls in within 3 s and doesn't survive.
+  - Space rift: a bolt every 1.5–3.5 s. If the ship is within 900 wu, half of them strike it and jump it 150–400 wu in a random direction (with anything it's towing), "RIFT JUMP".
+  - Scan targets are placed like captures, 2,500–8,000 wu from the station; the gravity ones are kept at least 4,000 wu further from every station. The job goes to any station. Pay ×1.2 artifact, ×1.6 anomaly, ×1.8 rift, ×2 black hole. About half are timed (see above). The board: 30% small packages, 25% heavy packages, 20% scans, 25% captures.
+  - Looks: the artifact is a square and a triangle turning against each other; the black hole a black core with a hot rim and a tight accretion swirl of three arms, each wrapping about one and a half turns as it spirals in; the anomaly a bright hexagon with rays streaming outwards; the rift a flickering jagged tear with lightning bolts. Edge arrows ("BLACK HOLE 4.2K · SCAN") and a violet cross on the radar.
+
+### 8.5 Mission Progression **[DECIDED direction; details OPEN]**
+
+- **Mission types open up as you go [DECIDED]:** you **start with nothing available**; after **destroying a certain number of rocks** you get **deliveries**, then **rescues**, then **scans**, and so on.
+- OPEN: the thresholds (how many rocks, then what unlocks each next type), whether reputation (§9.2) plays a part, and whether captures of things that aren't rescues (satellite, rare element) count as rescues.
+- Not built yet: today every job type is offered from the start.
 
 ---
 
@@ -592,6 +624,15 @@ Open questions for these are Q-M5 to Q-M8.
 - **Bounties [IDEA]:** completing missions, destroying pirates and so on pay bounties.
 
 Open questions for these are Q-E1 and Q-E4.
+
+### 9.2 Reputation **[DECIDED direction; details OPEN]**
+
+- **Reputation is built up over time.** It becomes like a **secondary currency**.
+- **Goes down:** crashing into the stations; fluffing missions.
+- **Goes up:** destroying rocks (a little); completing missions.
+- **How much a mission changes it** is based on the mission's **risk / reward**.
+- OPEN: what reputation is spent on or unlocks (mission types? better jobs? prices?), whether it's per station or one overall figure, and the amounts.
+- Not built yet.
 
 ---
 
@@ -707,7 +748,7 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 - **Q-G1** Campaign of hand-made missions, endless procedural sectors, or a mix?
 - **Q-G3** Progression: linear unlocks, a shop, or everything open and limited by credits?
 - **Q-G4** Lives/continues or one life per mission? Is there a score-attack mode?
-- **Q-G5** A final title, if it's ever released? (Working title "asteroids-2000" is fine for a personal project.)
+- **Q-G5** A final title, if it's ever released? (Working title "Delta-V", pencilled in 2026-12-05; was "asteroids-2000". The repo keeps the old name for now.)
 
 ### Flight (F)
 - **Q-F4** Orbit lock: do forward/reverse adjust the radius while locked? Can the anchor be a moving object? *(Settle by playtesting, once orbit options come back.)*
@@ -735,13 +776,13 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 - **Q-W4** Fixed forward only, or are turrets/auto-aim allowed?
 
 ### World & Missions (M)
-- **Q-M1** Tether physics: rope (slack possible) or rigid rod? Can you fling cargo? Can cargo take damage?
+- ~~**Q-M1** Tether physics: rope (slack possible) or rigid rod? Can you fling cargo? Can cargo take damage?~~ **Answered:** a rigid bar; release it and it flies on, so yes; towed cargo takes knock damage (§8.1, §8.3).
 - **Q-M2** Does gravity affect projectiles?
 - **Q-M3** Planet surface contact: bounce + damage, or instant death?
 - **Q-M4** Enemy roster: which three to build first?
 - **Q-M5** Clear below a level: what is measured (rock count, total mass, something else), and is the level fixed per mission?
 - **Q-M6** Station repair: what happens if you're knocked off the dock or leave early? Can you be attacked while docked?
-- **Q-M7** Volatile packages: how does a package stop being volatile (time below the g limit?), and how long can it stay volatile before it explodes? Does the explosion hurt the ship?
+- ~~**Q-M7** Volatile packages: how does a package stop being volatile (time below the g limit?), and how long can it stay volatile before it explodes? Does the explosion hurt the ship?~~ **Answered:** strain builds above the g limit (faster the further over) and recovers below it; it explodes at full strain; the explosion damages the ship (§8.3).
 - **Q-M8** Pirates, invasion, frigate: how do these differ from each other in play?
 
 ### Economy (E)
@@ -834,4 +875,12 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-05 | Volatile cargo (packages and rescues): towed things take knock damage; volatile ones explode at zero, damaging the ship; too much g-force over time makes them go critical, below the limit they recover; strain is animated | Only towed things take knocks. See §8.3 |
 | 2026-12-05 | Grapple jobs get at least 3 times the time | Build: their whole limit × 3 (dev panel "Time: grapple jobs ×"). See §8.3 |
 | 2026-12-05 | Show a grapple job's weight and warn if it will significantly affect your ship; more events use the expanding text (e.g. grapple attached); no always-on circle round volatile things | See §8.3 |
+| 2026-12-05 | Tidied §8.1/§8.2 and answered Q-M1 and Q-M7 to match what's built | |
+| 2026-12-05 | Scan jobs: strange artifact (no effect), black hole (pulls in), anomaly (pushes away), space rift (lightning jumps you). Needs a scanner in a hardpoint; dock at a station with the data to be paid | More artifacts to come. See §8.4 |
+| 2026-12-05 | Mission types open up as you progress: nothing at first, then deliveries after destroying enough rocks, then rescues, then scans... | Not built yet. See §8.5 |
+| 2026-12-05 | Scan progress shows near the ship (bar plus time left), not on the HUD, with a countdown in expanding text. Black hole spirals tighter | See §8.4 |
+| 2026-12-05 | Working title pencilled in: **Delta-V** (was asteroids-2000) | Shown in the game and page title. The repo is not renamed for now. Q-G5 |
+| 2026-12-05 | Timed scans: the event ends when time runs out (animated), so only "fails" or "fails + fine", no late pay. Strange artifacts: 1 in 3 offer double pay for recovering them after scanning. Expired captures and events say what happened (e.g. ASTRONAUT DEAD). Black hole and anomaly gravity reduced so they can be scanned | See §8.3, §8.4 |
+| 2026-12-05 | The black hole scan stays a skill test: you feather reverse thrust to hold still, with jeopardy if you get too close | Not loosened. See §8.4 |
+| 2026-12-05 | Reputation: built over time, a secondary currency. Down for crashing into stations and fluffing missions; up for destroying rocks (a little) and completing missions, by the mission's risk/reward | Not built yet. See §9.2 |
 | 2026-12-05 | HUD: no tagline, speed, spin or rock count; dev shortcuts only while the dev panel is open | |

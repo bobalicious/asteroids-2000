@@ -15,7 +15,7 @@ export class Loadout {
   /** Item id fitted on each hardpoint (null = empty). */
   fitted: (number | null)[] = [];
   /** Ammo by weapon, keyed by ammoKind (the rapid pea shooter draws on 'pea'). */
-  ammo: Record<WeaponKind, number> = { pea: 0, rapid: 0, missile: 0, homing: 0, shockwave: 0, tractor: 0 };
+  ammo: Record<WeaponKind, number> = { pea: 0, rapid: 0, missile: 0, homing: 0, shockwave: 0, tractor: 0, scanner: 0 };
   /** Index into active(): the hardpoint FIRE uses. */
   selected = 0;
   private nextId = 1;
@@ -27,7 +27,7 @@ export class Loadout {
     this.fitted = Array.from({ length: hardpoints }, () => null);
     const pea = this.add('pea');
     this.fitted[0] = pea.id;
-    this.ammo = { pea: tuning.gun.ammoStart, rapid: 0, missile: 0, homing: 0, shockwave: 0, tractor: 0 };
+    this.ammo = { pea: tuning.gun.ammoStart, rapid: 0, missile: 0, homing: 0, shockwave: 0, tractor: 0, scanner: 0 };
     this.selected = 0;
   }
 
@@ -101,4 +101,4 @@ export class Loadout {
   }
 }
 
-const order = (k: WeaponKind) => ['pea', 'rapid', 'missile', 'homing', 'shockwave', 'tractor'].indexOf(k);
+const order = (k: WeaponKind) => ['pea', 'rapid', 'missile', 'homing', 'shockwave', 'tractor', 'scanner'].indexOf(k);

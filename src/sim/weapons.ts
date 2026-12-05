@@ -8,6 +8,8 @@ import type { Input } from '../core/input';
 import { type V, add, clamp, dot, len, rotate, scale, sub, vec } from '../core/vec';
 import type { Asteroid, Fragment, Game } from './game';
 import type { Cargo } from './cargo';
+import type { Anomaly } from './anomalies';
+import { SCANS } from '../data/anomalies';
 import { tuning } from './tuning';
 
 export interface Missile {
@@ -68,6 +70,13 @@ export class Weapons {
   /** What the tractor beam has hold of this step, and how hard it's pulling (0..1, fading with distance). */
   tractorTarget: Asteroid | Fragment | Cargo | null = null;
   tractorStrength = 0;
+  /** Scanner: held on this step; progress on the job's target (0..1); why it isn't scanning (empty when it is). */
+  scanOn = false;
+  scanProgress = 0;
+  scanWhy = '';
+  scanTarget: Anomaly | null = null;
+  /** The whole second the countdown last called out. */
+  private scanCalled = 0;
   /** Short HUD message after a failed fire: NO AMMO, NO TARGET, RECHARGING... */
   msg = '';
   msgLife = 0;
@@ -88,6 +97,10 @@ export class Weapons {
     this.tractorOn = false;
     this.tractorTarget = null;
     this.tractorStrength = 0;
+    this.scanOn = false;
+    this.scanProgress = 0;
+    this.scanWhy = '';
+    this.scanTarget = null;
     this.msg = '';
     this.msgLife = 0;
   }
@@ -134,6 +147,7 @@ export class Weapons {
     this.tractorOn = false;
     this.tractorTarget = null;
     this.tractorStrength = 0;
+    this.scanOn = false;
     this.shockOn = false;
     const hp = lo.current();
     if (!kind || hp === undefined) {
@@ -159,6 +173,9 @@ export class Weapons {
         break;
       case 'shockwave':
         if (hold || tap) this.runShockwave(hp, tap, dt);
+        break;
+      case 'scanner':
+        if (hold || tap) this.runScanner(hp, dt);
         break;
       case 'tractor':
         if (hold) this.runTractor(hp, dt);
@@ -297,6 +314,49 @@ export class Weapons {
     }
   }
 
+  /**
+   * Scanner: on the held job's target, if it's in range, dead ahead (within the cone) and the ship is
+   * stationary. Progress builds while all that holds; interrupted, it falls back (see update).
+   */
+  private runScanner(hp: number, dt: number): void {
+    const game = this.game;
+    const t = tuning.weapons.scanner;
+    this.scanOn = true;
+    const job = game.missions.active;
+    const a = job?.kind === 'scan' && !job.scanned ? game.anomalies.forJob(job.id) : undefined;
+    this.scanTarget = a ?? null;
+    if (!job || !a) {
+      this.scanWhy = 'NOTHING TO SCAN';
+      return;
+    }
+    const ship = game.ship;
+    const { pos, dir } = this.muzzle(hp);
+    const d = game.space.delta(pos, a.pos);
+    const dist = len(d);
+    if (dist - a.radius > t.range) this.scanWhy = 'OUT OF RANGE';
+    else if (dist > 1e-6 && dot(d, dir) / dist < Math.cos(t.coneDeg * DEG)) this.scanWhy = 'POINT AT IT';
+    else if (len(ship.vel) > t.maxSpeed || Math.abs(ship.angVel) > t.maxSpinDeg * DEG) this.scanWhy = 'HOLD STILL';
+    else this.scanWhy = '';
+    const time = SCANS[a.kind].scanTime;
+    if (this.scanWhy) {
+      this.scanProgress = Math.max(0, this.scanProgress - (t.fallBack * dt) / time);
+      this.scanCalled = 0; // picks the count up again from where it is when scanning resumes
+      return;
+    }
+    this.scanProgress += dt / time;
+    // Count the seconds down out loud: 5, 4, 3, 2, 1 grow out from the ship.
+    const left = Math.ceil((1 - this.scanProgress) * time - 1e-6);
+    if (left > 0 && left !== this.scanCalled) {
+      this.scanCalled = left;
+      game.announce(String(left), 'info', 0.9);
+    }
+    if (this.scanProgress >= 1) {
+      this.scanProgress = 0;
+      this.scanCalled = 0;
+      game.missions.onScanned(job);
+    }
+  }
+
   // ---------- homing targets ----------
   /** Rocks inside the targeting cone and range, nearest first. */
   coneTargets(): Asteroid[] {
@@ -330,6 +390,17 @@ export class Weapons {
 
   // ---------- simulation (always runs) ----------
   update(dt: number): void {
+    // The scan target is gone (the event ended, or the job did): nothing to come back to.
+    if (this.scanTarget && !this.game.anomalies.items.includes(this.scanTarget)) {
+      this.scanTarget = null;
+      this.scanProgress = 0;
+    }
+    // Scanner let go: the scan falls back.
+    if (!this.scanOn) {
+      this.scanCalled = 0;
+      this.scanProgress = Math.max(0, this.scanProgress - (tuning.weapons.scanner.fallBack * dt) / 5);
+      if (this.scanProgress === 0) this.scanTarget = null;
+    }
     // Shockwave energy: after a lock-out, or once it's been off a moment, it fills back up.
     const s = tuning.weapons.shockwave;
     this.shockCooldown = Math.max(0, this.shockCooldown - dt);

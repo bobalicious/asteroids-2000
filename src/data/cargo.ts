@@ -2,8 +2,8 @@
 // on a solid bar. Capture jobs go out and grab their object with the tractor beam; heavy packages leave the
 // station already on the grapple. Names, weights, toughness and looks are placeholders.
 
-export type TowKind = 'heavy' | 'satellite' | 'stranded' | 'element' | 'astronaut';
-export type CargoType = 'small' | TowKind;
+export type TowKind = 'heavy' | 'satellite' | 'stranded' | 'element' | 'astronaut' | 'artifact';
+export type CargoType = 'small' | 'data' | TowKind;
 
 export interface CargoDef {
   name: string;
@@ -17,8 +17,10 @@ export interface CargoDef {
   hp: number;
   /** Size (wu). */
   radius: number;
-  /** What happens if a timed capture runs out before it's grappled. */
+  /** What happens if a timed capture runs out before it's grappled, for the board: "OR IT EXPLODES". */
   fate: string;
+  /** The same, said when it happens: "ASTRONAUT DEAD". */
+  dead: string;
   /** Explodes (rather than breaking up) when its time runs out, even if not volatile. */
   explodesOnFate: boolean;
   /** Its outline: polylines in wu, drawn in its own frame. A leading `true` closes the shape. */
@@ -35,7 +37,9 @@ const ring = (r: number, n: number, x = 0, y = 0): [number, number][] =>
   Array.from({ length: n }, (_, i) => [x + Math.cos((i / n) * Math.PI * 2) * r, y + Math.sin((i / n) * Math.PI * 2) * r]);
 
 export const CARGO: Record<CargoType, CargoDef> = {
-  small: { name: 'SMALL PACKAGE', towed: false, capture: false, mass: 0, hp: 0, radius: 0, fate: '', explodesOnFate: false, lines: [] },
+  small: { name: 'SMALL PACKAGE', towed: false, capture: false, mass: 0, hp: 0, radius: 0, fate: '', dead: '', explodesOnFate: false, lines: [] },
+  /** A scan job's results. */
+  data: { name: 'SCAN DATA', towed: false, capture: false, mass: 0, hp: 0, radius: 0, fate: '', dead: '', explodesOnFate: false, lines: [] },
   heavy: {
     name: 'HEAVY PACKAGE',
     towed: true,
@@ -43,7 +47,8 @@ export const CARGO: Record<CargoType, CargoDef> = {
     mass: 8,
     hp: 60,
     radius: 16,
-    fate: 'IS LOST',
+    fate: 'IT IS LOST',
+    dead: 'LOST',
     explodesOnFate: false,
     // A braced crate.
     lines: [
@@ -59,7 +64,8 @@ export const CARGO: Record<CargoType, CargoDef> = {
     mass: 6,
     hp: 40,
     radius: 22,
-    fate: 'IS DESTROYED',
+    fate: 'IT IS DESTROYED',
+    dead: 'DESTROYED',
     explodesOnFate: false,
     // A body with two solar panels and a dish.
     lines: [
@@ -77,7 +83,8 @@ export const CARGO: Record<CargoType, CargoDef> = {
     mass: 12,
     hp: 80,
     radius: 26,
-    fate: 'EXPLODES',
+    fate: 'IT EXPLODES',
+    dead: 'EXPLODED',
     explodesOnFate: true,
     // A blunt little freighter, engines dark.
     lines: [
@@ -94,7 +101,8 @@ export const CARGO: Record<CargoType, CargoDef> = {
     mass: 3,
     hp: 30,
     radius: 10,
-    fate: 'DISINTEGRATES',
+    fate: 'IT DISINTEGRATES',
+    dead: 'DISINTEGRATED',
     explodesOnFate: false,
     // A crystal in a containment ring.
     lines: [
@@ -109,7 +117,8 @@ export const CARGO: Record<CargoType, CargoDef> = {
     mass: 2,
     hp: 20,
     radius: 9,
-    fate: 'IS LOST',
+    fate: 'THEY DIE',
+    dead: 'DEAD',
     explodesOnFate: false,
     // A helmet, a pack and limbs.
     lines: [
@@ -119,6 +128,23 @@ export const CARGO: Record<CargoType, CargoDef> = {
       { closed: false, pts: [[3, -1], [7, 3]] },
       { closed: false, pts: [[-2, 5], [-3, 9]] },
       { closed: false, pts: [[2, 5], [3, 9]] },
+    ],
+  },
+  /** A scanned strange artifact, recovered for a bonus (DESIGN §8.4): not on the board itself. */
+  artifact: {
+    name: 'STRANGE ARTIFACT',
+    towed: true,
+    capture: false,
+    mass: 4,
+    hp: 50,
+    radius: 24,
+    fate: 'IT IS LOST',
+    dead: 'LOST',
+    explodesOnFate: false,
+    // Its square and triangle, now still.
+    lines: [
+      { closed: true, pts: [[24, 0], [0, 24], [-24, 0], [0, -24]] },
+      { closed: true, pts: ring(18, 3) },
     ],
   },
 };

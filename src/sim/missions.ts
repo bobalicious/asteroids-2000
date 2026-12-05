@@ -2,7 +2,8 @@
 //
 // A job is a base plus traits: small rules bolted on.
 //   Bases: 'deliver' carries cargo from a station to its stops; 'capture' goes out to an object in space,
-//   grapples it with the tractor beam, and brings it to a station.
+//   grapples it with the tractor beam, and brings it to a station; 'scan' goes out to something strange
+//   (sim/anomalies.ts), scans it with the scanner, and takes the data to a station.
 //   Cargo (data/cargo.ts): a small package rides in the hold; heavy packages and captured objects hang off
 //   the grapple (sim/cargo.ts). You dock with towed cargo still on the grapple to deliver it.
 //   Traits: a time limit, and volatile. Add more by adding a type to Trait, rules to TRAITS, and a roll in rollTraits().
@@ -11,20 +12,25 @@
 
 import { type V, add, fromAngle, len } from '../core/vec';
 import { CAPTURE_KINDS, CARGO, type CargoType, type TowKind } from '../data/cargo';
+import { SCAN_KINDS, SCANS, type ScanKind } from '../data/anomalies';
 import type { Cargo } from './cargo';
 import type { Game } from './game';
 import type { Station } from './station';
 import { tuning } from './tuning';
 
-export type JobKind = 'deliver' | 'capture';
+export type JobKind = 'deliver' | 'capture' | 'scan';
 
 // ---------- traits ----------
-/** What happens when a timed job's counter runs out. 'lost': a capture's object is gone before you grapple it. */
+/**
+ * What happens when a timed job's counter runs out. 'lost': a capture's object is gone before you grapple it.
+ * Scan jobs: the clock is to finish the scan, and when it runs out the event is over (it ends, and so does the
+ * job), so a scan is only ever 'fail' (nothing) or 'fine'.
+ */
 export type Expiry = 'late' | 'fail' | 'fine' | 'lost';
 
 export interface TimeLimit {
   kind: 'timed';
-  /** Seconds allowed from accepting the job (to deliver it; for a capture, to grapple its object). */
+  /** Seconds allowed from accepting the job (to deliver it; for a capture, to grapple its object; for a scan, to scan it). */
   limit: number;
   onExpire: Expiry;
   /** The counter has run out (only matters for 'late': the job carries on). */
@@ -52,6 +58,11 @@ export interface Job {
   pickup?: V;
   /** Capture: the object has been grappled (its time limit no longer applies). */
   grappled: boolean;
+  /** Scan: what's to be scanned (it waits at `pickup`), and whether it's been done. */
+  scan?: ScanKind;
+  scanned: boolean;
+  /** Scan: a strange artifact that turned out to be worth recovering: bring it in on the grapple for extra pay. */
+  bonus: boolean;
   traits: Trait[];
   /** Pay on delivery, as quoted on the board (traits may change what you actually get). */
   pay: number;
@@ -71,8 +82,8 @@ interface TraitRules<T extends Trait> {
   canTake?(t: T, job: Job, game: Game): string | null;
   /** Flight / menu status, e.g. the countdown. */
   status?(t: T, job: Job, game: Game): { text: string; warn: boolean } | null;
-  /** Every step while held. Return a message to end the job as failed. */
-  update?(t: T, job: Job, game: Game): string | null;
+  /** Every step while held. Return a message to end the job as failed (`headline`: what's grown across the screen, if not the whole text). */
+  update?(t: T, job: Job, game: Game): { text: string; headline?: string } | null;
   /** On final delivery: adjust the pay, with a note for the message. */
   settle?(t: T, job: Job, pay: number): { pay: number; note?: string };
   /** The player gives the job up. Return a note (e.g. a fine charged). */
@@ -91,35 +102,47 @@ export const fmtTime = (s: number): string => {
 
 const TRAITS: { [K in Trait['kind']]: TraitRules<Extract<Trait, { kind: K }>> } = {
   timed: {
-    describe: (t, job) =>
-      t.onExpire === 'lost'
-        ? `GRAPPLE WITHIN ${fmtTime(t.limit)} OR IT ${CARGO[job.cargo].fate}`
-        : `WITHIN ${fmtTime(t.limit)}  ·  ` +
-          { late: `LATE PAYS ${Math.round(m().latePay * 100)}%`, fail: 'FAILS IF LATE', fine: `FAILS + ${fine(job)} CREDS FINE IF LATE` }[t.onExpire],
+    describe: (t, job) => {
+      const late = { late: `LATE PAYS ${Math.round(m().latePay * 100)}%`, fail: 'FAILS IF LATE', fine: `FAILS + ${fine(job)} CREDS FINE IF LATE`, lost: '' }[t.onExpire];
+      if (job.kind === 'scan') return `SCAN WITHIN ${fmtTime(t.limit)} OR IT ${SCANS[job.scan!].ends}  ·  ${late}`;
+      if (t.onExpire === 'lost') return `GRAPPLE WITHIN ${fmtTime(t.limit)} OR ${CARGO[job.cargo].fate}`;
+      return `WITHIN ${fmtTime(t.limit)}  ·  ${late}`;
+    },
     canTake: (t, job, game) => (t.onExpire === 'fine' && game.credits < fine(job) ? `NEEDS ${fine(job)} CREDS TO COVER THE FINE` : null),
     payFactor: (t) => ({ late: m().riskLate, fail: m().riskFail, fine: m().riskFine, lost: m().riskFail })[t.onExpire],
     status: (t, job, game) => {
-      if (t.onExpire === 'lost' && job.grappled) return null;
+      if ((t.onExpire === 'lost' && job.grappled) || (job.kind === 'scan' && job.scanned)) return null;
       const left = timeLeft(t, job, game);
-      if (left > 0) return { text: t.onExpire === 'lost' ? `GRAPPLE IN ${fmtTime(left)}` : fmtTime(left), warn: left < 15 };
+      const label = t.onExpire === 'lost' ? 'GRAPPLE IN ' : job.kind === 'scan' ? 'SCAN IN ' : '';
+      if (left > 0) return { text: label + fmtTime(left), warn: left < 15 };
       return { text: `LATE ${fmtTime(-left)}`, warn: true };
     },
     update: (t, job, game) => {
       if (t.expired || timeLeft(t, job, game) > 0) return null;
+      const fined = () => {
+        game.credits = Math.max(0, game.credits - fine(job));
+        return `, FINED ${fine(job)} CREDS`;
+      };
       if (t.onExpire === 'lost') {
         if (job.grappled) return null;
         t.expired = true;
         const c = game.cargo.forJob(job.id);
         if (c) game.cargo.destroy(c, '', false, c.volatile || CARGO[c.type].explodesOnFate);
-        return `OUT OF TIME: THE ${CARGO[job.cargo].name} ${CARGO[job.cargo].fate}`;
+        const headline = `${CARGO[job.cargo].name} ${CARGO[job.cargo].dead}`;
+        return { text: `OUT OF TIME: ${headline}: JOB FAILED`, headline };
+      }
+      if (job.kind === 'scan') {
+        // The clock stops once it's scanned. Otherwise, the event is over.
+        if (job.scanned) return null;
+        t.expired = true;
+        const a = game.anomalies.forJob(job.id);
+        if (a) game.anomalies.end(a);
+        const headline = `${SCANS[job.scan!].name} ${SCANS[job.scan!].ended}`;
+        return { text: `OUT OF TIME: ${headline}: JOB FAILED${t.onExpire === 'fine' ? fined() : ''}`, headline };
       }
       t.expired = true;
       if (t.onExpire === 'late') return null;
-      if (t.onExpire === 'fine') {
-        game.credits = Math.max(0, game.credits - fine(job));
-        return `OUT OF TIME: DELIVERY FAILED, FINED ${fine(job)} CREDS`;
-      }
-      return 'OUT OF TIME: DELIVERY FAILED';
+      return { text: `OUT OF TIME: DELIVERY FAILED${t.onExpire === 'fine' ? fined() : ''}`, headline: 'DELIVERY FAILED' };
     },
     settle: (t, _job, pay) => (t.expired && t.onExpire === 'late' ? { pay: Math.round(pay * m().latePay), note: 'LATE' } : { pay }),
     abandon: (t, job, game) => {
@@ -138,8 +161,17 @@ const TRAITS: { [K in Trait['kind']]: TraitRules<Extract<Trait, { kind: K }>> } 
 const rules = (t: Trait) => TRAITS[t.kind] as TraitRules<Trait>;
 
 /** Traits for a new job on the board. `grabDistance`: for a capture, how far it is to its object. */
-function rollTraits(kind: JobKind, cargo: CargoType, distance: number, grabDistance: number): Trait[] {
+function rollTraits(kind: JobKind, cargo: CargoType, distance: number, grabDistance: number, scan?: ScanKind): Trait[] {
   const out: Trait[] = [];
+  if (kind === 'scan') {
+    if (Math.random() < m().timedChance) {
+      // Time to get there and scan it (no 'late': the event is over when the time's up).
+      const kinds: Expiry[] = ['fail', 'fine'];
+      const limit = Math.round(grabDistance / m().timeSpeed + m().timeSlack + SCANS[scan!].scanTime * m().scanTimeFactor);
+      out.push({ kind: 'timed', limit, onExpire: kinds[Math.floor(Math.random() * kinds.length)], expired: false });
+    }
+    return out;
+  }
   if (Math.random() < m().timedChance) {
     // Grapple jobs (anything towed, captures included) get extra time.
     const extra = CARGO[cargo].towed ? m().grappleTimeFactor : 1;
@@ -184,9 +216,9 @@ export class Missions {
   }
 
   /** A job event: on the HUD (and the station menu), and grown across the screen in flight. */
-  private say(text: string, good: boolean): void {
+  private say(text: string, good: boolean, headline = text): void {
     this.notice = { text, good, life: 4 };
-    this.game.announce(text, good ? 'good' : 'warn', 2.4);
+    this.game.announce(headline, good ? 'good' : 'warn', 2.4);
   }
 
   board(station: Station): Job[] {
@@ -202,25 +234,29 @@ export class Missions {
       const r = Math.random();
       if (r < m().smallChance) jobs.push(this.makeJob('deliver', 'small', station, [pick(others)]));
       else if (r < m().smallChance + m().heavyChance) jobs.push(this.makeJob('deliver', 'heavy', station, [pick(others)]));
-      else jobs.push(this.makeJob('capture', pick(CAPTURE_KINDS), station, [pick(this.game.stations)], this.pickupNear(station)));
+      else if (r < m().smallChance + m().heavyChance + m().scanChance) {
+        const kind = pick(SCAN_KINDS);
+        const gravity = kind === 'blackhole' || kind === 'antigrav';
+        jobs.push(this.makeJob('scan', 'data', station, [pick(this.game.stations)], this.pickupNear(station, gravity ? tuning.anomalies.gravityReach : 0), kind));
+      } else jobs.push(this.makeJob('capture', pick(CAPTURE_KINDS), station, [pick(this.game.stations)], this.pickupNear(station)));
     }
     this.boards.set(station.id, jobs);
   }
 
-  /** Somewhere out in the field for a capture: a fair way from the station, clear of every shield. */
-  private pickupNear(station: Station): V {
+  /** Somewhere out in the field for a capture or scan: a fair way from the station, clear of every shield (by `reach` more, for gravity). */
+  private pickupNear(station: Station, reach = 0): V {
     const g = this.game;
     let p = station.pos;
-    for (let tries = 0; tries < 50; tries++) {
-      const d = m().captureMin + Math.random() * (m().captureMax - m().captureMin);
+    for (let tries = 0; tries < 80; tries++) {
+      const d = Math.max(reach + station.shieldRadius + 400, m().captureMin) + Math.random() * (m().captureMax - m().captureMin);
       p = add(station.pos, fromAngle(Math.random() * Math.PI * 2, d));
       g.space.wrap(p);
-      if (g.stations.every((s) => len(g.space.delta(s.pos, p)) > s.shieldRadius + 400)) break;
+      if (g.stations.every((s) => len(g.space.delta(s.pos, p)) > s.shieldRadius + 400 + reach)) break;
     }
     return p;
   }
 
-  private makeJob(kind: JobKind, cargo: CargoType, from: Station, stops: Station[], pickup?: V): Job {
+  private makeJob(kind: JobKind, cargo: CargoType, from: Station, stops: Station[], pickup?: V, scan?: ScanKind): Job {
     const space = this.game.space;
     let distance = 0;
     let at = from.pos;
@@ -234,21 +270,22 @@ export class Missions {
       distance += len(space.delta(at, s.pos));
       at = s.pos;
     }
-    const traits = rollTraits(kind, cargo, distance, grab);
-    const base = (m().payBase + (m().payPer1000 * distance) / 1000) * (1 + CARGO[cargo].mass * m().payPerMass);
+    const traits = rollTraits(kind, cargo, distance, grab, scan);
+    const base = (m().payBase + (m().payPer1000 * distance) / 1000) * (1 + CARGO[cargo].mass * m().payPerMass) * (scan ? SCANS[scan].payFactor : 1);
     const pay = Math.round(traits.reduce((p, t) => p * rules(t).payFactor(t), base));
-    return { id: this.nextId++, kind, from: from.id, stops: stops.map((s) => s.id), next: 0, cargo, pickup, grappled: false, traits, pay, distance, acceptedAt: 0 };
+    return { id: this.nextId++, kind, from: from.id, stops: stops.map((s) => s.id), next: 0, cargo, pickup, grappled: false, scan, scanned: false, bonus: false, traits, pay, distance, acceptedAt: 0 };
   }
 
   /** "SMALL PACKAGE → HALCYON", "CAPTURE SATELLITE → TALOS" */
   title(job: Job): string {
     const to = job.stops.map((id) => this.game.stationById(id).name).join(' → ');
+    if (job.kind === 'scan') return `SCAN ${SCANS[job.scan!].name} → ${to}`;
     return `${job.kind === 'capture' ? 'CAPTURE ' : ''}${CARGO[job.cargo].name} → ${to}`;
   }
 
   /** Board text for the job's needs and traits, e.g. "ON THE GRAPPLE · VOLATILE · WITHIN 1:05 · FAILS IF LATE". */
   terms(job: Job): string {
-    const base = job.kind === 'capture' ? ['NEEDS A TRACTOR BEAM'] : CARGO[job.cargo].towed ? ['ON THE GRAPPLE'] : [];
+    const base = job.kind === 'scan' ? ['NEEDS A SCANNER', ...(SCANS[job.scan!].effect ? [SCANS[job.scan!].effect] : [])] : job.kind === 'capture' ? ['NEEDS A TRACTOR BEAM'] : CARGO[job.cargo].towed ? ['ON THE GRAPPLE'] : [];
     const w = this.weight(job);
     if (w) base.push(w.warn ? `WEIGHT ${w.mass} (YOUR SHIP ${w.ship}): !! HEAVY FOR YOUR SHIP, ${w.accelPct}% ACCELERATION` : `WEIGHT ${w.mass} (YOUR SHIP ${w.ship})`);
     return [...base, ...job.traits.map((t) => rules(t).describe(t, job))].join('  ·  ');
@@ -280,11 +317,14 @@ export class Missions {
     return this.active ? this.game.stationById(this.active.stops[this.active.next]) : null;
   }
 
-  /** Where to head now: the job's cargo while it's out there and not on the grapple, otherwise the station. */
+  /** Where to head now: the job's cargo while it's out there and not on the grapple (or its scan target until scanned), otherwise the station. */
   waypoint(): { pos: V; name: string; cargo: boolean } | null {
     const job = this.active;
     if (!job) return null;
-    const c = this.game.cargo.forJob(job.id);
+    const a = !job.scanned ? this.game.anomalies.forJob(job.id) : undefined;
+    if (a) return { pos: a.pos, name: SCANS[a.kind].name, cargo: true };
+    // (A scan job's cargo is a recovery bonus: optional, so it isn't where to head.)
+    const c = job.kind === 'scan' ? undefined : this.game.cargo.forJob(job.id);
     if (c && this.game.cargo.towed !== c) return { pos: c.pos, name: CARGO[c.type].name, cargo: true };
     const st = this.destination()!;
     return { pos: st.pos, name: st.name, cargo: false };
@@ -294,6 +334,7 @@ export class Missions {
   blocker(job: Job): string | null {
     const lo = this.game.loadout;
     if (job.kind === 'capture' && !lo.active().some((hp) => lo.kindOn(hp) === 'tractor')) return 'NEEDS A TRACTOR BEAM FITTED';
+    if (job.kind === 'scan' && !lo.active().some((hp) => lo.kindOn(hp) === 'scanner')) return 'NEEDS A SCANNER FITTED';
     for (const t of job.traits) {
       const why = rules(t).canTake?.(t, job, this.game);
       if (why) return why;
@@ -310,7 +351,8 @@ export class Missions {
     job.acceptedAt = this.clock;
     this.active = job;
     const g = this.game;
-    if (job.kind === 'capture') g.cargo.spawn(job.cargo as TowKind, job.pickup!, isVolatile(job), job.id);
+    if (job.kind === 'scan') g.anomalies.spawn(job.scan!, job.pickup!, job.id);
+    else if (job.kind === 'capture') g.cargo.spawn(job.cargo as TowKind, job.pickup!, isVolatile(job), job.id);
     else if (CARGO[job.cargo].towed) {
       // A heavy package leaves the station already on the grapple.
       g.cargo.towed = g.cargo.spawn(job.cargo as TowKind, g.ship.pos, isVolatile(job), job.id);
@@ -328,9 +370,33 @@ export class Missions {
     job.grappled = true;
   }
 
+  /** The scanner has finished scanning the held job's target. */
+  onScanned(job: Job): void {
+    if (this.active !== job || job.scanned) return;
+    job.scanned = true;
+    const dest = this.destination()!.name;
+    const a = this.game.anomalies.forJob(job.id);
+    if (a?.kind === 'artifact' && Math.random() < m().artifactBonusChance) {
+      // Worth recovering: the artifact goes still and can be grappled, for extra pay on delivery.
+      this.game.anomalies.remove(a);
+      this.game.cargo.spawn('artifact', a.pos, false, job.id);
+      job.bonus = true;
+      this.say(`SCAN COMPLETE: TAKE THE DATA TO ${dest}. BONUS: BRING THE ARTIFACT ON THE GRAPPLE FOR ×${m().artifactBonusPay} PAY`, true, 'SCAN COMPLETE');
+      this.game.announce(`BONUS: ×${m().artifactBonusPay} FOR RECOVERY`, 'good', 3);
+      return;
+    }
+    this.say(`SCAN COMPLETE: TAKE THE DATA TO ${dest}`, true);
+  }
+
   /** The job's cargo was destroyed: the job fails. */
   cargoLost(jobId: number, text: string): void {
     if (this.active?.id !== jobId) return;
+    if (this.active.kind === 'scan') {
+      // The recovery bonus is gone, but the data's still good.
+      this.active.bonus = false;
+      this.say(`${text}: BONUS LOST`, false);
+      return;
+    }
     this.endJob();
     this.say(`${text}: JOB FAILED`, false);
   }
@@ -343,6 +409,8 @@ export class Missions {
     const c = this.game.cargo.forJob(job.id);
     if (c) this.game.cargo.remove(c);
     if (this.game.cargo.hold?.jobId === job.id) this.game.cargo.hold = null;
+    const a = this.game.anomalies.forJob(job.id);
+    if (a) this.game.anomalies.remove(a);
   }
 
   abandon(): string {
@@ -360,7 +428,9 @@ export class Missions {
     const job = this.active;
     if (job && job.stops[job.next] === station.id) {
       const c = this.game.cargo.towed;
-      if (CARGO[job.cargo].towed && (!c || c.jobId !== job.id)) {
+      if (job.kind === 'scan' && !job.scanned) {
+        this.say(`SCAN THE ${SCANS[job.scan!].name} FIRST`, false);
+      } else if (CARGO[job.cargo].towed && (!c || c.jobId !== job.id)) {
         this.say(`BRING THE ${CARGO[job.cargo].name} ON THE GRAPPLE`, false);
       } else if (job.next + 1 < job.stops.length) {
         job.next++;
@@ -373,6 +443,10 @@ export class Missions {
           if (!r) continue;
           pay = r.pay;
           if (r.note) notes.push(r.note);
+        }
+        if (job.bonus && c?.jobId === job.id) {
+          pay = Math.round(pay * m().artifactBonusPay);
+          notes.push(`ARTIFACT RECOVERED ×${m().artifactBonusPay}`);
         }
         this.game.credits += pay;
         this.endJob();
@@ -392,7 +466,7 @@ export class Missions {
       const end = rules(t).update?.(t, job, this.game);
       if (end) {
         this.endJob();
-        this.say(end, false);
+        this.say(end.text, false, end.headline);
         return;
       }
     }

@@ -6,10 +6,12 @@ import { MINERALS } from '../data/minerals';
 import { type ColorRole, SHIP_SCALE } from '../data/shipDef';
 import { WEAPONS, ammoKind } from '../data/weapons';
 import { CARGO } from '../data/cargo';
+import { SCANS } from '../data/anomalies';
 import type { Asteroid, Game } from '../sim/game';
 import type { Ship } from '../sim/ship';
 import { type Station } from '../sim/station';
 import type { StrokeRole } from '../sim/stationParts';
+import type { Anomaly } from '../sim/anomalies';
 import { tuning } from '../sim/tuning';
 
 export const PALETTE: Record<ColorRole, string> & Record<string, string> = {
@@ -182,6 +184,7 @@ export class Renderer {
     }
     ctx.globalCompositeOperation = 'source-over';
     this.drawHud(game, ui);
+    this.drawScanTag(game);
     this.drawPickupText(game);
     this.drawLossAlerts(game);
   }
@@ -222,6 +225,27 @@ export class Renderer {
       ctx.restore();
     });
     ctx.globalAlpha = 1;
+  }
+
+  /** Just under the ship while scanning: a progress bar and the time left (or why it isn't scanning). HUD layer. */
+  private drawScanTag(game: Game): void {
+    const w = game.weapons;
+    const tg = w.scanTarget;
+    if (!tg || !(w.scanOn || w.scanProgress > 0) || !game.ship.alive) return;
+    const { ctx, dpr } = this;
+    const p = this.toScreen(game, game.ship.pos);
+    const ok = w.scanOn && !w.scanWhy;
+    const col = ok ? '#d080ff' : '#9a7ab0';
+    const bw = 90 * dpr;
+    const bh = 6 * dpr;
+    const by = p.y + (game.ship.radius + 22) * this.zoom;
+    ctx.strokeStyle = col;
+    ctx.lineWidth = dpr;
+    ctx.strokeRect(p.x - bw / 2, by, bw, bh);
+    ctx.fillStyle = col;
+    ctx.fillRect(p.x - bw / 2, by, bw * Math.min(1, w.scanProgress), bh);
+    const left = (1 - w.scanProgress) * SCANS[tg.kind].scanTime;
+    this.text(w.scanOn && w.scanWhy ? w.scanWhy : `SCAN ${left.toFixed(1)}s`, p.x, by + bh + 6 * dpr, w.scanOn && w.scanWhy ? PALETTE.warn : col, 12, 'center');
   }
 
   /** Floating "+value" text where a fragment was collected. */
@@ -358,6 +382,7 @@ export class Renderer {
       this.stroke(ctx, [p, tail], false, rapid ? '#46ff9a' : PALETTE.hull, rapid ? 3 : 4, 0.35);
     }
 
+    this.drawAnomalies(game);
     this.drawCargo(game);
     this.drawWeaponEffects(game);
 
@@ -604,6 +629,35 @@ export class Renderer {
         }
       }
     }
+    // Scanner, while held: a sweeping fan from the emitter; on the target, brackets that close in as the scan runs.
+    if (w.scanOn) {
+      const t = tuning.weapons.scanner;
+      const hp = game.loadout.current();
+      if (hp !== undefined) {
+        const { pos, dir } = w.muzzle(hp);
+        const s = this.toScreen(game, pos);
+        const a = Math.atan2(dir.y, dir.x);
+        const half = t.coneDeg * (Math.PI / 180);
+        const sweep = a + half * Math.sin(game.time * 6);
+        const COL = '#d080ff';
+        const at = (ang: number, r: number) => add(s, scale(rotate(vec(1, 0), ang), r * z));
+        for (const sgn of [-1, 1]) this.stroke(ctx, [s, at(a + sgn * half, t.range)], false, COL, 1, 0.25);
+        this.stroke(ctx, [s, at(sweep, t.range)], false, COL, 1.4, 0.6);
+      }
+    }
+    if (w.scanTarget && (w.scanOn || w.scanProgress > 0)) {
+      const tg = w.scanTarget;
+      const p = this.toScreen(game, tg.pos);
+      const ok = w.scanOn && !w.scanWhy;
+      const r = (tg.radius + 30) * z * (1.6 - 0.6 * w.scanProgress);
+      const c = r * 0.35;
+      const col = ok ? '#d080ff' : '#7a5a90';
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const corner = add(p, vec(sx * r, sy * r));
+        this.stroke(ctx, [add(corner, vec(-sx * c, 0)), corner, add(corner, vec(0, -sy * c))], false, col, 2, ok ? 0.7 + 0.3 * Math.sin(game.time * 12) : 0.7);
+      }
+
+    }
     // Homing: a box on the locked target.
     const target = kind === 'homing' ? w.homingTarget() : null;
     if (target) {
@@ -686,6 +740,96 @@ export class Renderer {
     // A volatile small package in the hold: the strain crackles off the ship.
     const h = game.cargo.hold;
     if (h?.volatile && game.ship.alive) this.drawStrain(game, this.toScreen(game, game.ship.pos), game.ship.radius * 0.6, h.strain, []);
+  }
+
+  /**
+   * Scan targets. Black hole: a dark core with an accretion swirl spiralling in. Anomaly: rays streaming
+   * outwards. Space rift: a jagged glowing tear, with its lightning bolts. Strange artifact: nested shapes
+   * turning against each other.
+   */
+  private drawAnomalies(game: Game): void {
+    const ctx = this.sctx;
+    const z = this.zoom;
+    for (const a of game.anomalies.items) this.drawAnomaly(game, a, 1);
+    // Events ending (out of time): spinning up and collapsing to a point, a ring rushing in, then a flash
+    // (the burst comes from the sim as it goes).
+    const endTime = tuning.anomalies.endTime;
+    for (const e of game.anomalies.ending) {
+      const f = Math.min(1, e.t / endTime);
+      const s = this.toScreen(game, e.a.pos);
+      if (!this.onScreen(s, 600)) continue;
+      this.drawAnomaly(game, e.a, (1 - f) * (1 - f) * (1 + 0.3 * Math.sin(e.t * 30)));
+      const col = { artifact: '#ffd25a', blackhole: '#b080ff', antigrav: '#9af6ff', rift: '#ff6ad5' }[e.a.kind];
+      this.stroke(ctx, this.ring(s, e.a.radius * z * 6 * (1 - f), 40), true, col, 2.5, 0.3 + 0.7 * f);
+      if (f > 0.85) this.stroke(ctx, this.ring(s, e.a.radius * z * 3 * (f - 0.85) * 6, 24), true, '#ffffff', 3, 1);
+    }
+    // Rift lightning: a jagged bolt, brighter if it struck the ship.
+    for (const b of game.anomalies.bolts) {
+      const a = this.toScreen(game, b.from);
+      const e = add(a, scale(game.space.delta(b.from, b.to), z));
+      const d = sub(e, a);
+      const side = vec(-d.y, d.x);
+      const pts: V[] = [a];
+      for (let i = 1; i < 8; i++) pts.push(add(add(a, scale(d, i / 8)), scale(side, (Math.random() - 0.5) * 0.12)));
+      pts.push(e);
+      this.stroke(ctx, pts, false, '#ff6ad5', b.hitShip ? 4 : 2.5, b.life * 2);
+      this.stroke(ctx, pts, false, '#ffffff', b.hitShip ? 2 : 1, b.life * 3);
+    }
+  }
+
+  /** One scan target. `k`: its size (1 = as it is). */
+  private drawAnomaly(game: Game, a: Anomaly, k: number): void {
+    const ctx = this.sctx;
+    const s = this.toScreen(game, a.pos);
+    if (!this.onScreen(s, 600) || k <= 0.001) return;
+    const r = a.radius * this.zoom * k;
+    const t = a.phase;
+    if (a.kind === 'blackhole') {
+      // Swirl: three arms spiralling in, about a turn and a half each.
+      for (let arm = 0; arm < 3; arm++) {
+        const pts: V[] = [];
+        for (let i = 0; i <= 48; i++) {
+          const f = i / 48;
+          const rr = r * (1 + 4.5 * (1 - f));
+          const ang = arm * ((Math.PI * 2) / 3) + t * 1.2 + f * 9;
+          pts.push(add(s, vec(Math.cos(ang) * rr, Math.sin(ang) * rr)));
+        }
+        this.stroke(ctx, pts, false, arm === 1 ? '#ff9a2e' : '#b080ff', 1.2, 0.5);
+      }
+      // The core: black, so it blots out what's behind it, with a hot rim.
+      ctx.fillStyle = '#000';
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      this.stroke(ctx, this.ring(s, r, 32), true, '#ffd25a', 2, 0.6 + 0.4 * Math.sin(t * 5));
+    } else if (a.kind === 'antigrav') {
+      // Rays streaming out from a bright core.
+      for (let i = 0; i < 16; i++) {
+        const ang = (i / 16) * Math.PI * 2 + 0.3 * Math.sin(t + i);
+        const f = (t * 0.6 + i * 0.37) % 1;
+        const r0 = r * (1.2 + 6 * f);
+        const r1 = r0 + r * 1.5;
+        this.stroke(ctx, [add(s, vec(Math.cos(ang) * r0, Math.sin(ang) * r0)), add(s, vec(Math.cos(ang) * r1, Math.sin(ang) * r1))], false, '#9af6ff', 1.4, 0.8 * (1 - f));
+      }
+      const core = Array.from({ length: 6 }, (_, i) => add(s, vec(Math.cos(i * (Math.PI / 3) + t) * r * 0.6, Math.sin(i * (Math.PI / 3) + t) * r * 0.6)));
+      this.stroke(ctx, core, true, '#ffffff', 2, 0.8);
+    } else if (a.kind === 'rift') {
+      // A jagged tear, flickering.
+      const pts: V[] = [];
+      for (let i = 0; i <= 10; i++) {
+        const f = i / 10 - 0.5;
+        const jag = (i % 2 ? 1 : -1) * r * 0.25 * (0.6 + 0.4 * Math.sin(t * 9 + i));
+        pts.push(add(s, vec(jag, f * r * 3)));
+      }
+      this.stroke(ctx, pts, false, '#ff6ad5', 4, 0.35);
+      this.stroke(ctx, pts, false, '#ffffff', 1.5, 0.7 + 0.3 * Math.sin(t * 13));
+    } else {
+      // The artifact: a square and a triangle turning against each other, and a slow pulse.
+      const sq = Array.from({ length: 4 }, (_, i) => add(s, vec(Math.cos(i * (Math.PI / 2) + t * 0.7) * r, Math.sin(i * (Math.PI / 2) + t * 0.7) * r)));
+      const tri = Array.from({ length: 3 }, (_, i) => add(s, vec(Math.cos(i * ((Math.PI * 2) / 3) - t) * r * 0.75, Math.sin(i * ((Math.PI * 2) / 3) - t) * r * 0.75)));
+      this.stroke(ctx, sq, true, '#ffd25a', 1.6, 0.9);
+      this.stroke(ctx, tri, true, '#ffffff', 1.4, 0.6 + 0.4 * Math.sin(t * 2));
+    }
   }
 
   /** A circle of n points around p (screen space). */
@@ -921,9 +1065,10 @@ export class Renderer {
         color: st === dest ? PALETTE.gold : '#ff9ae0',
       })),
       ...game.fragments.map((f) => ({ pos: f.pos, r: f.size * 1.5, name: MINERALS[f.type].name, color: MINERALS[f.type].color })),
+      ...game.anomalies.items.map((a) => ({ pos: a.pos, r: a.radius * 3, name: `${SCANS[a.kind].name} ${(len(game.space.delta(game.ship.pos, a.pos)) / 1000).toFixed(1)}K · SCAN`, color: '#d080ff' })),
       ...game.cargo.items
         .filter((c) => c !== game.cargo.towed)
-        .map((c) => ({ pos: c.pos, r: c.radius, name: `${CARGO[c.type].name} ${(len(game.space.delta(game.ship.pos, c.pos)) / 1000).toFixed(1)}K · GRAPPLE`, color: '#5cff8a' })),
+        .map((c) => ({ pos: c.pos, r: c.radius, name: `${CARGO[c.type].name} ${(len(game.space.delta(game.ship.pos, c.pos)) / 1000).toFixed(1)}K · ${c.type === 'artifact' ? 'BONUS' : 'GRAPPLE'}`, color: '#5cff8a' })),
     ];
     for (const f of targets) {
       const p = this.toScreen(game, f.pos);
@@ -983,7 +1128,7 @@ export class Renderer {
     };
     const fmt = (n: number, w = 5) => Math.round(n).toString().padStart(w);
 
-    this.text('ASTEROIDS-2000', pad, y, PALETTE.hud, 18);
+    this.text('DELTA-V', pad, y, PALETTE.hud, 18);
     y += lh * 1.3;
     line(`CREDS  ${fmt(game.credits)}`, PALETTE.gold);
     // The job you hold: what, where to, how far, and its countdown if it has one.
@@ -1170,6 +1315,25 @@ export class Renderer {
       ctx.stroke();
       ctx.globalAlpha = 1;
       ctx.shadowBlur = 0;
+    }
+    // Scan targets: a violet cross, pinned to the rim if out of range.
+    for (const a of game.anomalies.items) {
+      let d = game.space.delta(ship.pos, a.pos);
+      const dl = len(d);
+      if (dl > range) d = scale(d, range / dl);
+      const x = cx + d.x * k;
+      const y = cy + d.y * k;
+      const r = 5 * this.dpr;
+      ctx.strokeStyle = '#d080ff';
+      ctx.lineWidth = 1.8 * this.dpr;
+      ctx.globalAlpha = blink;
+      ctx.beginPath();
+      ctx.moveTo(x - r, y - r);
+      ctx.lineTo(x + r, y + r);
+      ctx.moveTo(x + r, y - r);
+      ctx.lineTo(x - r, y + r);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
     }
     // Job cargo out in space: a green diamond, pinned to the rim if out of range.
     for (const c of game.cargo.items) {

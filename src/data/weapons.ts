@@ -4,7 +4,7 @@
 
 import type { Pt } from './shipDef';
 
-export type WeaponKind = 'pea' | 'rapid' | 'missile' | 'homing' | 'shockwave' | 'tractor';
+export type WeaponKind = 'pea' | 'rapid' | 'missile' | 'homing' | 'shockwave' | 'tractor' | 'scanner';
 
 export interface WeaponDef {
   kind: WeaponKind;
@@ -103,9 +103,23 @@ export const WEAPONS: Record<WeaponKind, WeaponDef> = {
     ],
     muzzle: 4,
   },
+  scanner: {
+    kind: 'scanner',
+    name: 'SCANNER',
+    short: 'SCANNER',
+    blurb: 'Equipment, not a weapon. Point it at something to scan, hold still and hold FIRE until the scan completes.',
+    weapon: false,
+    ammo: false,
+    shape: [
+      { pts: [[-1, 0], [1, 0]] },
+      { pts: [[3, -2.4], [1.6, -1.2], [1, 0], [1.6, 1.2], [3, 2.4]] },
+      { pts: [[1, 0], [3.4, 0]] },
+    ],
+    muzzle: 3.5,
+  },
 };
 
 /** Whose ammo a weapon uses: the rapid pea shooter shares the pea shooter's. */
 export const ammoKind = (k: WeaponKind): WeaponKind => (k === 'rapid' ? 'pea' : k);
 
-export const WEAPON_ORDER: WeaponKind[] = ['pea', 'rapid', 'missile', 'homing', 'shockwave', 'tractor'];
+export const WEAPON_ORDER: WeaponKind[] = ['pea', 'rapid', 'missile', 'homing', 'shockwave', 'tractor', 'scanner'];

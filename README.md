@@ -1,4 +1,6 @@
-# asteroids-2000
+# Delta-V
+
+Working title (pencilled in). The repo is still called asteroids-2000.
 
 A vector-style space shooter with momentum-based flight. Just for fun. See [docs/DESIGN.md](docs/DESIGN.md).
 

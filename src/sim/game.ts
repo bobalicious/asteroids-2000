@@ -12,6 +12,7 @@ import { WEAPONS, type WeaponKind } from '../data/weapons';
 import { HOME_STATION, STATIONS } from '../data/stations';
 import { Loadout } from './loadout';
 import { CargoSystem, isCargo } from './cargo';
+import { AnomalySystem } from './anomalies';
 import { CARGO } from '../data/cargo';
 import { Missions } from './missions';
 import { Ship } from './ship';
@@ -164,6 +165,8 @@ export class Game {
   /** Delivery jobs (DESIGN §8.3). */
   /** Job cargo out in the world, and what's on the grapple. */
   cargo = new CargoSystem(this);
+  /** Things to scan out in space (black holes, rifts...), and what they do. */
+  anomalies = new AnomalySystem(this);
   missions = new Missions(this);
   /** True while the ship is latched to the station's docking port. */
   docked = false;
@@ -248,6 +251,7 @@ export class Game {
     this.autoDock = 0;
     this.insideShield = false;
     this.cargo.reset();
+    this.anomalies.reset();
     this.missions.reset();
     this.spawnField();
   }
@@ -299,6 +303,7 @@ export class Game {
       }
     } else if (free) this.autopilot(dt);
     if (!ship.alive && this.cargo.towed) this.cargo.release();
+    this.anomalies.update(dt, free && !this.autoDock);
 
     // While the station pulls the ship in, it holds it: nothing can knock it off course (nor what it's towing).
     const towed = this.cargo.towed;
@@ -861,6 +866,23 @@ export class Game {
   }
 
   /** Leave the port: the ship is pushed slowly backwards. */
+  /** A space rift's lightning jumps the ship by `offset` (and what it's towing with it). */
+  riftJump(offset: V): void {
+    const ship = this.ship;
+    this.burst(ship.pos, 40, 260, ['#ff6ad5', '#ffffff', '#b080ff'], 1.3, false);
+    ship.pos = add(ship.pos, offset);
+    this.space.wrap(ship.pos);
+    const c = this.cargo.towed;
+    if (c) {
+      c.pos = add(c.pos, offset);
+      this.space.wrap(c.pos);
+    }
+    this.cargo.settle();
+    this.burst(ship.pos, 40, 260, ['#ff6ad5', '#ffffff', '#b080ff'], 1.3, false);
+    this.shake = Math.min(1.5, this.shake + 0.5);
+    this.announce('RIFT JUMP', 'info', 1.4);
+  }
+
   /** Grow a message across the screen (not while docked: the station menu is up). */
   announce(text: string, tone: AlertTone = 'warn', life = 2): void {
     if (this.docked) return;

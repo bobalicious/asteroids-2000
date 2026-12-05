@@ -124,14 +124,30 @@ export class DevPanel {
     mi.add(t.missions, 'fine', 0, 2, 0.05).name('Fine: share of pay');
     mi.add(t.missions, 'smallChance', 0, 1, 0.05).name('Board: small package');
     mi.add(t.missions, 'heavyChance', 0, 1, 0.05).name('Board: heavy package');
+    mi.add(t.missions, 'scanChance', 0, 1, 0.05).name('Board: scan');
     mi.add(t.missions, 'volatileChance', 0, 1, 0.05).name('Volatile chance');
     mi.add(t.missions, 'riskVolatile', 1, 4, 0.05).name('Pay × volatile');
     mi.add(t.missions, 'payPerMass', 0, 0.5, 0.01).name('Pay × per unit of mass');
     mi.add(t.missions, 'towTimeFactor', 0.2, 1, 0.05).name('Time: towing speed share');
     mi.add(t.missions, 'grappleTimeFactor', 1, 6, 0.1).name('Time: grapple jobs ×');
+    mi.add(t.missions, 'artifactBonusChance', 0, 1, 0.05).name('Artifact recovery bonus chance');
+    mi.add(t.missions, 'artifactBonusPay', 1, 5, 0.1).name('Artifact recovery pay ×');
     mi.add(t.missions, 'heavyWarn', 0, 1, 0.01).name('Heavy warning below accel share');
     mi.add(t.missions, 'captureMin', 500, 15000, 100).name('Capture: min distance');
     mi.add(t.missions, 'captureMax', 500, 15000, 100).name('Capture: max distance');
+
+    const an = this.gui.addFolder('Scan targets').close();
+    an.add(t.anomalies, 'blackholePull', 0, 200, 1).name('Black hole pull @1200');
+    an.add(t.anomalies, 'antigravPush', 0, 200, 1).name('Anomaly push @1200');
+    an.add(t.anomalies, 'gravityMax', 0, 5000, 50).name('Gravity max (wu/s²)');
+    an.add(t.anomalies, 'gravityReach', 500, 10000, 100).name('Gravity reach');
+    an.add(t.anomalies, 'coreDamage', 0, 100, 1).name('Black hole core damage');
+    an.add(t.anomalies, 'boltEvery', 0.2, 10, 0.1).name('Rift: bolt every (s)');
+    an.add(t.anomalies, 'boltReach', 100, 3000, 50).name('Rift: bolt reach');
+    an.add(t.anomalies, 'boltHitChance', 0, 1, 0.05).name('Rift: hit chance');
+    an.add(t.anomalies, 'jumpMin', 0, 2000, 10).name('Rift: jump min');
+    an.add(t.anomalies, 'jumpMax', 0, 3000, 10).name('Rift: jump max');
+    an.add(t.anomalies, 'endTime', 0.2, 5, 0.1).name('Event ending (s)');
 
     const cg = this.gui.addFolder('Cargo & grapple').close();
     cg.add(t.cargo, 'barGap', 0, 200, 5).name('Bar gap');

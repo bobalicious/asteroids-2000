@@ -91,6 +91,17 @@ export const tuning = {
       rechargeDelay: 0.4,
       cooldown: 3,
     },
+    scanner: {
+      price: 150,
+      /** Scanning: the target must be within this half-angle of the nose (degrees) and this far away (wu, to its edge). */
+      coneDeg: 10,
+      range: 1200,
+      /** "Stationary": slower than this (wu/s) and turning slower than this (deg/s). */
+      maxSpeed: 20,
+      maxSpinDeg: 15,
+      /** When the scan is interrupted, its progress falls back at this share of the scan rate. */
+      fallBack: 0.5,
+    },
     tractor: {
       price: 200,
       /** Narrow beam: half-width (degrees) and reach (wu). */
@@ -261,8 +272,9 @@ export const tuning = {
     /** Out of time on a "fail + fine" job: fined this fraction of the pay. */
     fine: 0.5,
     /** What the board offers: small package, heavy package, else a capture. */
-    smallChance: 0.35,
-    heavyChance: 0.3,
+    smallChance: 0.3,
+    heavyChance: 0.25,
+    scanChance: 0.2,
     /** Chance a job's cargo is volatile, and its pay factor. */
     volatileChance: 0.3,
     riskVolatile: 1.5,
@@ -277,6 +289,31 @@ export const tuning = {
     /** A capture's object is this far from the station (wu). */
     captureMin: 2500,
     captureMax: 8000,
+    /** Timed scan jobs: time allowed also covers the scan, × this (room for lining up and holding still). */
+    scanTimeFactor: 3,
+    /** After scanning a strange artifact: the chance of a bonus for recovering it on the grapple, and what that multiplies the pay by. */
+    artifactBonusChance: 1 / 3,
+    artifactBonusPay: 2,
+  },
+  anomalies: {
+    /**
+     * Gravity: the acceleration (wu/s²) at 1,200 wu from its centre, the black hole pulling, the anomaly pushing.
+     * Stronger closer in (with the square of the distance), capped, out to the reach (wu).
+     */
+    blackholePull: 20,
+    antigravPush: 12,
+    gravityMax: 1500,
+    gravityReach: 4000,
+    /** Black hole: inside its core the ship is crushed (damage per hit, every damage cooldown); rocks and fragments are swallowed. */
+    coreDamage: 25,
+    /** Space rift: a lightning bolt every so often (s); within reach of the ship it may strike and jump the ship. */
+    boltEvery: 2.5,
+    boltReach: 900,
+    boltHitChance: 0.5,
+    jumpMin: 150,
+    jumpMax: 400,
+    /** A timed scan's event ending (out of time): how long it takes to collapse and flash out (s). */
+    endTime: 1.4,
   },
   cargo: {
     /** Gap between the ship and towed cargo: the bar is ship radius + cargo radius + this (wu). */
