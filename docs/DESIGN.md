@@ -336,9 +336,9 @@ Five weapons, plus the tractor beam (equipment). Each takes a hardpoint (§5.11)
 | **Missiles** | Powered missiles with an **area effect**. The blast **can damage you** and **knocks rocks around**. Launching **kicks the ship back** (recoil). |
 | **Homing missiles** | Targets inside a **30° cone** ahead of the nose. While selected, it **always targets the first thing in the cone**; **LEFT SHIFT** switches to the next. The cone isn't drawn, only a box on the target. The **lock holds** once the target leaves the cone. **Can't fire with no target.** Weaker than plain missiles, with a **smaller explosion**. Guidance lasts a **limited time** before they lose the lock. They fly under the **same rules as the ship**: actually powered, visibly, turning and thrusting like a ship. Recoil as for missiles. |
 | **Shockwave** | A cone-shaped wave that shoves everything ahead away and damages it up close, drawn as **rippling, wavy** fronts. Runs on an **energy bar**, not ammo: it drains while the shockwave is on; run it dry and there's a **cooldown**; the energy **fills back up once it's switched off**. |
-| **Tractor beam** (equipment) | Not a weapon, does no damage. Point it at a fragment and hold FIRE to pull it in. |
+| **Tractor beam** (equipment) | Not a weapon, does no damage. Point it at a fragment or a **rock** and hold FIRE to pull it in. It also **grapples job objects** for capture jobs (§8.3). **Pulling a rock also pulls the ship** towards it. Drawn with a **pulling animation**. Its effect, **both the animation and the pull, fades with distance**. |
 
-- **Controls [DECIDED]:** **TAB** cycles the fitted weapons; **SPACE** fires; **LEFT SHIFT** switches homing targets.
+- **Controls [DECIDED]:** **TAB** cycles the fitted weapons; **SPACE** fires; **LEFT SHIFT** switches homing targets; **R** releases the grapple (build note).
 - **Ammo [DECIDED]:** each weapon has its **own ammo**, bought at the Armoury, except that the **pea shooter and rapid pea shooter share** theirs. The shockwave runs on energy instead; the tractor beam uses nothing.
 - **Missile damage [DECIDED]:** both kinds of missile were raised from the first placeholder numbers (see below).
 - **Recoil [DECIDED]:** missiles (plain and homing) kick the ship back. It's an impulse, so lighter hulls are kicked harder. Other weapons have none.
@@ -351,7 +351,7 @@ Five weapons, plus the tractor beam (equipment). Each takes a hardpoint (§5.11)
   | Missiles | 300 | 5 for 25 | engine burns 1.5 s; +4 damage on the rock it hits; blast radius 170, up to 5 damage; recoil kicks a Class 2 ship back ~43 wu/s |
   | Homing missiles | 500 | 4 for 40 | lock lasts 3.5 s, then it coasts; +2 damage on the rock it hits; blast radius 90, up to 3 damage; target range 1800 |
   | Shockwave | 400 | none | hold FIRE: 8 waves/s, each a 60° cone reaching 700, up to 0.5 damage and a shove point-blank, falling off with distance. Energy 100: drains 40/s (2.5 s of use); run dry → 3 s locked out; refills 35/s starting 0.4 s after you let go |
-  | Tractor beam | 200 | none | ±8° beam, reach 900 |
+  | Tractor beam | 200 | none | ±8° beam, reach 900. Holds the nearest rock or fragment any part of which is in the beam. The pull fades in a straight line from full at point-blank to nothing at 900. A rock and the ship pull on each other with the same force (1,000 at point-blank), each moved by force ÷ its own mass: a small rock (mass 5) comes to you faster than you go to it, and a large one (mass 280) barely moves and drags you over. Fragments are reeled in (1,400 wu/s² at point-blank) without tugging the ship. Visual: rings sweep in along the beam and brighten as they near the ship; a tether with rungs reels in the target, and a ring grips it, all brighter the stronger the pull |
 
   - Missiles start with the ship's velocity plus a small launch push, then their own engine accelerates them. They fizzle out harmlessly when their time runs out.
   - Explosions and the shockwave don't cross the station's shield. They shove fragments but don't destroy them; a direct hit still does.
@@ -516,17 +516,42 @@ To be designed. Starting ideas:
 
 Open questions for these are Q-M5 to Q-M8.
 
-### 8.3 Delivery Jobs **[DECIDED: first version in the build; numbers are placeholders]**
+### 8.3 Delivery & Capture Jobs **[DECIDED: in the build; numbers are placeholders]**
 
 - **Job types so far [DECIDED]:**
   - **Deliver a small package to station X.**
   - **Deliver a small package to station X within Y time.** A counter runs down.
+  - **Deliver a heavy package** (optionally timed).
+  - **Capture an object and deliver it:** a **satellite**, a **stranded ship**, a **rare element** or an **astronaut**, each with a **different weight**.
+- **Heavy packages [DECIDED]:** towed on the grapple. You **leave the station with it already grappled**; no tractor beam needed.
+- **Capturing [DECIDED]:** you need a **tractor beam** to grapple the object. **No tractor beam, you can't sign up** for the job.
+  - **Timed captures [DECIDED]:** some are timed. If time runs out before you grapple it, the thing **disintegrates / is destroyed / explodes**. **Once it's grappled it will no longer explode** on the timer.
+  - **Grappling [DECIDED]:** hold the tractor beam on it; once it's reeled in close it **locks on**. A key **releases** it (build note: **R**).
+  - **Delivering [DECIDED]:** **dock with it still attached**.
+- **The grapple [DECIDED]:** a **solid bar** between the ship and the item grabbed. The item has **mass**, and the ship and the item **affect each other** (think of the classic game Thrust).
+- **Damage [DECIDED]:** if a towed thing **hits something, it takes damage**. **Only towed things** take knocks; a small package in the hold doesn't.
+- **Volatile [DECIDED]:** both packages and things being rescued can be **volatile**.
+  - Knocked to zero, a volatile thing **explodes, damaging the ship too**.
+  - **G-force limit:** accelerate it too much and it may **go critical and explode**. The limit is a **combination of time and g-force**: the higher the g-force, the faster it builds, so a **low g-force over time** can make it explode, and so can a **short burst of high g-force**. **Below the limit it recovers.**
+  - The **intensity of the volatility is animated** as it rises, before it explodes.
 - **Built from parts [DECIDED]:** a job is a base idea (deliver) with small pieces added to it, so more can be added later: **package size** (small now; **large** later), **volatility**, **time bound**, **multiple stops**, and whatever else comes up.
 - **Running out of time [DECIDED]:** the board can generate any of three outcomes, and **the more risk for the player, the higher the pay** when it succeeds:
   - **late pays less:** you can still deliver, for reduced pay;
   - **fails:** the job ends and the package is lost;
   - **fails + fine:** the job ends, the package is lost, and you pay a fine. You can't take one of these jobs unless you have enough creds to pay its fine; the board shows it greyed out with the amount needed.
 - **Small packages [DECIDED]:** no effect on the ship (for now).
+- Build notes for cargo, grapple and volatility (placeholders; dev panel "Missions" and "Cargo & grapple"):
+  - Weights (the starter ship is 7): heavy package 8, satellite 6, stranded ship 12, rare element 3, astronaut 2. Toughness: 60, 40, 80, 30, 20.
+  - What happens when a timed capture runs out: the satellite is destroyed, the stranded ship **explodes**, the rare element disintegrates, the astronaut is lost. A volatile one explodes whatever it is. Once grappled, the job has no time limit left.
+  - Each has its own green vector outline (green: protected, §3.1): a braced crate, a satellite with panels and a dish, a blunt little freighter, a crystal in a ring, a figure in a suit.
+  - The bar runs from the ship's centre to the cargo's centre, at ship radius + cargo radius + 30 wu. It neither stretches nor compresses, and the pull and push along it are shared by mass. It's attached at the ship's centre, so towing doesn't twist the ship; the cargo spins freely. The ship and its own towed cargo never collide. Drawn as a double rail with a joint at each end.
+  - The tractor locks an object on once it's within 40 wu of the bar's length. One thing on the grapple at a time. Let go (R), it drifts on; with a tractor fitted you can grab it again.
+  - Docking with cargo on: while the station brings you in and while you're docked, the cargo follows on the bar without colliding, held straight out from the port. Docking at the destination with the job's cargo on the grapple delivers it; without it, you're told to bring it.
+  - Knocks: damage = (change in the cargo's speed − 25 wu/s) × 0.3. Missile and volatile explosions also knock cargo. Bullets pass through cargo.
+  - Volatility: smoothed acceleration (over about 0.1 s) against a limit of 150 wu/s². Above it, strain builds at 0.15 × (fraction over the limit)² per second; below it, strain falls by 0.2 per second; at full strain it explodes (radius 180, the same kind of blast as a missile, shoving and damaging rocks, cargo and the ship). For the hold, the ship's own acceleration counts. Examples: a starter ship at full thrust with a volatile small package goes critical in about 7 s, and recovers fully within a few seconds of easing off. Towing a heavy volatile package, the starter ship can't reach the limit on thrust alone, but swinging it round hard does. A hard knock or a bounce off a shield is a short, high burst and adds a lot of strain at once.
+  - The strain is drawn as a ring round the cargo (or round the ship, for the hold) that beats faster and brighter as strain rises, amber to red to flashing white, with sparks off it and the cargo shaking near the end. The HUD shows the cargo's condition and a VOLATILE strain meter.
+  - The board: 35% small packages, 30% heavy packages, 35% captures (one of the four at random). 30% are volatile (pay ×1.5); about half are timed. Pay = (30 + 10 per 1000 wu of route) × (1 + weight × 0.1) × the risk factors; a capture's route runs from the station to the object to the destination. Captures sit 2,500–8,000 wu from the station, clear of shields, and can go to any station, including the one you're at. Timed heavy deliveries allow for slower flying (timed at 60% of the usual speed); a timed capture's limit covers getting to the object. **Grapple jobs get 3× that time** [DECIDED: at least 3×], heavy deliveries and captures alike.
+  - HUD and markers: until the object's on the grapple, the job line shows its distance, an edge arrow points to it ("SATELLITE 4.2K · GRAPPLE"), and the radar shows a green diamond.
 - **One job at a time [DECIDED].**
 - Build notes (all numbers on the dev panel under Missions):
   - Each station's Job Centre offers 4 jobs to other stations, freshly generated each time you dock there. About half are timed, with one of the three outcomes at random.
@@ -535,7 +560,7 @@ Open questions for these are Q-M5 to Q-M8.
   - Delivered automatically when you dock at the destination; the pay is added and the message shows at the station and in flight.
   - **ABANDON JOB** in the Job Centre gives the job up. A fails + fine job charges its fine if you abandon it before time runs out; other jobs cost nothing.
   - HUD: "JOB  SMALL PACKAGE → HALCYON", then the distance and countdown underneath (flashing red under 15 s, then LATE and a count up on a late-pays-less job).
-  - In the code: package sizes are a table (`PACKAGES`), and the other pieces are "traits", each one rule (how it reads on the board, its pay factor, its countdown, what happens when it runs out, what it changes on delivery). Adding volatility means adding one trait. Stops are already a list, delivered in order; the board only makes one-stop jobs for now.
+  - In the code: a job has a base (deliver or capture) and a cargo from a table (`src/data/cargo.ts`). The other pieces are "traits", each one rule (how it reads on the board, its pay factor, a check before you can take it, its countdown, what happens when it runs out, what it changes on delivery): today the time limit and volatile. Stops are already a list, delivered in order; the board only makes one-stop jobs for now.
 
 ---
 
@@ -801,4 +826,9 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-05 | More ships to come: fighter, dart, corvette, frigate, hauler. Shipyard to add wings, beef up engines and swap body parts on a core body | 80s-arcade-style ships in vector. See §5.12 |
 | 2026-12-05 | Stations built from parts that combine in different ways, so they can later be generated from a seed | Five different designs, two with more than one port. See §7.6 |
 | 2026-12-05 | Job timers stop at game over | See §8.3 |
+| 2026-12-05 | Tractor beam also pulls rocks, which pulls the ship too; a pulling animation; animation and pull fade with distance | See §6.1 |
+| 2026-12-05 | New jobs: deliver a heavy package (leaves on the grapple), and capture an object (satellite, stranded ship, rare element, astronaut, each a different weight) and deliver it; needs a tractor beam | Timed captures: the object is lost if time runs out before it's grappled. Grapple by tractor, release with a key, dock with it attached. See §8.3 |
+| 2026-12-05 | The grapple is a solid bar; the cargo has mass and the ship and cargo affect each other (as in Thrust) | See §8.3 |
+| 2026-12-05 | Volatile cargo (packages and rescues): towed things take knock damage; volatile ones explode at zero, damaging the ship; too much g-force over time makes them go critical, below the limit they recover; strain is animated | Only towed things take knocks. See §8.3 |
+| 2026-12-05 | Grapple jobs get at least 3 times the time | Build: their whole limit × 3 (dev panel "Time: grapple jobs ×"). See §8.3 |
 | 2026-12-05 | HUD: no tagline, speed, spin or rock count; dev shortcuts only while the dev panel is open | |

@@ -5,6 +5,7 @@ import { type V, add, clamp, clampLen, len, rotate, scale, sub, vec } from '../c
 import { MINERALS } from '../data/minerals';
 import { type ColorRole, SHIP_SCALE } from '../data/shipDef';
 import { WEAPONS, ammoKind } from '../data/weapons';
+import { CARGO } from '../data/cargo';
 import type { Asteroid, Game } from '../sim/game';
 import type { Ship } from '../sim/ship';
 import { type Station } from '../sim/station';
@@ -357,6 +358,7 @@ export class Renderer {
       this.stroke(ctx, [p, tail], false, rapid ? '#46ff9a' : PALETTE.hull, rapid ? 3 : 4, 0.35);
     }
 
+    this.drawCargo(game);
     this.drawWeaponEffects(game);
 
     if (ship.alive) {
@@ -547,7 +549,8 @@ export class Renderer {
     }
     if (!game.ship.alive || game.docked) return;
     const kind = w.selectedKind();
-    // Tractor beam, while held: a narrow cone of light from the emitter.
+    // Tractor beam, while held: a narrow cone with rings sweeping in towards the emitter, fading with distance,
+    // and a tether reeling in whatever it has hold of.
     if (w.tractorOn) {
       const t = tuning.weapons.tractor;
       const hp = game.loadout.current();
@@ -556,10 +559,49 @@ export class Renderer {
         const s = this.toScreen(game, pos);
         const a = Math.atan2(dir.y, dir.x);
         const half = t.beamDeg * (Math.PI / 180);
-        const edge = (sgn: number) => add(s, scale(rotate(vec(1, 0), a + sgn * half), t.range * z));
-        const shimmer = 0.15 + 0.08 * Math.sin(game.time * 30);
-        this.stroke(ctx, [s, edge(1)], false, '#7fe9ff', 1, shimmer);
-        this.stroke(ctx, [s, edge(-1)], false, '#7fe9ff', 1, shimmer);
+        const COL = '#7fe9ff';
+        const at = (r: number, off: number) => add(s, scale(rotate(vec(1, 0), a + off), r * z));
+        // Edges: in short pieces, each fainter than the last.
+        const n = 10;
+        for (let i = 0; i < n; i++) {
+          const fade = 1 - (i + 0.5) / n;
+          for (const sgn of [-1, 1]) this.stroke(ctx, [at((t.range * i) / n, sgn * half), at((t.range * (i + 1)) / n, sgn * half)], false, COL, 1, 0.4 * fade);
+        }
+        // Rings travelling inwards: each starts faint at the far end and brightens as it nears the ship.
+        const rings = 7;
+        for (let k = 0; k < rings; k++) {
+          const f = 1 - ((game.time * 0.9 + k / rings) % 1); // 1 = far end, 0 = emitter
+          const r = t.range * f;
+          if (r < 8) continue;
+          const fade = 1 - f;
+          const arc = Array.from({ length: 7 }, (_, i) => at(r, -half + (2 * half * i) / 6));
+          this.stroke(ctx, arc, false, COL, 1 + 1.2 * fade, 0.1 + 0.6 * fade * fade);
+        }
+        // The tether: converging lines to the target with rungs reeling in, as strong as the pull.
+        const tg = w.tractorTarget;
+        if (tg) {
+          const k = w.tractorStrength;
+          const p = add(s, scale(game.space.delta(pos, tg.pos), z));
+          const d = sub(p, s);
+          const L = len(d);
+          if (L > 1) {
+            const u = scale(d, 1 / L);
+            const side = vec(-u.y, u.x);
+            const wTarget = tg.radius * 0.9 * z;
+            const w0 = 3 * this.dpr;
+            for (const sgn of [-1, 1]) this.stroke(ctx, [add(s, scale(side, sgn * w0)), add(p, scale(side, sgn * wTarget))], false, COL, 1.2, 0.25 + 0.5 * k);
+            for (let i = 0; i < 6; i++) {
+              const f = 1 - ((game.time * 2.2 + i / 6) % 1);
+              const c = add(s, scale(d, f));
+              const hw = w0 + (wTarget - w0) * f;
+              this.stroke(ctx, [add(c, scale(side, hw)), sub(c, scale(side, hw))], false, COL, 1.3, (0.2 + 0.8 * k) * (0.3 + 0.7 * (1 - f)));
+            }
+            // A ring gripping the target.
+            const grip = (tg.radius + 6) * z * (1 + 0.08 * Math.sin(game.time * 14));
+            const ring = Array.from({ length: 25 }, (_, i) => add(p, scale(rotate(vec(1, 0), (i / 24) * Math.PI * 2), grip)));
+            this.stroke(ctx, ring, false, COL, 1.2, 0.2 + 0.6 * k);
+          }
+        }
       }
     }
     // Homing: a box on the locked target.
@@ -600,6 +642,80 @@ export class Renderer {
         const c = add(s, scale(d, t));
         const hw = (3 * this.dpr + (w - 3 * this.dpr) * t) * (0.8 + 0.2 * Math.sin(game.time * 20 + k));
         this.stroke(ctx, [add(c, scale(side, hw)), sub(c, scale(side, hw))], false, color, 1.2, a * (0.3 + 0.5 * t));
+      }
+    }
+  }
+
+  /** Job cargo: its outline (green: protected), the grapple's bar, knock flashes and volatile strain. */
+  private drawCargo(game: Game): void {
+    const ctx = this.sctx;
+    const z = this.zoom;
+    const GREEN = '#5cff8a';
+    const towed = game.cargo.towed;
+    // The bar: a solid double rail from the ship's centre to the cargo, with a joint at each end.
+    if (towed && game.ship.alive) {
+      const a = this.toScreen(game, game.ship.pos);
+      const b = add(a, scale(game.space.delta(game.ship.pos, towed.pos), z));
+      const d = sub(b, a);
+      const L = len(d);
+      if (L > 1) {
+        const u = scale(d, 1 / L);
+        const side = scale(vec(-u.y, u.x), 2.2 * this.dpr);
+        const from = add(a, scale(u, game.ship.radius * 0.55 * z));
+        const to = sub(b, scale(u, towed.radius * z));
+        this.stroke(ctx, [add(from, side), add(to, side)], false, '#c8ffd8', 1.4);
+        this.stroke(ctx, [sub(from, side), sub(to, side)], false, '#c8ffd8', 1.4);
+        for (const p of [from, to]) this.stroke(ctx, this.ring(p, 3.5 * this.dpr, 10), true, '#ffffff', 1.4);
+      }
+    }
+    for (const c of game.cargo.items) {
+      const s = this.toScreen(game, c.pos);
+      if (!this.onScreen(s, c.radius + 40)) continue;
+      const def = CARGO[c.type];
+      // Volatile strain shakes it, the harder the closer it is to going critical.
+      const jit = c.volatile && c.strain > 0.5 ? (c.strain - 0.5) * 6 * this.dpr : 0;
+      const at = add(s, vec((Math.random() - 0.5) * jit, (Math.random() - 0.5) * jit));
+      const hurt = 1 - Math.max(0, c.hp) / def.hp;
+      for (const l of def.lines) {
+        const pts = l.pts.map(([x, y]) => add(at, scale(rotate(vec(x, y), c.angle), z)));
+        this.stroke(ctx, pts, l.closed, hurt > 0.66 && Math.floor(game.time * 6) % 2 === 0 ? '#ffb020' : GREEN, 1.6);
+        if (c.flash > 0) this.stroke(ctx, pts, l.closed, '#ffffff', 1.6 + 2 * c.flash, c.flash);
+      }
+      if (c.volatile) this.drawStrain(game, at, c.radius, c.strain);
+    }
+    // A volatile small package in the hold: the strain shows around the ship.
+    const h = game.cargo.hold;
+    if (h?.volatile && game.ship.alive) this.drawStrain(game, this.toScreen(game, game.ship.pos), game.ship.radius, h.strain);
+  }
+
+  /** A circle of n points around p (screen space). */
+  private ring(p: V, r: number, n: number): V[] {
+    return Array.from({ length: n }, (_, i) => add(p, scale(vec(Math.cos((i / n) * Math.PI * 2), Math.sin((i / n) * Math.PI * 2)), r)));
+  }
+
+  /**
+   * Volatile strain, 0..1: a pulsing ring that beats faster and brighter as strain rises, turning from amber
+   * to red to white, with sparks crackling off it near the end. Calm cargo shows a slow, faint amber pulse.
+   */
+  private drawStrain(game: Game, s: V, radius: number, strain: number): void {
+    const ctx = this.sctx;
+    const z = this.zoom;
+    const rate = 1.5 + 14 * strain * strain;
+    const beat = 0.5 + 0.5 * Math.sin(game.time * rate * Math.PI * 2);
+    const color = strain < 0.4 ? '#ffb020' : strain < 0.8 ? '#ff4030' : beat > 0.5 ? '#ffffff' : '#ff4030';
+    const r = (radius + 8 + 6 * beat * strain) * z;
+    this.stroke(ctx, this.ring(s, r, 28), true, color, 1 + 2.5 * strain, 0.25 + 0.75 * Math.max(strain, 0.15) * (0.5 + 0.5 * beat));
+    if (strain > 0.35) {
+      const arcs = Math.round(strain * 6);
+      for (let i = 0; i < arcs; i++) {
+        const a0 = Math.random() * Math.PI * 2;
+        const pts: V[] = [];
+        for (let k = 0; k <= 4; k++) {
+          const a = a0 + k * 0.12;
+          const rr = r + (Math.random() - 0.5) * 10 * z * strain;
+          pts.push(add(s, vec(Math.cos(a) * rr, Math.sin(a) * rr)));
+        }
+        this.stroke(ctx, pts, false, '#ffffff', 1, strain);
       }
     }
   }
@@ -802,6 +918,9 @@ export class Renderer {
         color: st === dest ? PALETTE.gold : '#ff9ae0',
       })),
       ...game.fragments.map((f) => ({ pos: f.pos, r: f.size * 1.5, name: MINERALS[f.type].name, color: MINERALS[f.type].color })),
+      ...game.cargo.items
+        .filter((c) => c !== game.cargo.towed)
+        .map((c) => ({ pos: c.pos, r: c.radius, name: `${CARGO[c.type].name} ${(len(game.space.delta(game.ship.pos, c.pos)) / 1000).toFixed(1)}K · GRAPPLE`, color: '#5cff8a' })),
     ];
     for (const f of targets) {
       const p = this.toScreen(game, f.pos);
@@ -869,13 +988,32 @@ export class Renderer {
     const job = ms.active;
     if (job) {
       y += lh * 0.3;
-      const dest = ms.destination()!;
+      const wp = ms.waypoint()!;
       line(`JOB    ${ms.title(job)}`, PALETTE.gold);
       const st = ms.status(job);
-      const dist = `${(len(game.space.delta(ship.pos, dest.pos)) / 1000).toFixed(1)}K wu`;
+      const dist = `${wp.cargo ? `${wp.name} ` : ''}${(len(game.space.delta(ship.pos, wp.pos)) / 1000).toFixed(1)}K wu`;
       const lineY = y;
-      line(`       ${dist.padEnd(10)}`, PALETTE.gold);
-      if (st) this.text(st.text, pad + 175 * dpr, lineY, st.warn && Math.floor(game.time * 4) % 2 === 0 ? PALETTE.warn : st.warn ? '#ffffff' : PALETTE.gold, 13);
+      line(`       ${dist}`, wp.cargo ? '#5cff8a' : PALETTE.gold);
+      if (st) this.text(st.text, pad + 300 * dpr, lineY, st.warn && Math.floor(game.time * 4) % 2 === 0 ? PALETTE.warn : st.warn ? '#ffffff' : PALETTE.gold, 13);
+      // The cargo's condition, and a volatile thing's strain.
+      const c = game.cargo.forJob(job.id);
+      const meter = (label: string, f: number, color: string) => {
+        this.text(label, pad, y, color, 13);
+        const bx = pad + 105 * dpr;
+        const bw = 120 * dpr;
+        this.ctx.fillStyle = color;
+        this.ctx.globalAlpha = 0.25;
+        this.ctx.fillRect(bx, y - 5 * dpr, bw, 8 * dpr);
+        this.ctx.globalAlpha = 1;
+        this.ctx.fillRect(bx, y - 5 * dpr, bw * clamp(f, 0, 1), 8 * dpr);
+        y += lh;
+      };
+      if (c) meter('CARGO', c.hp / CARGO[c.type].hp, '#5cff8a');
+      const strain = c?.volatile ? c.strain : game.cargo.hold?.jobId === job.id && game.cargo.hold.volatile ? game.cargo.hold.strain : null;
+      if (strain !== null) {
+        const hot = strain > 0.66 && Math.floor(game.time * 8) % 2 === 0;
+        meter('VOLATILE', strain, hot ? '#ffffff' : strain > 0.4 ? PALETTE.warn : '#ffb020');
+      }
     }
     if (ms.notice) {
       this.ctx.globalAlpha = Math.min(1, ms.notice.life);
@@ -971,6 +1109,7 @@ export class Renderer {
         'SPACE       FIRE',
         'TAB         NEXT WEAPON',
         'L-SHIFT     NEXT TARGET (HOMING)',
+        'R           RELEASE GRAPPLE',
         ...(ui.dev ? ['`           DEV PANEL: TUNING'] : []),
         ...(ui.devOpen ? ['Z           ZERO MOTION (DEV)', 'T           TELEPORT TO STATION (DEV)', 'C           +100 CREDS (DEV)', 'X           DESTROY A RANDOM ENGINE (DEV)'] : []),
         'H           HIDE HELP',
@@ -1028,6 +1167,27 @@ export class Renderer {
       ctx.stroke();
       ctx.globalAlpha = 1;
       ctx.shadowBlur = 0;
+    }
+    // Job cargo out in space: a green diamond, pinned to the rim if out of range.
+    for (const c of game.cargo.items) {
+      if (c === game.cargo.towed) continue;
+      let d = game.space.delta(ship.pos, c.pos);
+      const dl = len(d);
+      if (dl > range) d = scale(d, range / dl);
+      const x = cx + d.x * k;
+      const y = cy + d.y * k;
+      const r = 5 * this.dpr;
+      ctx.strokeStyle = '#5cff8a';
+      ctx.lineWidth = 1.6 * this.dpr;
+      ctx.globalAlpha = blink;
+      ctx.beginPath();
+      ctx.moveTo(x, y - r);
+      ctx.lineTo(x + r, y);
+      ctx.lineTo(x, y + r);
+      ctx.lineTo(x - r, y);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.globalAlpha = 1;
     }
     // Stations: a ring the size of the shield, pinned to the rim if out of range (gold: your job's destination).
     const dest = game.missions.destination();

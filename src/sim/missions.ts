@@ -1,48 +1,57 @@
-// Delivery jobs from the Job Centre (DESIGN §8.3).
+// Jobs from the Job Centre (DESIGN §8.3).
 //
-// A job is a base, "carry this cargo from a station to its stops", plus traits: small rules bolted on.
-// Today: package size (small only) and a time limit. Built so more slot in alongside:
-//   - a new package size (e.g. large): add it to PACKAGES;
-//   - a new trait (e.g. volatile): add its type to Trait, its rules to TRAITS, and a roll in rollTraits();
-//   - multiple stops: `stops` is already a list, delivered in order (the board only makes one-stop jobs for now).
+// A job is a base plus traits: small rules bolted on.
+//   Bases: 'deliver' carries cargo from a station to its stops; 'capture' goes out to an object in space,
+//   grapples it with the tractor beam, and brings it to a station.
+//   Cargo (data/cargo.ts): a small package rides in the hold; heavy packages and captured objects hang off
+//   the grapple (sim/cargo.ts). You dock with towed cargo still on the grapple to deliver it.
+//   Traits: a time limit, and volatile. Add more by adding a type to Trait, rules to TRAITS, and a roll in rollTraits().
+//   Multiple stops: `stops` is already a list, delivered in order (the board only makes one-stop jobs for now).
 // You hold one job at a time.
 
-import { len } from '../core/vec';
+import { type V, add, fromAngle, len } from '../core/vec';
+import { CAPTURE_KINDS, CARGO, type CargoType, type TowKind } from '../data/cargo';
+import type { Cargo } from './cargo';
 import type { Game } from './game';
 import type { Station } from './station';
 import { tuning } from './tuning';
 
-// ---------- cargo ----------
-export type PackageSize = 'small';
-
-export const PACKAGES: Record<PackageSize, { name: string; payFactor: number }> = {
-  small: { name: 'SMALL PACKAGE', payFactor: 1 },
-};
+export type JobKind = 'deliver' | 'capture';
 
 // ---------- traits ----------
-/** What happens when a timed job's counter runs out. */
-export type Expiry = 'late' | 'fail' | 'fine';
+/** What happens when a timed job's counter runs out. 'lost': a capture's object is gone before you grapple it. */
+export type Expiry = 'late' | 'fail' | 'fine' | 'lost';
 
 export interface TimeLimit {
   kind: 'timed';
-  /** Seconds allowed from accepting the job. */
+  /** Seconds allowed from accepting the job (to deliver it; for a capture, to grapple its object). */
   limit: number;
   onExpire: Expiry;
   /** The counter has run out (only matters for 'late': the job carries on). */
   expired: boolean;
 }
 
+/** The cargo is volatile: it explodes if knocked to nothing or strained too hard by g-force. */
+export interface Volatile {
+  kind: 'volatile';
+}
+
 /** Every trait a job can carry. Add new ones to this union. */
-export type Trait = TimeLimit;
+export type Trait = TimeLimit | Volatile;
 
 export interface Job {
   id: number;
+  kind: JobKind;
   /** Station ids. */
   from: number;
   stops: number[];
   /** Index into stops of the next delivery. */
   next: number;
-  cargo: PackageSize;
+  cargo: CargoType;
+  /** Capture: where the object waits. */
+  pickup?: V;
+  /** Capture: the object has been grappled (its time limit no longer applies). */
+  grappled: boolean;
   traits: Trait[];
   /** Pay on delivery, as quoted on the board (traits may change what you actually get). */
   pay: number;
@@ -58,10 +67,10 @@ interface TraitRules<T extends Trait> {
   describe(t: T, job: Job): string;
   /** Pay multiplier for the risk it adds. */
   payFactor(t: T): number;
-  /** Flight / menu status, e.g. the countdown. */
-  status?(t: T, job: Job, game: Game): { text: string; warn: boolean } | null;
   /** Before the player takes the job: return a reason they can't, or null. */
   canTake?(t: T, job: Job, game: Game): string | null;
+  /** Flight / menu status, e.g. the countdown. */
+  status?(t: T, job: Job, game: Game): { text: string; warn: boolean } | null;
   /** Every step while held. Return a message to end the job as failed. */
   update?(t: T, job: Job, game: Game): string | null;
   /** On final delivery: adjust the pay, with a note for the message. */
@@ -73,6 +82,7 @@ interface TraitRules<T extends Trait> {
 const m = () => tuning.missions;
 const fine = (job: Job) => Math.round(job.pay * m().fine);
 const timeLeft = (t: TimeLimit, job: Job, game: Game) => t.limit - (game.missions.clock - job.acceptedAt);
+const isVolatile = (job: Job) => job.traits.some((t) => t.kind === 'volatile');
 
 export const fmtTime = (s: number): string => {
   const a = Math.max(0, Math.ceil(s));
@@ -82,17 +92,27 @@ export const fmtTime = (s: number): string => {
 const TRAITS: { [K in Trait['kind']]: TraitRules<Extract<Trait, { kind: K }>> } = {
   timed: {
     describe: (t, job) =>
-      `WITHIN ${fmtTime(t.limit)}  ·  ` +
-      { late: `LATE PAYS ${Math.round(m().latePay * 100)}%`, fail: 'FAILS IF LATE', fine: `FAILS + ${fine(job)} CREDS FINE IF LATE` }[t.onExpire],
+      t.onExpire === 'lost'
+        ? `GRAPPLE WITHIN ${fmtTime(t.limit)} OR IT ${CARGO[job.cargo].fate}`
+        : `WITHIN ${fmtTime(t.limit)}  ·  ` +
+          { late: `LATE PAYS ${Math.round(m().latePay * 100)}%`, fail: 'FAILS IF LATE', fine: `FAILS + ${fine(job)} CREDS FINE IF LATE` }[t.onExpire],
     canTake: (t, job, game) => (t.onExpire === 'fine' && game.credits < fine(job) ? `NEEDS ${fine(job)} CREDS TO COVER THE FINE` : null),
-    payFactor: (t) => ({ late: m().riskLate, fail: m().riskFail, fine: m().riskFine })[t.onExpire],
+    payFactor: (t) => ({ late: m().riskLate, fail: m().riskFail, fine: m().riskFine, lost: m().riskFail })[t.onExpire],
     status: (t, job, game) => {
+      if (t.onExpire === 'lost' && job.grappled) return null;
       const left = timeLeft(t, job, game);
-      if (left > 0) return { text: fmtTime(left), warn: left < 15 };
+      if (left > 0) return { text: t.onExpire === 'lost' ? `GRAPPLE IN ${fmtTime(left)}` : fmtTime(left), warn: left < 15 };
       return { text: `LATE ${fmtTime(-left)}`, warn: true };
     },
     update: (t, job, game) => {
       if (t.expired || timeLeft(t, job, game) > 0) return null;
+      if (t.onExpire === 'lost') {
+        if (job.grappled) return null;
+        t.expired = true;
+        const c = game.cargo.forJob(job.id);
+        if (c) game.cargo.destroy(c, '', false, c.volatile || CARGO[c.type].explodesOnFate);
+        return `OUT OF TIME: THE ${CARGO[job.cargo].name} ${CARGO[job.cargo].fate}`;
+      }
       t.expired = true;
       if (t.onExpire === 'late') return null;
       if (t.onExpire === 'fine') {
@@ -108,18 +128,30 @@ const TRAITS: { [K in Trait['kind']]: TraitRules<Extract<Trait, { kind: K }>> } 
       return `FINED ${fine(job)} CREDS`;
     },
   },
+  volatile: {
+    describe: () => 'VOLATILE',
+    payFactor: () => m().riskVolatile,
+  },
 };
 
 /** The rules for a trait, whatever its kind. */
 const rules = (t: Trait) => TRAITS[t.kind] as TraitRules<Trait>;
 
-/** Traits for a new job on the board, given its route length (wu). */
-function rollTraits(distance: number): Trait[] {
+/** Traits for a new job on the board. `grabDistance`: for a capture, how far it is to its object. */
+function rollTraits(kind: JobKind, cargo: CargoType, distance: number, grabDistance: number): Trait[] {
   const out: Trait[] = [];
   if (Math.random() < m().timedChance) {
-    const kinds: Expiry[] = ['late', 'fail', 'fine'];
-    out.push({ kind: 'timed', limit: Math.round(distance / m().timeSpeed + m().timeSlack), onExpire: kinds[Math.floor(Math.random() * kinds.length)], expired: false });
+    // Grapple jobs (anything towed, captures included) get extra time.
+    const extra = CARGO[cargo].towed ? m().grappleTimeFactor : 1;
+    if (kind === 'capture') {
+      out.push({ kind: 'timed', limit: Math.round((grabDistance / m().timeSpeed + m().timeSlack) * extra), onExpire: 'lost', expired: false });
+    } else {
+      const kinds: Expiry[] = ['late', 'fail', 'fine'];
+      const speed = m().timeSpeed * (CARGO[cargo].towed ? m().towTimeFactor : 1);
+      out.push({ kind: 'timed', limit: Math.round((distance / speed + m().timeSlack) * extra), onExpire: kinds[Math.floor(Math.random() * kinds.length)], expired: false });
+    }
   }
+  if (Math.random() < m().volatileChance) out.push({ kind: 'volatile' });
   return out;
 }
 
@@ -162,36 +194,60 @@ export class Missions {
 
   refreshBoard(station: Station): void {
     const others = this.game.stations.filter((s) => s !== station);
+    const pick = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
     const jobs: Job[] = [];
     for (let i = 0; i < m().boardSize && others.length; i++) {
-      const to = others[Math.floor(Math.random() * others.length)];
-      jobs.push(this.makeJob(station, [to]));
+      const r = Math.random();
+      if (r < m().smallChance) jobs.push(this.makeJob('deliver', 'small', station, [pick(others)]));
+      else if (r < m().smallChance + m().heavyChance) jobs.push(this.makeJob('deliver', 'heavy', station, [pick(others)]));
+      else jobs.push(this.makeJob('capture', pick(CAPTURE_KINDS), station, [pick(this.game.stations)], this.pickupNear(station)));
     }
     this.boards.set(station.id, jobs);
   }
 
-  private makeJob(from: Station, stops: Station[]): Job {
-    let distance = 0;
-    let at = from;
-    for (const s of stops) {
-      distance += len(this.game.space.delta(at.pos, s.pos));
-      at = s;
+  /** Somewhere out in the field for a capture: a fair way from the station, clear of every shield. */
+  private pickupNear(station: Station): V {
+    const g = this.game;
+    let p = station.pos;
+    for (let tries = 0; tries < 50; tries++) {
+      const d = m().captureMin + Math.random() * (m().captureMax - m().captureMin);
+      p = add(station.pos, fromAngle(Math.random() * Math.PI * 2, d));
+      g.space.wrap(p);
+      if (g.stations.every((s) => len(g.space.delta(s.pos, p)) > s.shieldRadius + 400)) break;
     }
-    const cargo: PackageSize = 'small';
-    const traits = rollTraits(distance);
-    const base = m().payBase + (m().payPer1000 * distance) / 1000;
-    const pay = Math.round(traits.reduce((p, t) => p * rules(t).payFactor(t), base * PACKAGES[cargo].payFactor));
-    return { id: this.nextId++, from: from.id, stops: stops.map((s) => s.id), next: 0, cargo, traits, pay, distance, acceptedAt: 0 };
+    return p;
   }
 
-  /** "SMALL PACKAGE → HALCYON" */
+  private makeJob(kind: JobKind, cargo: CargoType, from: Station, stops: Station[], pickup?: V): Job {
+    const space = this.game.space;
+    let distance = 0;
+    let at = from.pos;
+    let grab = 0;
+    if (pickup) {
+      grab = len(space.delta(at, pickup));
+      distance += grab;
+      at = pickup;
+    }
+    for (const s of stops) {
+      distance += len(space.delta(at, s.pos));
+      at = s.pos;
+    }
+    const traits = rollTraits(kind, cargo, distance, grab);
+    const base = (m().payBase + (m().payPer1000 * distance) / 1000) * (1 + CARGO[cargo].mass * m().payPerMass);
+    const pay = Math.round(traits.reduce((p, t) => p * rules(t).payFactor(t), base));
+    return { id: this.nextId++, kind, from: from.id, stops: stops.map((s) => s.id), next: 0, cargo, pickup, grappled: false, traits, pay, distance, acceptedAt: 0 };
+  }
+
+  /** "SMALL PACKAGE → HALCYON", "CAPTURE SATELLITE → TALOS" */
   title(job: Job): string {
-    return `${PACKAGES[job.cargo].name} → ${job.stops.map((id) => this.game.stationById(id).name).join(' → ')}`;
+    const to = job.stops.map((id) => this.game.stationById(id).name).join(' → ');
+    return `${job.kind === 'capture' ? 'CAPTURE ' : ''}${CARGO[job.cargo].name} → ${to}`;
   }
 
-  /** Board text for the traits, e.g. "WITHIN 1:05 · FAILS IF LATE" (empty for a plain job). */
+  /** Board text for the job's needs and traits, e.g. "ON THE GRAPPLE · VOLATILE · WITHIN 1:05 · FAILS IF LATE". */
   terms(job: Job): string {
-    return job.traits.map((t) => rules(t).describe(t, job)).join('  ·  ');
+    const base = job.kind === 'capture' ? ['NEEDS A TRACTOR BEAM'] : CARGO[job.cargo].towed ? ['ON THE GRAPPLE'] : [];
+    return [...base, ...job.traits.map((t) => rules(t).describe(t, job))].join('  ·  ');
   }
 
   /** Live status of the held job (e.g. its countdown), or null. */
@@ -208,8 +264,20 @@ export class Missions {
     return this.active ? this.game.stationById(this.active.stops[this.active.next]) : null;
   }
 
-  /** Why the player can't take this job right now (a trait's condition), or null if they can. */
+  /** Where to head now: the job's cargo while it's out there and not on the grapple, otherwise the station. */
+  waypoint(): { pos: V; name: string; cargo: boolean } | null {
+    const job = this.active;
+    if (!job) return null;
+    const c = this.game.cargo.forJob(job.id);
+    if (c && this.game.cargo.towed !== c) return { pos: c.pos, name: CARGO[c.type].name, cargo: true };
+    const st = this.destination()!;
+    return { pos: st.pos, name: st.name, cargo: false };
+  }
+
+  /** Why the player can't take this job right now, or null if they can. */
   blocker(job: Job): string | null {
+    const lo = this.game.loadout;
+    if (job.kind === 'capture' && !lo.active().some((hp) => lo.kindOn(hp) === 'tractor')) return 'NEEDS A TRACTOR BEAM FITTED';
     for (const t of job.traits) {
       const why = rules(t).canTake?.(t, job, this.game);
       if (why) return why;
@@ -225,25 +293,63 @@ export class Missions {
     board.splice(i, 1);
     job.acceptedAt = this.clock;
     this.active = job;
+    const g = this.game;
+    if (job.kind === 'capture') g.cargo.spawn(job.cargo as TowKind, job.pickup!, isVolatile(job), job.id);
+    else if (CARGO[job.cargo].towed) {
+      // A heavy package leaves the station already on the grapple.
+      g.cargo.towed = g.cargo.spawn(job.cargo as TowKind, g.ship.pos, isVolatile(job), job.id);
+      if (g.docked) g.cargo.holdAtPort();
+    } else g.cargo.hold = { jobId: job.id, volatile: isVolatile(job), strain: 0, accel: 0 };
+    g.cargo.settle();
     return true;
+  }
+
+  /** The tractor has put a job's object on the grapple. */
+  onGrapple(c: Cargo): void {
+    const job = this.active;
+    if (!job || job.id !== c.jobId) return;
+    if (!job.grappled && job.kind === 'capture') this.say(`${CARGO[c.type].name} GRAPPLED`, true);
+    job.grappled = true;
+  }
+
+  /** The job's cargo was destroyed: the job fails. */
+  cargoLost(jobId: number, text: string): void {
+    if (this.active?.id !== jobId) return;
+    this.endJob();
+    this.say(`${text}: JOB FAILED`, false);
+  }
+
+  /** Clear the held job and anything of it still out in the world. */
+  private endJob(): void {
+    const job = this.active;
+    this.active = null;
+    if (!job) return;
+    const c = this.game.cargo.forJob(job.id);
+    if (c) this.game.cargo.remove(c);
+    if (this.game.cargo.hold?.jobId === job.id) this.game.cargo.hold = null;
   }
 
   abandon(): string {
     const job = this.active;
     if (!job) return '';
-    this.active = null;
     const notes = job.traits.map((t) => rules(t).abandon?.(t, job, this.game)).filter(Boolean);
+    this.endJob();
     const text = ['JOB ABANDONED', ...notes].join(': ');
     this.say(text, false);
     return text;
   }
 
-  /** Docked at `station`: deliver if it's the held job's next stop, then refresh this station's board. */
+  /** Docked at `station`: deliver if it's the held job's next stop (towed cargo must be on the grapple), then refresh the board. */
   onDock(station: Station): void {
     const job = this.active;
     if (job && job.stops[job.next] === station.id) {
-      job.next++;
-      if (job.next >= job.stops.length) {
+      const c = this.game.cargo.towed;
+      if (CARGO[job.cargo].towed && (!c || c.jobId !== job.id)) {
+        this.say(`BRING THE ${CARGO[job.cargo].name} ON THE GRAPPLE`, false);
+      } else if (job.next + 1 < job.stops.length) {
+        job.next++;
+        this.say(`DROPPED AT ${station.name}: NEXT ${this.game.stationById(job.stops[job.next]).name}`, true);
+      } else {
         let pay = job.pay;
         const notes: string[] = [];
         for (const t of job.traits) {
@@ -253,9 +359,9 @@ export class Missions {
           if (r.note) notes.push(r.note);
         }
         this.game.credits += pay;
-        this.active = null;
+        this.endJob();
         this.say(`DELIVERED${notes.length ? ` (${notes.join(', ')})` : ''}: +${pay} CREDS`, true);
-      } else this.say(`DROPPED AT ${station.name}: NEXT ${this.game.stationById(job.stops[job.next]).name}`, true);
+      }
     }
     this.refreshBoard(station);
   }
@@ -269,7 +375,7 @@ export class Missions {
     for (const t of job.traits) {
       const end = rules(t).update?.(t, job, this.game);
       if (end) {
-        this.active = null;
+        this.endJob();
         this.say(end, false);
         return;
       }

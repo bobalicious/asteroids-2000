@@ -11,6 +11,7 @@ import { HULLS, STARTER_HULL } from '../data/hulls';
 import { WEAPONS, type WeaponKind } from '../data/weapons';
 import { HOME_STATION, STATIONS } from '../data/stations';
 import { Loadout } from './loadout';
+import { CargoSystem, isCargo } from './cargo';
 import { Missions } from './missions';
 import { Ship } from './ship';
 import { Weapons } from './weapons';
@@ -154,6 +155,8 @@ export class Game {
   /** The station you're docked at, or the nearest one: the one the docking and shield rules act on for the ship. */
   station!: Station;
   /** Delivery jobs (DESIGN §8.3). */
+  /** Job cargo out in the world, and what's on the grapple. */
+  cargo = new CargoSystem(this);
   missions = new Missions(this);
   /** True while the ship is latched to the station's docking port. */
   docked = false;
@@ -237,6 +240,7 @@ export class Game {
     this.dockGrace = 0;
     this.autoDock = 0;
     this.insideShield = false;
+    this.cargo.reset();
     this.missions.reset();
     this.spawnField();
   }
@@ -282,15 +286,26 @@ export class Game {
     if (free && !this.autoDock) {
       updateFlight(ship, input, dt);
       this.weapons.updateControls(input, dt);
+      if (input.pressed('release') && this.cargo.towed) this.cargo.release();
     } else if (free) this.autopilot(dt);
+    if (!ship.alive && this.cargo.towed) this.cargo.release();
 
-    // While the station pulls the ship in, it holds it: nothing can knock it off course.
-    const bodies: Body[] = [...(free && !this.autoDock ? [ship] : []), ...this.asteroids, ...this.fragments];
+    // While the station pulls the ship in, it holds it: nothing can knock it off course (nor what it's towing).
+    const towed = this.cargo.towed;
+    const towHeld = !!towed && (this.autoDock > 0 || this.docked);
+    const bodies: Body[] = [
+      ...(free && !this.autoDock ? [ship] : []),
+      ...this.asteroids,
+      ...this.fragments,
+      ...this.cargo.items.filter((c) => !(towHeld && c === towed)),
+    ];
     if (free && this.autoDock) {
-      ship.pos.x += ship.vel.x * dt;
-      ship.pos.y += ship.vel.y * dt;
-      ship.angle += ship.angVel * dt;
-      this.space.wrap(ship.pos);
+      for (const b of towHeld ? [ship, towed!] : [ship]) {
+        b.pos.x += b.vel.x * dt;
+        b.pos.y += b.vel.y * dt;
+        b.angle += b.angVel * dt;
+        this.space.wrap(b.pos);
+      }
     }
     const frags = new Set<Body>(this.fragments);
     for (const b of bodies) {
@@ -302,6 +317,8 @@ export class Game {
     this.forEachNearPair(bodies, (a, b) => {
       // The ship collects fragments rather than bouncing off them (handled in updateFragments).
       if ((a === ship && frags.has(b)) || (b === ship && frags.has(a))) return;
+      // The bar keeps the ship and what it's towing apart.
+      if ((a === ship && b === towed) || (b === ship && a === towed)) return;
       this.collide(a, b);
     });
     // Station hulls: solid, immovable.
@@ -319,7 +336,11 @@ export class Game {
         this.insideShield = len(this.space.delta(near.pos, ship.pos)) < near.shieldRadius;
       }
     }
+    // The grapple's bar (the station holds the ship still against it while docking).
+    if (free) this.cargo.constrain(this.autoDock > 0);
     this.updateStation(dt, free);
+    if (this.docked) this.cargo.holdAtPort();
+    this.cargo.update(dt, this.docked || this.autoDock > 0);
     this.missions.update(dt);
     [this.touching, this.touchingNow] = [this.touchingNow, this.touching];
     this.touchingNow.clear();
@@ -730,6 +751,13 @@ export class Game {
     ship.angVel = 0;
     ship.angle = Math.atan2(-st.portDir.y, -st.portDir.x);
     ship.cmd = { fwd: 0, rev: 0, strafe: 0, rot: 0 };
+    const c = this.cargo.towed;
+    if (c) {
+      c.pos = add(ship.pos, scale(st.portDir, this.cargo.barLength(c)));
+      this.space.wrap(c.pos);
+      c.vel = vec();
+    }
+    this.cargo.settle();
     this.insideShield = true;
     this.dockGrace = 0;
     this.autoDock = 0;
@@ -970,6 +998,9 @@ export class Game {
       const shipLocal = A === ship ? rotate(ra, -ship.angle) : rotate(rb, -ship.angle);
       // The ship's jolt: how much the impact changed its velocity (impulse / ship mass).
       const jolt = A === ship ? j * invA : B === ship ? j * invB : 0;
+      // Cargo takes damage from knocks, by how much they change its speed.
+      if (isCargo(A)) this.cargo.hit(A, j * invA);
+      if (isCargo(B)) this.cargo.hit(B, j * invB);
       this.onImpact(A, B, c.point, -vn, jolt, shipLocal);
     }
 

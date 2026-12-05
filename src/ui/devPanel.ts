@@ -122,6 +122,27 @@ export class DevPanel {
     mi.add(t.missions, 'riskFine', 1, 4, 0.05).name('Pay × fails + fine');
     mi.add(t.missions, 'latePay', 0, 1, 0.05).name('Late: share of pay');
     mi.add(t.missions, 'fine', 0, 2, 0.05).name('Fine: share of pay');
+    mi.add(t.missions, 'smallChance', 0, 1, 0.05).name('Board: small package');
+    mi.add(t.missions, 'heavyChance', 0, 1, 0.05).name('Board: heavy package');
+    mi.add(t.missions, 'volatileChance', 0, 1, 0.05).name('Volatile chance');
+    mi.add(t.missions, 'riskVolatile', 1, 4, 0.05).name('Pay × volatile');
+    mi.add(t.missions, 'payPerMass', 0, 0.5, 0.01).name('Pay × per unit of mass');
+    mi.add(t.missions, 'towTimeFactor', 0.2, 1, 0.05).name('Time: towing speed share');
+    mi.add(t.missions, 'grappleTimeFactor', 1, 6, 0.1).name('Time: grapple jobs ×');
+    mi.add(t.missions, 'captureMin', 500, 15000, 100).name('Capture: min distance');
+    mi.add(t.missions, 'captureMax', 500, 15000, 100).name('Capture: max distance');
+
+    const cg = this.gui.addFolder('Cargo & grapple').close();
+    cg.add(t.cargo, 'barGap', 0, 200, 5).name('Bar gap');
+    cg.add(t.cargo, 'grabSlack', 0, 200, 5).name('Grab slack');
+    cg.add(t.cargo, 'damageThreshold', 0, 200, 5).name('Knock threshold (wu/s)');
+    cg.add(t.cargo, 'damageScale', 0, 2, 0.05).name('Knock damage scale');
+    cg.add(t.cargo, 'gLimit', 20, 1000, 10).name('Volatile: g limit (wu/s²)');
+    cg.add(t.cargo, 'strainRate', 0, 2, 0.01).name('Volatile: strain rate');
+    cg.add(t.cargo, 'recoverRate', 0, 2, 0.01).name('Volatile: recovery /s');
+    cg.add(t.cargo, 'gSmoothing', 0.01, 1, 0.01).name('Volatile: g smoothing (s)');
+    cg.add(t.cargo, 'blastRadius', 20, 600, 10).name('Explosion radius');
+    cg.add(t.cargo, 'blastImpulse', 0, 6000, 100).name('Explosion push');
 
     const st = this.gui.addFolder('Station').close();
     st.add(t.station, 'shieldMargin', 0, 300, 5).name('Shield margin');

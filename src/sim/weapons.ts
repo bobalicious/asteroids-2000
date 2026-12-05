@@ -6,7 +6,8 @@ import { WEAPONS, ammoKind, type WeaponKind } from '../data/weapons';
 import { SHIP_SCALE } from '../data/shipDef';
 import type { Input } from '../core/input';
 import { type V, add, clamp, dot, len, rotate, scale, sub, vec } from '../core/vec';
-import type { Asteroid, Game } from './game';
+import type { Asteroid, Fragment, Game } from './game';
+import type { Cargo } from './cargo';
 import { tuning } from './tuning';
 
 export interface Missile {
@@ -64,6 +65,9 @@ export class Weapons {
   shockOn = false;
   /** True while the tractor beam is held on (for the beam visual). */
   tractorOn = false;
+  /** What the tractor beam has hold of this step, and how hard it's pulling (0..1, fading with distance). */
+  tractorTarget: Asteroid | Fragment | Cargo | null = null;
+  tractorStrength = 0;
   /** Short HUD message after a failed fire: NO AMMO, NO TARGET, RECHARGING... */
   msg = '';
   msgLife = 0;
@@ -82,6 +86,8 @@ export class Weapons {
     this.shockPulse = 0;
     this.shockOn = false;
     this.tractorOn = false;
+    this.tractorTarget = null;
+    this.tractorStrength = 0;
     this.msg = '';
     this.msgLife = 0;
   }
@@ -126,6 +132,8 @@ export class Weapons {
     }
 
     this.tractorOn = false;
+    this.tractorTarget = null;
+    this.tractorStrength = 0;
     this.shockOn = false;
     const hp = lo.current();
     if (!kind || hp === undefined) {
@@ -239,31 +247,54 @@ export class Weapons {
     this.waves.push({ origin: pos, angle: Math.atan2(dir.y, dir.x), r: 0, hit: new Set(), phase: rand(0, Math.PI * 2) });
   }
 
-  /** Tractor beam: the nearest fragment inside the narrow beam is pulled in. */
+  /**
+   * Tractor beam: takes hold of the nearest rock or fragment in the narrow beam. The pull fades with distance.
+   * A rock and the ship pull on each other equally, so a light rock comes to you and a heavy one drags you to it.
+   * Fragments are too light to tug the ship: they're just reeled in.
+   */
   private runTractor(hp: number, dt: number): void {
     const t = tuning.weapons.tractor;
     const game = this.game;
     const ship = game.ship;
     this.tractorOn = true;
     const { pos, dir } = this.muzzle(hp);
-    let best: (typeof game.fragments)[number] | null = null;
-    let bestD = Infinity;
-    for (const f of game.fragments) {
-      const d = game.space.delta(pos, f.pos);
+    let best: Asteroid | Fragment | Cargo | null = null;
+    let bestGap = Infinity;
+    const free = game.cargo.items.filter((c) => c !== game.cargo.towed);
+    for (const b of [...free, ...game.fragments, ...game.asteroids]) {
+      const d = game.space.delta(pos, b.pos);
       const dist = len(d);
-      if (dist > t.range || dist < 1e-6) continue;
-      if (dot(d, dir) / dist < Math.cos(t.beamDeg * DEG)) continue;
-      if (dist < bestD) [best, bestD] = [f, dist];
+      const gap = Math.max(0, dist - b.radius);
+      if (gap > t.range || gap >= bestGap || dist < 1e-6) continue;
+      // In the beam if any of it is: widen the beam by the angle the body takes up.
+      const spread = t.beamDeg * DEG + Math.asin(Math.min(1, b.radius / dist));
+      if (dot(d, dir) / dist < Math.cos(spread)) continue;
+      [best, bestGap] = [b, gap];
     }
     if (!best) return;
-    const d = game.space.delta(ship.pos, best.pos);
+    const target = best;
+    const k = clamp(1 - bestGap / t.range, 0, 1);
+    this.tractorTarget = target;
+    this.tractorStrength = k;
+    const d = game.space.delta(ship.pos, target.pos);
     const dist = len(d);
+    if (dist < 1e-6) return;
     const toShip = scale(d, -1 / dist);
-    const rel = sub(best.vel, ship.vel);
-    const sideways = sub(rel, scale(toShip, dot(rel, toShip)));
-    best.vel = add(best.vel, scale(toShip, t.pull * dt));
-    best.vel = sub(best.vel, scale(sideways, Math.min(1, dt * 6)));
-    best.tractor = 1;
+    // Job cargo: reeled in close enough, it locks on to the grapple.
+    if ('jobId' in target && !game.cargo.towed && dist <= game.cargo.barLength(target) + tuning.cargo.grabSlack) {
+      game.cargo.attach(target);
+      return;
+    }
+    if ('hp' in target) {
+      const force = t.force * k;
+      target.vel = add(target.vel, scale(toShip, (force / target.mass) * dt));
+      ship.vel = sub(ship.vel, scale(toShip, (force / ship.mass) * dt));
+    } else {
+      const rel = sub(target.vel, ship.vel);
+      const sideways = sub(rel, scale(toShip, dot(rel, toShip)));
+      target.vel = add(target.vel, scale(toShip, t.pull * k * dt));
+      target.vel = sub(target.vel, scale(sideways, Math.min(1, dt * 6 * k)));
+    }
   }
 
   // ---------- homing targets ----------
@@ -421,6 +452,13 @@ export class Weapons {
     for (const f of game.fragments) {
       const r = reach(f);
       if (r) f.vel = add(f.vel, scale(r.dir, (impulse * r.f) / f.mass));
+    }
+    for (const c of [...game.cargo.items]) {
+      const r = reach(c);
+      if (!r) continue;
+      const jolt = (impulse * r.f) / c.mass;
+      c.vel = add(c.vel, scale(r.dir, jolt));
+      game.cargo.hit(c, jolt);
     }
     const ship = game.ship;
     if (ship.alive && !game.docked) {

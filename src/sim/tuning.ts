@@ -96,7 +96,10 @@ export const tuning = {
       /** Narrow beam: half-width (degrees) and reach (wu). */
       beamDeg: 8,
       range: 900,
+      /** Pull on a fragment at point-blank (wu/s²); fades to nothing at the beam's reach. */
       pull: 1400,
+      /** Pull between a rock and the ship at point-blank; fades to nothing at the beam's reach. Each is moved by force ÷ its mass. */
+      force: 1000,
     },
   },
   asteroids: {
@@ -257,6 +260,41 @@ export const tuning = {
     latePay: 0.5,
     /** Out of time on a "fail + fine" job: fined this fraction of the pay. */
     fine: 0.5,
+    /** What the board offers: small package, heavy package, else a capture. */
+    smallChance: 0.35,
+    heavyChance: 0.3,
+    /** Chance a job's cargo is volatile, and its pay factor. */
+    volatileChance: 0.3,
+    riskVolatile: 1.5,
+    /** Pay grows with the cargo's weight: × (1 + mass × this). */
+    payPerMass: 0.1,
+    /** Timed deliveries on the grapple get longer: they're timed at this fraction of timeSpeed. */
+    towTimeFactor: 0.6,
+    /** Grapple jobs (heavy packages and captures): their whole time limit × this. */
+    grappleTimeFactor: 3,
+    /** A capture's object is this far from the station (wu). */
+    captureMin: 2500,
+    captureMax: 8000,
+  },
+  cargo: {
+    /** Gap between the ship and towed cargo: the bar is ship radius + cargo radius + this (wu). */
+    barGap: 30,
+    /** The tractor locks an object on to the grapple once it's within this of the bar's length (wu). */
+    grabSlack: 40,
+    /** Towed cargo: knocks below this change in speed (wu/s) do no damage; above it, damage = excess × scale. */
+    damageThreshold: 25,
+    damageScale: 0.3,
+    /** Volatile: acceleration it can take indefinitely (wu/s²). Above it strain builds at strainRate × (over the limit, as a fraction)², per s. */
+    gLimit: 150,
+    strainRate: 0.15,
+    /** Strain lost per second while under the limit. */
+    recoverRate: 0.2,
+    /** Acceleration is smoothed over about this long (s), so a knock counts as a short, sharp burst. */
+    gSmoothing: 0.1,
+    /** A volatile explosion. */
+    blastRadius: 180,
+    blastDamage: 4,
+    blastImpulse: 2500,
   },
 };
 
