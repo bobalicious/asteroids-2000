@@ -53,6 +53,7 @@ export class DockMenu {
   private list: HTMLDivElement;
   private note: HTMLDivElement;
   private status: HTMLDivElement;
+  private heading: HTMLDivElement;
   private diagram: HTMLCanvasElement;
   private sections: Section[];
   private sec = 0;
@@ -72,6 +73,7 @@ export class DockMenu {
     this.list = this.el.querySelector('.items') as HTMLDivElement;
     this.note = this.el.querySelector('.note') as HTMLDivElement;
     this.status = this.el.querySelector('.status') as HTMLDivElement;
+    this.heading = this.el.querySelector('.title') as HTMLDivElement;
     this.diagram = this.el.querySelector('canvas.diagram') as HTMLCanvasElement;
 
     const t = tuning.station;
@@ -151,7 +153,13 @@ export class DockMenu {
           },
         })),
       },
-      { name: 'JOB CENTRE', blurb: 'Missions and contracts.', items: [], empty: 'NO JOBS AVAILABLE YET' },
+      {
+        name: 'JOB CENTRE',
+        blurb: 'Delivery jobs. You can hold one at a time; it is delivered when you dock at its destination. Timed jobs pay more the more you risk if you are late.',
+        items: [],
+        empty: 'NO JOBS RIGHT NOW',
+        build: () => this.jobItems(),
+      },
       { name: 'UNDOCK', blurb: '', items: [], action: () => this.game.undock() },
     ];
 
@@ -208,6 +216,10 @@ export class DockMenu {
       if (docked) {
         this.focus = 'nav';
         this.selectSection(0);
+        this.heading.textContent = `${this.game.station.name} // DOCKED`;
+        // Just delivered (or failed) a job? Say so.
+        const n = this.game.missions.notice;
+        this.note.textContent = n ? n.text : '';
       } else this.onClose();
     }
     if (!docked) return;
@@ -266,6 +278,47 @@ export class DockMenu {
         label: () => `${def.short} AMMO  ×${offer.pack}  —  ${offer.price} CREDS  (HAVE ${lo.ammo[kind]})`,
         enabled: () => game.credits >= offer.price,
         run: () => (game.buyAmmo(kind) ? `BOUGHT ${offer.pack} ${def.short} AMMO` : 'NOT ENOUGH CREDS'),
+      });
+    }
+    return items;
+  }
+
+  /** The Job Centre's list: the job you hold (and giving it up), then this station's board. */
+  private jobItems(): Item[] {
+    const game = this.game;
+    const ms = game.missions;
+    const km = (d: number) => `${(d / 1000).toFixed(1)}K wu`;
+    const items: Item[] = [];
+    const job = ms.active;
+    if (job) {
+      items.push({
+        label: () => {
+          const st = ms.status(job);
+          return `YOUR JOB: ${ms.title(job)}  —  ${job.pay} CREDS${st ? `  ·  ${st.text}` : ''}`;
+        },
+        enabled: () => false,
+        run: () => `DELIVER TO ${ms.destination()?.name ?? ''}`,
+      });
+      items.push({
+        label: () => `ABANDON JOB${job.traits.some((t) => t.kind === 'timed' && t.onExpire === 'fine' && !t.expired) ? '  (YOU WILL BE FINED)' : ''}`,
+        enabled: () => true,
+        run: () => ms.abandon(),
+      });
+    }
+    for (const j of ms.board(game.station)) {
+      items.push({
+        label: () => {
+          const terms = ms.terms(j);
+          const why = ms.blocker(j);
+          return `${ms.title(j)}  ·  ${km(j.distance)}  —  ${j.pay} CREDS${terms ? `  ·  ${terms}` : ''}${why ? `  (${why})` : ''}`;
+        },
+        enabled: () => !ms.active && !ms.blocker(j),
+        run: () => {
+          if (ms.active) return 'FINISH OR ABANDON YOUR CURRENT JOB FIRST';
+          const why = ms.blocker(j);
+          if (why) return `CAN'T TAKE THIS JOB: ${why}`;
+          return ms.accept(game.station, j) ? `JOB TAKEN: DELIVER TO ${ms.destination()?.name}` : 'JOB NO LONGER AVAILABLE';
+        },
       });
     }
     return items;

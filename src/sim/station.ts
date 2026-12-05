@@ -6,6 +6,7 @@
 
 import { type V, add, fromAngle, len, norm, rotate, scale, vec } from '../core/vec';
 import { type Body, boundingRadius } from './body';
+import type { StationDef } from '../data/stations';
 import { tuning } from './tuning';
 
 // ---- Layout, station-local: +x points out of the docking port. Units are wu. ----
@@ -50,6 +51,8 @@ export const THRUSTER_MOUNTS: { at: V; dir: V }[] = [
 export class Station {
   pos: V;
   angle: number;
+  /** Which station this is (name, id). */
+  def: StationDef;
   /** Solid parts: immovable bodies sharing the station's position and angle. */
   parts: Body[];
 
@@ -76,9 +79,17 @@ export class Station {
   /** Whole-shield pulse after a hit, 1 → 0. */
   pulse = 0;
 
-  constructor(pos: V, angle: number) {
+  get id(): number {
+    return this.def.id;
+  }
+  get name(): string {
+    return this.def.name;
+  }
+
+  constructor(pos: V, angle: number, def: StationDef) {
     this.pos = pos;
     this.angle = angle;
+    this.def = def;
     this.parts = PART_SHAPES.map((collider) => ({
       pos: vec(pos.x, pos.y),
       vel: vec(),

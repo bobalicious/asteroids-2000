@@ -100,7 +100,8 @@ export const tuning = {
     },
   },
   asteroids: {
-    count: 99,
+    /** Same density as the original 99 rocks in a 6000-wide world: 99 × 25 for the 30000-wide one. */
+    count: 2475,
     /** Approximate radius of each size class (large, medium, small). */
     radiusLarge: 177,
     radiusMedium: 79,
@@ -150,6 +151,10 @@ export const tuning = {
     restoreRate: 25,
     /** Speed the ship is pushed backwards at when undocking (wu/s). */
     undockSpeed: 40,
+    /** After undocking, no station will take the ship in again for this long (s). */
+    redockDelay: 5,
+    /** Fail-safe: if the station's pull-in takes longer than this (s), it completes the docking. */
+    autoDockMax: 10,
     /** Show the "approach slowly" warning when the shield is this many seconds away at the current closing speed. */
     warnTime: 3,
     /** Armoury: creds for a pack of shots, and shots per pack. */
@@ -219,7 +224,31 @@ export const tuning = {
     explosionParticles: 2,
   },
   world: {
-    size: 6000,
+    /** Width and height (it wraps). 5× the original 6000 each way. */
+    size: 30000,
+  },
+  /**
+   * Delivery jobs at the Job Centre (DESIGN §8.3). All numbers are placeholders.
+   * Pay = (payBase + payPer1000 × distance in thousands of wu) × the package's factor × each trait's factor.
+   */
+  missions: {
+    /** Jobs offered on a station's board. */
+    boardSize: 4,
+    payBase: 30,
+    payPer1000: 10,
+    /** Chance a job on the board is timed. */
+    timedChance: 0.5,
+    /** Time allowed = distance / timeSpeed + timeSlack (s). */
+    timeSpeed: 300,
+    timeSlack: 30,
+    /** Pay factors for the risk taken on a timed job: late still pays (less), late fails, late fails and fines you. */
+    riskLate: 1.3,
+    riskFail: 1.6,
+    riskFine: 1.9,
+    /** Delivered late on a "late pays less" job: this fraction of the pay. */
+    latePay: 0.5,
+    /** Out of time on a "fail + fine" job: fined this fraction of the pay. */
+    fine: 0.5,
   },
 };
 

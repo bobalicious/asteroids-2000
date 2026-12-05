@@ -78,7 +78,7 @@ export class DevPanel {
     }
 
     const a = this.gui.addFolder('Asteroids').close();
-    a.add(t.asteroids, 'count', 0, 150, 1).name('Count');
+    a.add(t.asteroids, 'count', 0, 6000, 25).name('Count');
     a.add(t.asteroids, 'radiusLarge', 30, 250, 1).name('Large radius');
     a.add(t.asteroids, 'radiusMedium', 15, 150, 1).name('Medium radius');
     a.add(t.asteroids, 'radiusSmall', 8, 80, 1).name('Small radius');
@@ -107,6 +107,19 @@ export class DevPanel {
     fr.add(t.fragments, 'tractorRange', 0, 5, 0.1).name('Tractor range (ship lengths)');
     fr.add(t.fragments, 'tractorPull', 0, 3000, 50).name('Tractor pull');
 
+    const mi = this.gui.addFolder('Missions').close();
+    mi.add(t.missions, 'boardSize', 1, 10, 1).name('Jobs per board');
+    mi.add(t.missions, 'payBase', 0, 500, 5).name('Pay: base');
+    mi.add(t.missions, 'payPer1000', 0, 100, 1).name('Pay: per 1000 wu');
+    mi.add(t.missions, 'timedChance', 0, 1, 0.05).name('Timed chance');
+    mi.add(t.missions, 'timeSpeed', 50, 900, 10).name('Time: assumed speed');
+    mi.add(t.missions, 'timeSlack', 0, 180, 5).name('Time: extra seconds');
+    mi.add(t.missions, 'riskLate', 1, 4, 0.05).name('Pay × late pays less');
+    mi.add(t.missions, 'riskFail', 1, 4, 0.05).name('Pay × fails if late');
+    mi.add(t.missions, 'riskFine', 1, 4, 0.05).name('Pay × fails + fine');
+    mi.add(t.missions, 'latePay', 0, 1, 0.05).name('Late: share of pay');
+    mi.add(t.missions, 'fine', 0, 2, 0.05).name('Fine: share of pay');
+
     const st = this.gui.addFolder('Station').close();
     st.add(t.station, 'shieldRadius', 150, 800, 10).name('Shield radius');
     st.add(t.station, 'passSpeed', 0, 600, 5).name('Shield pass speed');
@@ -115,6 +128,8 @@ export class DevPanel {
     st.add(t.station, 'captureArc', 10, 360, 5).name('Auto-dock nose arc (°)');
     st.add(t.station, 'restoreRate', 0, 200, 1).name('Shield restore /s');
     st.add(t.station, 'undockSpeed', 5, 200, 5).name('Undock push speed');
+    st.add(t.station, 'redockDelay', 0, 20, 0.5).name('Redock grace (s)');
+    st.add(t.station, 'autoDockMax', 2, 30, 1).name('Pull-in fail-safe (s)');
     st.add(t.station, 'warnTime', 0.5, 10, 0.5).name('Too-fast warning (s ahead)');
 
     const p = this.gui.addFolder('Physics').close();
@@ -152,7 +167,7 @@ export class DevPanel {
     v.add(t.visual, 'explosionParticles', 0, 4, 0.1).name('Explosion pixels ×');
 
     const w = this.gui.addFolder('World').close();
-    w.add(t.world, 'size', 2000, 20000, 500).name('Size (wraps)').onFinishChange(() => this.game.resetWorld());
+    w.add(t.world, 'size', 5000, 60000, 1000).name('Size (wraps)').onFinishChange(() => this.game.resetWorld());
 
     const pr = this.gui.addFolder('Presets').close();
     pr.add({ save: () => localStorage.setItem(STORAGE_KEY, JSON.stringify(tuning)) }, 'save').name('Save settings (browser)');

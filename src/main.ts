@@ -10,7 +10,7 @@ const canvas = document.getElementById('game') as HTMLCanvasElement;
 const input = new Input(window);
 const game = new Game();
 const renderer = new Renderer(canvas);
-const ui: UiState = { showHelp: true, dev: import.meta.env.DEV };
+const ui: UiState = { showHelp: true, dev: import.meta.env.DEV, devOpen: false };
 
 // The dev tuning panel only exists in dev builds (npm run dev); the live game doesn't have it.
 let panel: { toggle(): void; readonly isOpen: boolean } | undefined;
@@ -20,6 +20,7 @@ input.onPress = (a) => {
   if (a === 'help') ui.showHelp = !ui.showHelp;
   if (a === 'panel') panel?.toggle();
   // Dev shortcuts: only with the dev panel open.
+  if (panel?.isOpen && a === 'resetMotion') game.devZeroMotion();
   if (panel?.isOpen && a === 'devTeleport') game.devTeleportToStation();
   if (panel?.isOpen && a === 'devCreds') game.credits += 100;
   if (panel?.isOpen && a === 'devBreakEngine') game.devDestroyRandomEngine();
@@ -48,6 +49,7 @@ function frame(now: number): void {
     input.endStep();
     acc -= STEP;
   }
+  ui.devOpen = !!panel?.isOpen;
   renderer.render(game, dt, ui);
   dockMenu.update();
   if (game.gameOver && restart.hidden) {

@@ -367,6 +367,9 @@ Possible later additions **[LATER]**: beam/laser, mines dropped behind you, a gr
   - **Effectively infinite:** open space. The objectives and threats keep the action in one place.
 - **Never an arbitrary wall.** Any boundary is explained in the world: the walls of a cavern, a planet's surface, an asteroid belt too dense to fly through, and so on.
 - **[PROPOSED]** The Phase 1 sandbox uses a large-scale wrap, so the test asteroids stay nearby.
+- **World size [DECIDED]:** **5× bigger in each direction** than the first sandbox (30,000 wu across, was 6,000). It still wraps.
+  - **Asteroids [DECIDED]:** the **same density as before** for now, so about 2,500 rocks (99 × 25).
+  - Build notes: collisions are now found with a grid (only nearby bodies are compared), so the bigger field costs about the same per rock.
 - **[PROPOSED]** The scanner and camera must handle wrapping seamlessly (objects across the wrap seam are drawn on both sides).
 
 ### 7.2 Asteroids **[DECIDED]**
@@ -415,7 +418,9 @@ To be designed. Starting ideas:
   - Build notes: it's a run of magenta chevrons behind the play field, pointing away from the station and tapering, with lights running along them. There's no text. It appears once the shield is within about 3 s at the current closing speed (dev panel "Too-fast warning").
 - **Docking:** come in **slowly** towards the docking port and the **station takes control of the ship and guides it in** [DECIDED].
   - **[DECIDED]** It only takes control when the **ship's nose and the docking port are within a 60° arc** of each other, i.e. the nose points within 30° either side of the port (dev panel "Auto-dock nose arc").
-  - Build notes: the station takes over when the ship is inside the shield, below the dock speed, and within 200 wu in front of the port. It turns the ship nose-first, lines it up on the approach, then draws it in along a cyan guidance beam, with "STATION CONTROL // DOCKING" on the HUD. Your controls are ignored until it latches. Once you undock, you have to back off past the capture range before it will take you again. There's no way to abort mid-approach yet.
+  - **Redocking [DECIDED]:** after undocking there's a **5 second grace** before a station will take the ship in again.
+  - Build notes: the station takes over when the ship is inside the shield, below the dock speed, and within 200 wu in front of the port. It turns the ship nose-first, lines it up on the approach, then draws it in along a cyan guidance beam, with "STATION CONTROL // DOCKING" on the HUD. Your controls are ignored until it latches. There's no way to abort mid-approach yet.
+    - Reliability: while the station is pulling the ship in, nothing collides with the ship, so nothing can knock it off course. If the pull-in somehow takes longer than 10 s, the station completes the docking anyway. (Dev panel: "Redock grace", "Pull-in fail-safe".)
 - **While docked:**
   - The **shield restores over time**.
   - A **full-screen station menu** appears, with sections:
@@ -425,10 +430,12 @@ To be designed. Starting ideas:
     - **Main engine: 20 creds** to rebuild. **Manoeuvring jets: 10 creds** each (build note: the two retro jets count as manoeuvring jets).
     - Build notes: the ship diagram colours the hull by condition (cyan, amber, red). Working engines are blue; destroyed ones are dashed red with a cross. The part you're looking at in the list is highlighted on the diagram.
     - **Shipyard:** buy a different hull (§5.11).
-    - **Job Centre:** nothing yet.
+    - **Job Centre:** delivery jobs (§8.3).
     - **Undock.**
   - **Undocking pushes the ship slowly backwards** out of the port.
-- **Placement:** one station, at a random spot each game.
+- **Placement [DECIDED]:** **5 stations**, each with **its own name**, in **fixed places**, so every game's map is the same. There may be many more later. The player **starts near one of them**.
+  - Build notes: names and positions are placeholders (KESTREL, HALCYON, MERIDIAN, TALOS, VESPER), set in `src/data/stations.ts` as fractions of the world size. You start 700 wu outside KESTREL's shield, in front of its port and facing it. The routes from KESTREL are about 5.2K, 10.0K, 12.8K and 14.7K wu.
+  - Build notes: every station shows its name under its shield. Off screen, each gets an edge arrow with its name and distance (e.g. "TALOS 14.7K"); the one your job goes to is gold and marked DELIVER. All stations show on the radar (pinned to the rim when out of range). The docking and shield rules for the ship follow the nearest station. The menu's title shows the station's name.
 - Build notes (implementation choices, change freely):
   - **Look [DECIDED: 2000s solar-panel-and-capsules style]:** a long braced truss with four blue solar-panel wings, a central node, two capsule modules (lit windows, radiator fins on the aft one) and a docking adapter on the end of the forward capsule. Beacon lights blink on the panel tips. The structure is drawn in magenta. Every part is solid.
   - The shield is a dashed violet ring that lights up and ripples where it's hit. Station-keeping thrusters on the truss ends, panel corners and aft capsule fire on the side away from an impact, and the station wobbles slightly before settling back.
@@ -437,7 +444,6 @@ To be designed. Starting ideas:
   - The ship can always leave the shield from inside, at any speed.
   - **Weapons [DECIDED]:** the player's weapons interact with the shield. Bullets are stopped by it, going in or out, and each hit sets off the shield's reaction (pulse, arcs, thrusters) on a smaller scale. Bullets also stop on the station's structure.
   - The menu is keyboard-driven: W/S or the arrow keys to move, Enter or Space to choose, Esc to go back. The top bar shows creds, ammo, shield and hull.
-  - The station shows on the radar as a magenta ring. When it's off screen it also gets a labelled **STATION** edge arrow, like the fragments.
   - Tuning (dev panel "Station"): shield radius 300, pass speed 120 wu/s, dock speed 60 wu/s, capture range 200 wu, capture nose arc 60°, restore 25/s, undock push 40 wu/s.
 
 ---
@@ -478,6 +484,27 @@ To be designed. Starting ideas:
     - **Space rift:** lightning comes out of it and teleports you small distances.
 
 Open questions for these are Q-M5 to Q-M8.
+
+### 8.3 Delivery Jobs **[DECIDED: first version in the build; numbers are placeholders]**
+
+- **Job types so far [DECIDED]:**
+  - **Deliver a small package to station X.**
+  - **Deliver a small package to station X within Y time.** A counter runs down.
+- **Built from parts [DECIDED]:** a job is a base idea (deliver) with small pieces added to it, so more can be added later: **package size** (small now; **large** later), **volatility**, **time bound**, **multiple stops**, and whatever else comes up.
+- **Running out of time [DECIDED]:** the board can generate any of three outcomes, and **the more risk for the player, the higher the pay** when it succeeds:
+  - **late pays less:** you can still deliver, for reduced pay;
+  - **fails:** the job ends and the package is lost;
+  - **fails + fine:** the job ends, the package is lost, and you pay a fine. You can't take one of these jobs unless you have enough creds to pay its fine; the board shows it greyed out with the amount needed.
+- **Small packages [DECIDED]:** no effect on the ship (for now).
+- **One job at a time [DECIDED].**
+- Build notes (all numbers on the dev panel under Missions):
+  - Each station's Job Centre offers 4 jobs to other stations, freshly generated each time you dock there. About half are timed, with one of the three outcomes at random.
+  - Pay = (30 + 10 per 1000 wu of route) × the package's factor (small 1) × the time-limit factor: ×1.3 late pays less, ×1.6 fails, ×1.9 fails + fine. Late delivery pays 50%; the fine is 50% of the job's pay (creds don't go below 0).
+  - Time allowed = route length ÷ 300 wu/s + 30 s. The counter starts when you take the job and keeps running while you're docked.
+  - Delivered automatically when you dock at the destination; the pay is added and the message shows at the station and in flight.
+  - **ABANDON JOB** in the Job Centre gives the job up. A fails + fine job charges its fine if you abandon it before time runs out; other jobs cost nothing.
+  - HUD: "JOB  SMALL PACKAGE → HALCYON", then the distance and countdown underneath (flashing red under 15 s, then LATE and a count up on a late-pays-less job).
+  - In the code: package sizes are a table (`PACKAGES`), and the other pieces are "traits", each one rule (how it reads on the board, its pay factor, its countdown, what happens when it runs out, what it changes on delivery). Adding volatility means adding one trait. Stops are already a list, delivered in order; the board only makes one-stop jobs for now.
 
 ---
 
@@ -601,7 +628,7 @@ Units: world units (wu, roughly 1 px at zoom 1) and seconds.
 | Strafe thrust | 520 | → ~74 wu/s² |
 | Turn torque | 10100 | Inertia = mass × 350 → ~236°/s² |
 | Bullet speed / life / max on screen | 750 wu/s / 1.1 s / 4 | One shot per press; bullets add ship velocity |
-| Asteroid radii (large / medium / small) | 177 / 79 / 26 | 99 rocks at start, mixed sizes; split kick 130 wu/s |
+| Asteroid radii (large / medium / small) | 177 / 79 / 26 | 2,475 rocks at start (the original 99 per 6,000² world, at the same density), mixed sizes; split kick 130 wu/s |
 | Asteroid speeds (large / medium / small) | 10–60 / 20–110 / 30–295 wu/s | |
 | Linear drag | 0 | Newtonian; damping only via the drift damper module |
 | Camera view height | 1250 wu | Ship drawn at 1.6× its data scale |
@@ -732,3 +759,7 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-04 | Dying returns you to the last station you docked at, as you left it, with half the creds | Not built yet |
 | 2026-12-04 | Weapons revised | No linking of mounts (replaces the linking decision); homing targets the first thing in the cone automatically, LEFT SHIFT switches, no cone drawn; both missiles do more damage; shockwave runs on an energy bar (cooldown when drained, refills once switched off), reaches further, drawn wavy; pea shooter and rapid pea shooter share ammo |
 | 2026-12-04 | Weapons decided: pea shooter, rapid pea shooter, missiles, homing missiles, shockwave; tractor beam as equipment | Own ammo each (shockwave on a cooldown); missiles have recoil and an area effect that hurts you and knocks rocks about; homing: lock holds, no firing without a target, weaker with a smaller blast, lock times out, powered like the ship. TAB cycles weapons, LEFT SHIFT cycles targets. Numbers are placeholders. See §6.1 |
+| 2026-12-05 | Bigger world with 5 named stations in fixed places; start near one | World 5× bigger each way, same asteroid density for now. Names and positions are placeholders. See §7.1, §7.6 |
+| 2026-12-05 | Delivery jobs: small package to station X, optionally within a time | Jobs are built from parts (package size, volatility, time bound, multiple stops, ...). Running out of time can mean late pays less, fails, or fails + fine; more risk, more pay. Small packages don't affect the ship; one job at a time. See §8.3 |
+| 2026-12-05 | You can't take a job with a fine unless you have the creds to pay the fine | See §8.3 |
+| 2026-12-05 | 5 second grace after undocking before a station will take you in again | Replaces having to back off past the capture range |

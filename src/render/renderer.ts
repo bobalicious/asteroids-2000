@@ -7,7 +7,7 @@ import { type ColorRole, SHIP_SCALE } from '../data/shipDef';
 import { WEAPONS, ammoKind } from '../data/weapons';
 import type { Asteroid, Game } from '../sim/game';
 import type { Ship } from '../sim/ship';
-import { CAPSULE_AFT, CAPSULE_FWD, NODE_R, PANELS, PORT_DIST, TRUSS } from '../sim/station';
+import { type Station, CAPSULE_AFT, CAPSULE_FWD, NODE_R, PANELS, PORT_DIST, TRUSS } from '../sim/station';
 import { tuning } from '../sim/tuning';
 
 export const PALETTE: Record<ColorRole, string> & Record<string, string> = {
@@ -35,6 +35,8 @@ export interface UiState {
   showHelp: boolean;
   /** Dev build: show the dev-only keys in the help. */
   dev: boolean;
+  /** The dev panel is open: its shortcuts are live, so the help lists them. */
+  devOpen: boolean;
 }
 
 const FONT = '"Courier New", ui-monospace, monospace';
@@ -277,7 +279,7 @@ export class Renderer {
     const ctx = this.sctx;
     const ship = game.ship;
 
-    this.drawStation(game);
+    for (const st of game.stations) this.drawStation(game, st);
     for (const a of game.asteroids) this.drawRock(game, a);
 
     // Mineral fragments: their own colour and shape, with a soft pulse so they stand out from rocks.
@@ -363,9 +365,12 @@ export class Renderer {
   }
 
   /** The station: segmented circular shield with impact ripples, hull, docking port with guide lights, thrusters. */
-  private drawStation(game: Game): void {
+  private drawStation(game: Game, st: Station): void {
     const ctx = this.sctx;
-    const st = game.station;
+    // Docking lights and the guidance beam only follow the ship at the station it's using.
+    const here = st === game.station;
+    const docked = here && game.docked;
+    const autoDocking = here && game.autoDocking;
     const R = st.shieldRadius;
     const s = this.toScreen(game, add(st.pos, st.wobble));
     if (!this.onScreen(s, R + 40)) return;
@@ -484,10 +489,10 @@ export class Renderer {
 
     // Guide lights that run towards the docking port.
     const ship = game.ship;
-    const ready = game.docked || game.autoDocking || len(ship.vel) < tuning.station.dockSpeed;
-    const light = game.docked || game.autoDocking ? '#39f6ff' : ready ? '#40ff70' : '#ffb020';
+    const ready = docked || autoDocking || (here && len(ship.vel) < tuning.station.dockSpeed);
+    const light = docked || autoDocking ? '#39f6ff' : ready ? '#40ff70' : '#ffb020';
     for (let k = 0; k < 4; k++) {
-      const on = game.docked || Math.floor(game.time * 6) % 4 === 3 - k;
+      const on = docked || Math.floor(game.time * 6) % 4 === 3 - k;
       const x = PORT_DIST + 30 + k * 28;
       for (const y of [-24, 24]) {
         const p = P(x, y);
@@ -500,7 +505,7 @@ export class Renderer {
     ctx.globalAlpha = 1;
 
     // Auto-docking: a guidance beam from the port mouth holding the ship as the station draws it in.
-    if (game.autoDocking) {
+    if (autoDocking) {
       const sp = this.toScreen(game, ship.pos);
       const nose = add(sp, scale(rotate(vec(ship.noseDist, 0), ship.angle), z));
       const side = scale(rotate(vec(0, 1), ship.angle), 12 * z);
@@ -807,14 +812,30 @@ export class Renderer {
 
   /**
    * Arrows at the edge of the screen pointing to things of interest that are off screen (fragments and
-   * the station), each labelled with what it points to. The longer the arrow, the further away it is.
+   * the stations), each labelled with what it points to. The longer the arrow, the further away it is.
+   * Stations show their name and distance; the one your job delivers to is gold. On-screen stations get
+   * their name under the shield instead.
    */
   private drawEdgeArrows(game: Game): void {
     const { ctx, W, H, dpr } = this;
     const m = 34 * dpr; // inset from the screen edge
     const c = vec(W / 2, H / 2);
+    const dest = game.missions.destination();
+    const km = (st: Station) => `${(len(game.space.delta(game.ship.pos, st.pos)) / 1000).toFixed(1)}K`;
+    for (const st of game.stations) {
+      const p = this.toScreen(game, st.pos);
+      const r = (st.shieldRadius + 40) * this.zoom;
+      if (p.x < -r || p.y < -r || p.x > W + r || p.y > H + r) continue;
+      const color = st === dest ? PALETTE.gold : '#ff9ae0';
+      this.text(st === dest ? `${st.name}  ·  DELIVER HERE` : st.name, p.x, p.y + r, color, 12, 'center');
+    }
     const targets = [
-      { pos: game.station.pos, r: game.station.shieldRadius, name: 'STATION', color: '#ff9ae0' },
+      ...game.stations.map((st) => ({
+        pos: st.pos,
+        r: st.shieldRadius,
+        name: st === dest ? `${st.name} ${km(st)} · DELIVER` : `${st.name} ${km(st)}`,
+        color: st === dest ? PALETTE.gold : '#ff9ae0',
+      })),
       ...game.fragments.map((f) => ({ pos: f.pos, r: f.size * 1.5, name: MINERALS[f.type].name, color: MINERALS[f.type].color })),
     ];
     for (const f of targets) {
@@ -873,17 +894,30 @@ export class Renderer {
       this.text(s, pad, y, color);
       y += lh;
     };
-    const DEG = 180 / Math.PI;
     const fmt = (n: number, w = 5) => Math.round(n).toString().padStart(w);
 
     this.text('ASTEROIDS-2000', pad, y, PALETTE.hud, 18);
     y += lh * 1.3;
-    line('FIND THE FUN  //  PHASE 1', PALETTE.hudDim);
-    y += lh * 0.5;
-    line(`SPEED  ${fmt(len(ship.vel))} wu/s`);
-    line(`SPIN   ${fmt(ship.angVel * DEG)} deg/s`);
     line(`ROCKS  ${fmt(game.asteroids.length)}`);
     line(`CREDS  ${fmt(game.credits)}`, PALETTE.gold);
+    // The job you hold: what, where to, how far, and its countdown if it has one.
+    const ms = game.missions;
+    const job = ms.active;
+    if (job) {
+      y += lh * 0.3;
+      const dest = ms.destination()!;
+      line(`JOB    ${ms.title(job)}`, PALETTE.gold);
+      const st = ms.status(job);
+      const dist = `${(len(game.space.delta(ship.pos, dest.pos)) / 1000).toFixed(1)}K wu`;
+      const lineY = y;
+      line(`       ${dist.padEnd(10)}`, PALETTE.gold);
+      if (st) this.text(st.text, pad + 175 * dpr, lineY, st.warn && Math.floor(game.time * 4) % 2 === 0 ? PALETTE.warn : st.warn ? '#ffffff' : PALETTE.gold, 13);
+    }
+    if (ms.notice) {
+      this.ctx.globalAlpha = Math.min(1, ms.notice.life);
+      line(`  ${ms.notice.text}`, ms.notice.good ? PALETTE.gold : PALETTE.warn);
+      this.ctx.globalAlpha = 1;
+    }
     // Weapons: one line per fitted hardpoint; > marks the one FIRE uses.
     y += lh * 0.3;
     const lo = game.loadout;
@@ -973,9 +1007,8 @@ export class Renderer {
         'SPACE       FIRE',
         'TAB         NEXT WEAPON',
         'L-SHIFT     NEXT TARGET (HOMING)',
-        ...(ui.dev
-          ? ['Z           ZERO MOTION (DEV)', '`           DEV PANEL: TUNING', 'T           TELEPORT TO STATION (DEV PANEL OPEN)', 'C           +100 CREDS (DEV PANEL OPEN)', 'X           DESTROY A RANDOM ENGINE (DEV PANEL OPEN)']
-          : []),
+        ...(ui.dev ? ['`           DEV PANEL: TUNING'] : []),
+        ...(ui.devOpen ? ['Z           ZERO MOTION (DEV)', 'T           TELEPORT TO STATION (DEV)', 'C           +100 CREDS (DEV)', 'X           DESTROY A RANDOM ENGINE (DEV)'] : []),
         'H           HIDE HELP',
       ];
       help.forEach((h, i) => this.text(h, pad, hy - (help.length - i) * lh, PALETTE.hudDim, 12));
@@ -1032,15 +1065,16 @@ export class Renderer {
       ctx.globalAlpha = 1;
       ctx.shadowBlur = 0;
     }
-    // Station: a ring the size of its shield, pinned to the rim if out of range.
-    {
-      let d = game.space.delta(ship.pos, game.station.pos);
+    // Stations: a ring the size of the shield, pinned to the rim if out of range (gold: your job's destination).
+    const dest = game.missions.destination();
+    for (const st of game.stations) {
+      let d = game.space.delta(ship.pos, st.pos);
       const dl = len(d);
       if (dl > range) d = scale(d, range / dl);
-      ctx.strokeStyle = '#ff9ae0';
+      ctx.strokeStyle = st === dest ? PALETTE.gold : '#ff9ae0';
       ctx.lineWidth = 1.5 * this.dpr;
       ctx.beginPath();
-      ctx.arc(cx + d.x * k, cy + d.y * k, Math.max(4 * this.dpr, game.station.shieldRadius * k), 0, Math.PI * 2);
+      ctx.arc(cx + d.x * k, cy + d.y * k, Math.max(4 * this.dpr, st.shieldRadius * k), 0, Math.PI * 2);
       ctx.stroke();
     }
     if (!ship.alive) return;

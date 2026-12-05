@@ -9,7 +9,9 @@ import { updateFlight } from './flight';
 import { MINERALS, type MineralType, mineralShape } from '../data/minerals';
 import { HULLS, STARTER_HULL } from '../data/hulls';
 import { WEAPONS, type WeaponKind } from '../data/weapons';
+import { HOME_STATION, STATIONS } from '../data/stations';
 import { Loadout } from './loadout';
+import { Missions } from './missions';
 import { Ship } from './ship';
 import { Weapons } from './weapons';
 import { PORT_DIST, Station } from './station';
@@ -147,11 +149,18 @@ export class Game {
   credits = 0;
   /** Fragments collected, per type. */
   collected = [0, 0, 0];
-  station = new Station(vec(), 0);
+  /** Every station, in STATIONS order (DESIGN §7.6). */
+  stations: Station[] = [];
+  /** The station you're docked at, or the nearest one: the one the docking and shield rules act on for the ship. */
+  station!: Station;
+  /** Delivery jobs (DESIGN §8.3). */
+  missions = new Missions(this);
   /** True while the ship is latched to the station's docking port. */
   docked = false;
-  /** The ship must back away from the port before it can dock again. */
-  private dockArmed = true;
+  /** Seconds after undocking before a station will take the ship in again. */
+  private dockGrace = 0;
+  /** Seconds the station has been pulling the ship in (it finishes the job if this runs long). */
+  private autoDockTime = 0;
   /** Auto-docking: 0 = off, 1 = lining up on the approach, 2 = drawing in to the port. The station flies the ship. */
   private autoDock: 0 | 1 | 2 = 0;
   get autoDocking(): boolean {
@@ -178,15 +187,36 @@ export class Game {
     this.resetWorld();
   }
 
+  stationById(id: number): Station {
+    return this.stations.find((s) => s.id === id) ?? this.stations[0];
+  }
+
+  /** The station nearest a point. */
+  nearestStation(p: V): Station {
+    let best = this.stations[0];
+    let bestD = Infinity;
+    for (const st of this.stations) {
+      const d = len(this.space.delta(p, st.pos));
+      if (d < bestD) [best, bestD] = [st, d];
+    }
+    return best;
+  }
+
   resetWorld(): void {
     const s = tuning.world.size;
     this.space = new Space(s, s);
     const ship = this.ship;
+    // The stations: fixed places, the same every game.
+    this.stations = STATIONS.map((d) => new Station(vec(d.at[0] * s, d.at[1] * s), (d.portDeg * Math.PI) / 180, d));
+    this.station = this.stationById(HOME_STATION);
+    // Start just outside the home station's shield, in front of its docking port and facing it.
+    const home = this.station;
     ship.setHull(STARTER_HULL);
-    ship.pos = vec(s / 2, s / 2);
+    ship.pos = add(home.pos, scale(home.portDir, home.shieldRadius + 700));
+    this.space.wrap(ship.pos);
     ship.vel = vec();
     ship.angVel = 0;
-    ship.angle = -Math.PI / 2;
+    ship.angle = Math.atan2(-home.portDir.y, -home.portDir.x);
     ship.repair();
     this.loadout.reset(ship.hardpoints.length);
     this.weapons.reset();
@@ -203,16 +233,10 @@ export class Game {
     this.credits = 0;
     this.collected = [0, 0, 0];
     this.docked = false;
-    this.dockArmed = true;
+    this.dockGrace = 0;
     this.autoDock = 0;
-    // One station, somewhere random but not on top of the start.
-    let sp = vec();
-    for (let tries = 0; tries < 100; tries++) {
-      sp = vec(rand(0, s), rand(0, s));
-      if (len(this.space.delta(ship.pos, sp)) > tuning.station.shieldRadius + 900) break;
-    }
-    this.station = new Station(sp, rand(0, Math.PI * 2));
     this.insideShield = false;
+    this.missions.reset();
     this.spawnField();
   }
 
@@ -228,7 +252,7 @@ export class Game {
         p = vec(rand(0, s), rand(0, s));
         if (
           len(this.space.delta(this.ship.pos, p)) > 500 + r &&
-          len(this.space.delta(this.station.pos, p)) > this.station.shieldRadius + r + 60 &&
+          this.stations.every((st) => len(this.space.delta(st.pos, p)) > st.shieldRadius + r + 60) &&
           this.asteroids.every((a) => len(this.space.delta(a.pos, p)) > a.radius + r + 30)) break;
       }
       this.asteroids.push(makeAsteroid(p, size, rotate(vec(sizeSpeed(size), 0), rand(0, Math.PI * 2))));
@@ -244,7 +268,14 @@ export class Game {
       this.weapons.updateControls(input, dt);
     } else if (free) this.autopilot(dt);
 
-    const bodies: Body[] = [...(free ? [ship] : []), ...this.asteroids, ...this.fragments];
+    // While the station pulls the ship in, it holds it: nothing can knock it off course.
+    const bodies: Body[] = [...(free && !this.autoDock ? [ship] : []), ...this.asteroids, ...this.fragments];
+    if (free && this.autoDock) {
+      ship.pos.x += ship.vel.x * dt;
+      ship.pos.y += ship.vel.y * dt;
+      ship.angle += ship.angVel * dt;
+      this.space.wrap(ship.pos);
+    }
     const frags = new Set<Body>(this.fragments);
     for (const b of bodies) {
       b.pos.x += b.vel.x * dt;
@@ -252,16 +283,28 @@ export class Game {
       b.angle += b.angVel * dt;
       this.space.wrap(b.pos);
     }
-    for (let i = 0; i < bodies.length; i++) {
-      for (let j = i + 1; j < bodies.length; j++) {
-        // The ship collects fragments rather than bouncing off them (handled in updateFragments).
-        if (bodies[i] === ship && frags.has(bodies[j])) continue;
-        this.collide(bodies[i], bodies[j]);
+    this.forEachNearPair(bodies, (a, b) => {
+      // The ship collects fragments rather than bouncing off them (handled in updateFragments).
+      if ((a === ship && frags.has(b)) || (b === ship && frags.has(a))) return;
+      this.collide(a, b);
+    });
+    // Station hulls: solid, immovable.
+    for (const st of this.stations) {
+      for (const b of bodies) {
+        if (len(this.space.delta(st.pos, b.pos)) > st.extent + b.radius) continue;
+        for (const part of st.parts) this.collide(part, b);
       }
     }
-    // The station hull: solid, immovable.
-    for (const part of this.station.parts) for (const b of bodies) this.collide(part, b);
+    // The ship's docking and shield rules follow the nearest station (they're far apart).
+    if (free && !this.autoDock) {
+      const near = this.nearestStation(ship.pos);
+      if (near !== this.station) {
+        this.station = near;
+        this.insideShield = len(this.space.delta(near.pos, ship.pos)) < near.shieldRadius;
+      }
+    }
     this.updateStation(dt, free);
+    this.missions.update(dt);
     [this.touching, this.touchingNow] = [this.touchingNow, this.touching];
     this.touchingNow.clear();
 
@@ -287,13 +330,81 @@ export class Game {
     this.shake = Math.max(0, this.shake - dt * 2.5);
   }
 
+  /**
+   * Calls `fn` once for every pair of bodies close enough that they might touch. Bodies are binned into a
+   * grid (cells at least as wide as the two largest bodies) and only neighbouring cells are compared, so a
+   * world with thousands of rocks costs about the same per rock as a small one. Handles the wrap seam.
+   */
+  private forEachNearPair(bodies: Body[], fn: (a: Body, b: Body) => void): void {
+    const n = bodies.length;
+    let maxR = 1;
+    for (const b of bodies) maxR = Math.max(maxR, b.radius);
+    const { w, h } = this.space;
+    const nx = Math.max(1, Math.floor(w / (2 * maxR + 1)));
+    const ny = Math.max(1, Math.floor(h / (2 * maxR + 1)));
+    const cw = w / nx;
+    const ch = h / ny;
+    // Counting sort of body indexes by cell: start[c]..start[c+1] in `order` are the bodies in cell c.
+    const cellOf = new Int32Array(n);
+    const start = new Int32Array(nx * ny + 1);
+    for (let i = 0; i < n; i++) {
+      const p = bodies[i].pos;
+      const cx = Math.min(nx - 1, Math.max(0, Math.floor(p.x / cw)));
+      const cy = Math.min(ny - 1, Math.max(0, Math.floor(p.y / ch)));
+      cellOf[i] = cy * nx + cx;
+      start[cellOf[i] + 1]++;
+    }
+    for (let c = 0; c < nx * ny; c++) start[c + 1] += start[c];
+    const fill = start.slice(0, nx * ny);
+    const order = new Int32Array(n);
+    for (let i = 0; i < n; i++) order[fill[cellOf[i]]++] = i;
+    const hw = w / 2;
+    const hh = h / 2;
+    const test = (a: Body, b: Body) => {
+      // Quick bounding-circle test (across the wrap seam) before the full check.
+      let ddx = b.pos.x - a.pos.x;
+      let ddy = b.pos.y - a.pos.y;
+      if (ddx > hw) ddx -= w;
+      else if (ddx < -hw) ddx += w;
+      if (ddy > hh) ddy -= h;
+      else if (ddy < -hh) ddy += h;
+      const r = a.radius + b.radius;
+      if (ddx * ddx + ddy * ddy <= r * r) fn(a, b);
+    };
+    // Each cell against itself and its forward neighbours, so each pair of cells is visited once.
+    // (Tiny grids, where neighbours wrap onto each other, fall back to checking everything.)
+    if (nx < 3 || ny < 3) {
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) test(bodies[i], bodies[j]);
+      return;
+    }
+    const fwd = [
+      [1, 0],
+      [-1, 1],
+      [0, 1],
+      [1, 1],
+    ];
+    for (let cy = 0; cy < ny; cy++) {
+      for (let cx = 0; cx < nx; cx++) {
+        const c = cy * nx + cx;
+        const c0 = start[c];
+        const c1 = start[c + 1];
+        if (c0 === c1) continue;
+        for (let p = c0; p < c1; p++) for (let q = p + 1; q < c1; q++) test(bodies[order[p]], bodies[order[q]]);
+        for (const [dx, dy] of fwd) {
+          const k = ((cy + dy) % ny) * nx + ((cx + dx + nx) % nx);
+          for (let p = c0; p < c1; p++) for (let q = start[k]; q < start[k + 1]; q++) test(bodies[order[p]], bodies[order[q]]);
+        }
+      }
+    }
+  }
+
   // ---------- projectiles ----------
   /**
    * A projectile moving from `before` to `after`: the station's shield stops it (either way through,
    * with the shield's reaction), and so does the station's structure. Returns where it stopped, or null.
    */
   projectileBlocked(before: V, after: V): V | null {
-    const st = this.station;
+    const st = this.nearestStation(after);
     const d0 = len(this.space.delta(st.pos, before));
     const d = this.space.delta(st.pos, after);
     const d1 = len(d);
@@ -329,9 +440,10 @@ export class Game {
 
   /** Are two points on the same side of the station's shield? (Blasts and waves don't cross it.) */
   sameSideOfShield(a: V, b: V): boolean {
-    const st = this.station;
-    const R = st.shieldRadius;
-    return len(this.space.delta(st.pos, a)) < R === len(this.space.delta(st.pos, b)) < R;
+    return this.stations.every((st) => {
+      const R = st.shieldRadius;
+      return len(this.space.delta(st.pos, a)) < R === len(this.space.delta(st.pos, b)) < R;
+    });
   }
 
   private updateBullets(dt: number): void {
@@ -432,25 +544,31 @@ export class Game {
 
   // ---------- station ----------
   private updateStation(dt: number, free: boolean): void {
-    const st = this.station;
-    const R = st.shieldRadius;
     const e = tuning.physics.restitution;
-    // Rocks and fragments bounce off the shield.
-    for (const b of [...this.asteroids, ...this.fragments]) {
-      const d = this.space.delta(st.pos, b.pos);
-      const dist = len(d);
-      const r = b.radius * 0.85;
-      if (dist > R + r || dist < R - r) continue; // only things arriving at the shield from outside
-      const n = scale(d, 1 / dist);
-      const vn = dot(b.vel, n);
-      b.pos = add(st.pos, scale(n, R + r));
-      this.space.wrap(b.pos);
-      if (vn < 0) {
-        b.vel = sub(b.vel, scale(n, (1 + e) * vn));
-        st.react(n, Math.min(1.5, (-vn * b.mass) / 4000));
-        this.burst(add(st.pos, scale(n, R)), clamp(Math.round(-vn / 6), 4, 30), -vn * 0.6, ['#e8b0ff', '#ffffff'], 1.2, false);
+    // Rocks and fragments bounce off every station's shield.
+    const loose = [...this.asteroids, ...this.fragments];
+    for (const st of this.stations) {
+      const R = st.shieldRadius;
+      for (const b of loose) {
+        // Cheap reject for anything nowhere near this station.
+        if (Math.abs(b.pos.x - st.pos.x) % this.space.w > R + 300 && Math.abs(b.pos.x - st.pos.x) % this.space.w < this.space.w - R - 300) continue;
+        const d = this.space.delta(st.pos, b.pos);
+        const dist = len(d);
+        const r = b.radius * 0.85;
+        if (dist > R + r || dist < R - r) continue; // only things arriving at the shield from outside
+        const n = scale(d, 1 / dist);
+        const vn = dot(b.vel, n);
+        b.pos = add(st.pos, scale(n, R + r));
+        this.space.wrap(b.pos);
+        if (vn < 0) {
+          b.vel = sub(b.vel, scale(n, (1 + e) * vn));
+          st.react(n, Math.min(1.5, (-vn * b.mass) / 4000));
+          this.burst(add(st.pos, scale(n, R)), clamp(Math.round(-vn / 6), 4, 30), -vn * 0.6, ['#e8b0ff', '#ffffff'], 1.2, false);
+        }
       }
     }
+    const st = this.station;
+    const R = st.shieldRadius;
 
     const ship = this.ship;
     if (free) {
@@ -488,13 +606,14 @@ export class Game {
       const fromPort = this.space.delta(st.portMouth, ship.pos);
       const portDist = len(fromPort);
       const cap = tuning.station.captureDist;
-      if (!this.dockArmed && portDist > cap + 40) this.dockArmed = true;
+      this.dockGrace = Math.max(0, this.dockGrace - dt);
       const inFront = portDist > 1e-6 && dot(fromPort, st.portDir) / portDist > 0.5;
       // ...and only with the nose pointing at the port, within the capture arc.
       const nose = vec(Math.cos(ship.angle), Math.sin(ship.angle));
       const facing = portDist > 1e-6 && -dot(fromPort, nose) / portDist >= Math.cos(((tuning.station.captureArc / 2) * Math.PI) / 180);
-      if (!this.autoDock && this.dockArmed && this.insideShield && portDist < cap && inFront && facing && len(ship.vel) < tuning.station.dockSpeed) {
+      if (!this.docked && !this.autoDock && this.dockGrace <= 0 && this.insideShield && portDist < cap && inFront && facing && len(ship.vel) < tuning.station.dockSpeed) {
         this.autoDock = 1;
+        this.autoDockTime = 0;
         ship.cmd = { fwd: 0, rev: 0, strafe: 0, rot: 0 };
       }
     }
@@ -507,23 +626,25 @@ export class Game {
       ship.vel = vec();
       ship.angVel = 0;
     }
-    st.update(dt);
-    // Station thruster exhaust.
-    st.thrust.forEach((lvl, i) => {
-      if (lvl < 0.1 || Math.random() > 60 * lvl * dt) return;
-      const { at, dir } = st.thruster(i);
-      const life = rand(0.2, 0.5);
-      this.particles.push({
-        pos: vec(at.x, at.y),
-        vel: scale(rotate(dir, rand(-0.2, 0.2)), rand(120, 260)),
-        life,
-        maxLife: life,
-        color: '#ffd0f4',
-        streak: 0,
-        size: 1.2,
-        burn: false,
+    for (const s of this.stations) {
+      s.update(dt);
+      // Station thruster exhaust.
+      s.thrust.forEach((lvl, i) => {
+        if (lvl < 0.1 || Math.random() > 60 * lvl * dt) return;
+        const { at, dir } = s.thruster(i);
+        const life = rand(0.2, 0.5);
+        this.particles.push({
+          pos: vec(at.x, at.y),
+          vel: scale(rotate(dir, rand(-0.2, 0.2)), rand(120, 260)),
+          life,
+          maxLife: life,
+          color: '#ffd0f4',
+          streak: 0,
+          size: 1.2,
+          burn: false,
+        });
       });
-    });
+    }
   }
 
   /** The station flies the ship: turn nose-first to the port, line up on the approach, then draw it in. */
@@ -541,21 +662,28 @@ export class Game {
     const want_v = dist > 1e-6 ? scale(d, speed / dist) : vec();
     ship.vel = add(ship.vel, scale(sub(want_v, ship.vel), Math.min(1, dt * 6)));
     ship.nozzleLevels.forEach((l, i) => (ship.nozzleLevels[i] = l * (1 - Math.min(1, dt * 8))));
+    this.autoDockTime += dt;
     if (this.autoDock === 1 && dist < 6 && Math.abs(da) < 0.06) this.autoDock = 2;
-    else if (this.autoDock === 2 && dist < 2.5) this.dock();
+    else if ((this.autoDock === 2 && dist < 2.5) || this.autoDockTime > tuning.station.autoDockMax) this.dock();
   }
 
   private dock(): void {
     this.autoDock = 0;
     this.docked = true;
-    this.dockArmed = false;
     this.insideShield = true;
     const ship = this.ship;
     ship.nozzleLevels.fill(0);
     this.burst(this.station.portMouth, 40, 200, ['#e8b0ff', '#ffffff', '#39f6ff'], 1.2, false);
+    this.missions.onDock(this.station);
   }
 
   /** Dev: destroy one of the ship's working engines at random. */
+  /** Dev: stop the ship dead. */
+  devZeroMotion(): void {
+    this.ship.vel = { x: 0, y: 0 };
+    this.ship.angVel = 0;
+  }
+
   devDestroyRandomEngine(): void {
     const ship = this.ship;
     if (!ship.alive || this.docked) return;
@@ -565,10 +693,11 @@ export class Game {
     this.destroyEngineNear(ship.nozzles[i].at, 0.01);
   }
 
-  /** Dev: put the ship, stopped, in front of the docking port and facing it, so the station takes it in. */
+  /** Dev: put the ship, stopped, in front of a docking port and facing it, so the station takes it in: the job's destination if you have one, else the nearest. */
   devTeleportToStation(): void {
     if (this.docked || this.gameOver) return;
-    const st = this.station;
+    const st = this.missions.destination() ?? this.station;
+    this.station = st;
     const ship = this.ship;
     ship.pos = add(st.portMouth, scale(st.portDir, ship.noseDist + 120));
     this.space.wrap(ship.pos);
@@ -577,7 +706,7 @@ export class Game {
     ship.angle = Math.atan2(-st.portDir.y, -st.portDir.x);
     ship.cmd = { fwd: 0, rev: 0, strafe: 0, rot: 0 };
     this.insideShield = true;
-    this.dockArmed = true;
+    this.dockGrace = 0;
     this.autoDock = 0;
   }
 
@@ -672,6 +801,8 @@ export class Game {
   undock(): void {
     if (!this.docked) return;
     this.docked = false;
+    this.autoDock = 0;
+    this.dockGrace = tuning.station.redockDelay;
     this.ship.vel = scale(this.station.portDir, tuning.station.undockSpeed);
   }
 
