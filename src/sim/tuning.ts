@@ -143,7 +143,10 @@ export const tuning = {
     tractorPull: 900,
   },
   station: {
-    shieldRadius: 300,
+    /** Each station's shield is sized to fit it: this far beyond its structure... */
+    shieldMargin: 45,
+    /** ...and at least this far beyond its furthest docking port, to leave room to line up and dock. */
+    portRoom: 172,
     /** The ship passes through the shield only below this speed (wu/s); faster and it bounces off. */
     passSpeed: 120,
     /** Max speed (wu/s) to latch on to the docking port. */

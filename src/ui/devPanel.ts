@@ -124,7 +124,8 @@ export class DevPanel {
     mi.add(t.missions, 'fine', 0, 2, 0.05).name('Fine: share of pay');
 
     const st = this.gui.addFolder('Station').close();
-    st.add(t.station, 'shieldRadius', 150, 800, 10).name('Shield radius');
+    st.add(t.station, 'shieldMargin', 0, 300, 5).name('Shield margin');
+    st.add(t.station, 'portRoom', 80, 400, 5).name('Room in front of ports');
     st.add(t.station, 'passSpeed', 0, 600, 5).name('Shield pass speed');
     st.add(t.station, 'dockSpeed', 5, 300, 5).name('Dock max speed');
     st.add(t.station, 'captureDist', 40, 400, 10).name('Auto-dock capture range');

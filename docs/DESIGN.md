@@ -434,7 +434,12 @@ To be designed. Starting ideas:
 
 ### 7.6 Stations **[DECIDED — first version in the build]**
 
-- **Station designs [DECIDED direction; details OPEN]:** each station has a **slightly different design**, but they all look like **contemporary space station setups**. They can be **different sizes** and have **multiple docking ports**. (Today all five use the same design with one port.)
+- **Station designs [DECIDED direction; details OPEN]:** each station has a **slightly different design**, but they all look like **contemporary space station setups**. They can be **different sizes** and have **multiple docking ports**.
+  - **Built from parts [DECIDED]:** a station is made of parts, and different combinations of the parts can be put together in different ways. The aim is that later a station can be **generated from a seed**.
+  - Build notes: a design is a tree of parts. Each part has named sockets, and a child part plugs into a socket on its parent (`src/sim/stationParts.ts`). Each part brings its own collision shapes, lines, lights, station-keeping thrusters and any docking port, and assembling the tree puts them together. A design is plain data, so a seed generator only has to output a tree. A thruster sits on any end left empty.
+  - Build notes, placeholders: six part kinds: **hub** (a round node with sockets on four sides), **module** (a capsule with lit windows), **truss** (a braced beam with sockets for wings at its middle and near its end), **solar** wing, **radiator** and **dock** (a docking adapter with a port). Each has a default length and width that a design can change.
+  - Build notes, placeholders: the five stations' designs (`src/data/stations.ts`): KESTREL is the original layout. HALCYON is the largest, with long trusses carrying eight wings and a forward node with **2 ports**. MERIDIAN is small, a node and one module. TALOS is a long spine with a four-wing truss. VESPER is a cross with **3 ports**.
+  - Build notes: each station's shield is sized to fit it: 45 wu beyond its structure, and at least 172 wu beyond its furthest port so there's room to line up and dock. That makes them 210–413 wu (KESTREL stays at about 300). The port in use is the one nearest the ship, fixed once the station takes you in. Its guide lights show your speed; the other ports' lights idle in amber.
 - Stations have **circular shields**.
 - Asteroids and other objects **bounce off** a station's shield.
 - The station shows **effects reacting to the collision** as it works to **stay stationary** in space.
@@ -460,17 +465,17 @@ To be designed. Starting ideas:
     - **Undock.**
   - **Undocking pushes the ship slowly backwards** out of the port.
 - **Placement [DECIDED]:** **5 stations**, each with **its own name**, in **fixed places**, so every game's map is the same. There may be many more later. The player **starts near one of them**.
-  - Build notes: names and positions are placeholders (KESTREL, HALCYON, MERIDIAN, TALOS, VESPER), set in `src/data/stations.ts` as fractions of the world size. You start 700 wu outside KESTREL's shield, in front of its port and facing it. The routes from KESTREL are about 5.2K, 10.0K, 12.8K and 14.7K wu.
+  - Build notes: names and positions are placeholders (KESTREL, HALCYON, MERIDIAN, TALOS, VESPER), set in `src/data/stations.ts` as fractions of the world size. You start 700 wu outside KESTREL's shield, in front of its first port and facing it. The routes from KESTREL are about 5.2K, 10.0K, 12.8K and 14.7K wu.
   - Build notes: every station shows its name under its shield. Off screen, each gets an edge arrow with its name and distance (e.g. "TALOS 14.7K"); the one your job goes to is gold and marked DELIVER. All stations show on the radar (pinned to the rim when out of range). The docking and shield rules for the ship follow the nearest station. The menu's title shows the station's name.
 - Build notes (implementation choices, change freely):
-  - **Look [DECIDED: 2000s solar-panel-and-capsules style]:** a long braced truss with four blue solar-panel wings, a central node, two capsule modules (lit windows, radiator fins on the aft one) and a docking adapter on the end of the forward capsule. Beacon lights blink on the panel tips. The structure is drawn in magenta. Every part is solid.
-  - The shield is a dashed violet ring that lights up and ripples where it's hit. Station-keeping thrusters on the truss ends, panel corners and aft capsule fire on the side away from an impact, and the station wobbles slightly before settling back.
+  - **Look [DECIDED: 2000s solar-panel-and-capsules style]:** braced trusses with blue solar-panel wings, nodes, capsule modules with lit windows, radiator fins and docking adapters, combined differently on each station (see Station designs above). Beacon lights blink on the wing tips, red on one side and green on the other. The structure is drawn in magenta. Every part is solid.
+  - The shield is a dashed violet ring that lights up and ripples where it's hit. Station-keeping thrusters on the free ends of trusses, wings and modules fire on the side away from an impact, and the station wobbles slightly before settling back.
   - Guide lights run along the port's approach. They're amber when you're too fast, **green when you're slow enough to be taken in**, and cyan while the station is docking you.
   - Bouncing off the shield, or hitting the station hull, is a normal collision, so it does damage like any other hit.
   - The ship can always leave the shield from inside, at any speed.
   - **Weapons [DECIDED]:** the player's weapons interact with the shield. Bullets are stopped by it, going in or out, and each hit sets off the shield's reaction (pulse, arcs, thrusters) on a smaller scale. Bullets also stop on the station's structure.
   - The menu is keyboard-driven: W/S or the arrow keys to move, Enter or Space to choose, Esc to go back. The top bar shows creds, ammo, shield and hull.
-  - Tuning (dev panel "Station"): shield radius 300, pass speed 120 wu/s, dock speed 60 wu/s, capture range 200 wu, capture nose arc 60°, restore 25/s, undock push 40 wu/s.
+  - Tuning (dev panel "Station"): shield margin 45 wu and room in front of ports 172 wu, pass speed 120 wu/s, dock speed 60 wu/s, capture range 200 wu, capture nose arc 60°, restore 25/s, undock push 40 wu/s.
 
 ---
 
@@ -526,7 +531,7 @@ Open questions for these are Q-M5 to Q-M8.
 - Build notes (all numbers on the dev panel under Missions):
   - Each station's Job Centre offers 4 jobs to other stations, freshly generated each time you dock there. About half are timed, with one of the three outcomes at random.
   - Pay = (30 + 10 per 1000 wu of route) × the package's factor (small 1) × the time-limit factor: ×1.3 late pays less, ×1.6 fails, ×1.9 fails + fine. Late delivery pays 50%; the fine is 50% of the job's pay (creds don't go below 0).
-  - Time allowed = route length ÷ 300 wu/s + 30 s. The counter starts when you take the job and keeps running while you're docked.
+  - Time allowed = route length ÷ 300 wu/s + 30 s. The counter starts when you take the job and keeps running while you're docked. It **stops at game over** [DECIDED], so nothing expires after the ship is lost.
   - Delivered automatically when you dock at the destination; the pay is added and the message shows at the station and in flight.
   - **ABANDON JOB** in the Job Centre gives the job up. A fails + fine job charges its fine if you abandon it before time runs out; other jobs cost nothing.
   - HUD: "JOB  SMALL PACKAGE → HALCYON", then the distance and countdown underneath (flashing red under 15 s, then LATE and a count up on a late-pays-less job).
@@ -794,4 +799,6 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-05 | Presentation: vector typeface, messages you fly through, LCD-style vector numbers, early-80s digital feel | The engine is working well; the typeface and HUD are what's not right. See §3.6 |
 | 2026-12-05 | Each station a slightly different contemporary-space-station design; different sizes, multiple docking ports | See §7.6 |
 | 2026-12-05 | More ships to come: fighter, dart, corvette, frigate, hauler. Shipyard to add wings, beef up engines and swap body parts on a core body | 80s-arcade-style ships in vector. See §5.12 |
+| 2026-12-05 | Stations built from parts that combine in different ways, so they can later be generated from a seed | Five different designs, two with more than one port. See §7.6 |
+| 2026-12-05 | Job timers stop at game over | See §8.3 |
 | 2026-12-05 | HUD: no tagline, speed, spin or rock count; dev shortcuts only while the dev panel is open | |

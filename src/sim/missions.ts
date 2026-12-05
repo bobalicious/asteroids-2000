@@ -48,7 +48,7 @@ export interface Job {
   pay: number;
   /** Total distance of the route (wu). */
   distance: number;
-  /** Game time it was accepted. */
+  /** Job clock (Missions.clock) when it was accepted. */
   acceptedAt: number;
 }
 
@@ -72,7 +72,7 @@ interface TraitRules<T extends Trait> {
 
 const m = () => tuning.missions;
 const fine = (job: Job) => Math.round(job.pay * m().fine);
-const timeLeft = (t: TimeLimit, job: Job, game: Game) => t.limit - (game.time - job.acceptedAt);
+const timeLeft = (t: TimeLimit, job: Job, game: Game) => t.limit - (game.missions.clock - job.acceptedAt);
 
 export const fmtTime = (s: number): string => {
   const a = Math.max(0, Math.ceil(s));
@@ -137,6 +137,8 @@ export class Missions {
   active: Job | null = null;
   /** The last thing that happened to a job (delivered, failed...), shown in flight and at the station. */
   notice: MissionNotice | null = null;
+  /** Seconds of play for job timers: stops at game over, so a held job's countdown freezes. */
+  clock = 0;
   private nextId = 1;
 
   constructor(private game: Game) {}
@@ -145,6 +147,7 @@ export class Missions {
     this.boards.clear();
     this.active = null;
     this.notice = null;
+    this.clock = 0;
     this.nextId = 1;
   }
 
@@ -220,7 +223,7 @@ export class Missions {
     const i = board.indexOf(job);
     if (i < 0) return false;
     board.splice(i, 1);
-    job.acceptedAt = this.game.time;
+    job.acceptedAt = this.clock;
     this.active = job;
     return true;
   }
@@ -259,6 +262,8 @@ export class Missions {
 
   update(dt: number): void {
     if (this.notice && (this.notice.life -= dt) <= 0) this.notice = null;
+    if (this.game.gameOver) return; // the clock stops: nothing expires after game over
+    this.clock += dt;
     const job = this.active;
     if (!job) return;
     for (const t of job.traits) {

@@ -1,52 +1,14 @@
-// A space station (DESIGN §7.6): a fixed, 2000s-style station (truss, solar-panel wings, a node and
-// capsule modules) inside a circular shield, with one docking port at the end of the forward capsule.
+// A space station (DESIGN §7.6): a fixed structure built from parts (see stationParts.ts) inside a
+// circular shield sized to fit it, with one or more docking ports. The port in use is the one nearest the ship.
 // Rocks, fragments and bullets bounce off / stop at the shield. The ship passes through it only when moving slowly.
 // The station never moves; when something hits the shield it fires thrusters and wobbles visibly
 // to show it is working to hold its position.
 
-import { type V, add, fromAngle, len, norm, rotate, scale, vec } from '../core/vec';
+import { type V, add, fromAngle, len, rotate, scale, vec } from '../core/vec';
 import { type Body, boundingRadius } from './body';
 import type { StationDef } from '../data/stations';
+import { type StationLayout, assemble } from './stationParts';
 import { tuning } from './tuning';
-
-// ---- Layout, station-local: +x points out of the docking port. Units are wu. ----
-
-const rect = (x0: number, y0: number, x1: number, y1: number): V[] => [vec(x0, y0), vec(x1, y0), vec(x1, y1), vec(x0, y1)];
-
-/** Forward capsule (docking module) and aft capsule (lab), either side of the central node. */
-export const CAPSULE_FWD = { x0: 24, x1: 112, hw: 18 };
-export const CAPSULE_AFT = { x0: -104, x1: -24, hw: 20 };
-export const NODE_R = 28;
-/** The main truss runs across the station (along y). */
-export const TRUSS = { hw: 7, len: 236 };
-/** Solar-panel wings: four, at the truss ends, each with a grid of cells. */
-export const PANELS: { x0: number; x1: number; y0: number; y1: number }[] = [
-  { x0: -118, x1: -14, y0: 150, y1: 226 },
-  { x0: 14, x1: 118, y0: 150, y1: 226 },
-  { x0: -118, x1: -14, y0: -226, y1: -150 },
-  { x0: 14, x1: 118, y0: -226, y1: -150 },
-];
-/** Distance from the centre to the mouth of the docking port. */
-export const PORT_DIST = 128;
-
-/** Solid parts (each convex) for collisions. */
-const PART_SHAPES: V[][] = [
-  rect(CAPSULE_AFT.x0, -CAPSULE_AFT.hw, CAPSULE_FWD.x1 + 10, CAPSULE_AFT.hw), // capsules + node spine
-  rect(-NODE_R, -NODE_R, NODE_R, NODE_R), // node
-  rect(-TRUSS.hw, -TRUSS.len, TRUSS.hw, TRUSS.len), // truss
-  ...PANELS.map((p) => rect(p.x0, p.y0, p.x1, p.y1)),
-];
-
-/** Station-keeping thrusters: where they sit and which way their exhaust points. */
-export const THRUSTER_MOUNTS: { at: V; dir: V }[] = [
-  { at: vec(0, TRUSS.len + 4), dir: vec(0, 1) },
-  { at: vec(0, -TRUSS.len - 4), dir: vec(0, -1) },
-  { at: vec(-120, 230), dir: norm(vec(-1, 1)) },
-  { at: vec(120, 230), dir: norm(vec(1, 1)) },
-  { at: vec(-120, -230), dir: norm(vec(-1, -1)) },
-  { at: vec(120, -230), dir: norm(vec(1, -1)) },
-  { at: vec(CAPSULE_AFT.x0 - 4, 0), dir: vec(-1, 0) },
-];
 
 export class Station {
   pos: V;
@@ -56,21 +18,34 @@ export class Station {
   /** Solid parts: immovable bodies sharing the station's position and angle. */
   parts: Body[];
 
-  /** Docking port direction (world). */
+  /** The assembled structure, station-local. */
+  layout: StationLayout;
+  /** Index into layout.ports of the port in use: the one nearest the ship, fixed while docking or docked. */
+  port = 0;
+
+  /** The port in use: the direction it faces (world). */
   get portDir(): V {
-    return fromAngle(this.angle);
+    return fromAngle(this.angle + this.layout.ports[this.port].angle);
   }
+  /** The port in use: its mouth (world). */
   get portMouth(): V {
-    return add(this.pos, scale(this.portDir, PORT_DIST));
+    return this.portMouthOf(this.port);
   }
+  portMouthOf(i: number): V {
+    return add(this.pos, rotate(this.layout.ports[i].at, this.angle));
+  }
+  /** Big enough to clear the structure, and to leave room in front of every port to line up and dock. */
   get shieldRadius(): number {
-    return tuning.station.shieldRadius;
+    const t = tuning.station;
+    return Math.max(this.extent + t.shieldMargin, this.portReach + t.portRoom);
   }
   /** Furthest point of the structure from the centre. */
-  readonly extent = Math.max(...PART_SHAPES.map((p) => boundingRadius(p)));
+  readonly extent: number;
+  /** Furthest docking port mouth from the centre. */
+  private readonly portReach: number;
 
-  /** Thruster firing levels (visual), one per mount. */
-  thrust: number[] = THRUSTER_MOUNTS.map(() => 0);
+  /** Thruster firing levels (visual), one per thruster. */
+  thrust: number[];
   /** Visual-only wobble: the station is knocked slightly and its thrusters pull it back. */
   wobble = vec();
   private wobbleVel = vec();
@@ -90,7 +65,11 @@ export class Station {
     this.pos = pos;
     this.angle = angle;
     this.def = def;
-    this.parts = PART_SHAPES.map((collider) => ({
+    this.layout = assemble(def.design);
+    this.extent = this.layout.extent;
+    this.portReach = Math.max(...this.layout.ports.map((p) => len(p.at)));
+    this.thrust = this.layout.thrusters.map(() => 0);
+    this.parts = this.layout.solids.map((collider) => ({
       pos: vec(pos.x, pos.y),
       vel: vec(),
       angle,
@@ -104,7 +83,7 @@ export class Station {
 
   /** Thruster i: world position and exhaust direction. */
   thruster(i: number): { at: V; dir: V } {
-    const m = THRUSTER_MOUNTS[i];
+    const m = this.layout.thrusters[i];
     return { at: add(this.pos, rotate(m.at, this.angle)), dir: rotate(m.dir, this.angle) };
   }
 
@@ -112,7 +91,7 @@ export class Station {
   react(dir: V, k: number): void {
     // The push is inward (-dir); to hold position the station thrusts towards the impact,
     // so the thrusters whose exhaust points away from the impact fire.
-    for (let i = 0; i < THRUSTER_MOUNTS.length; i++) {
+    for (let i = 0; i < this.layout.thrusters.length; i++) {
       const d = this.thruster(i).dir;
       const along = -(d.x * dir.x + d.y * dir.y);
       if (along > 0.3) this.thrust[i] = Math.min(1, this.thrust[i] + k * along);

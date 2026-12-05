@@ -14,7 +14,7 @@ import { Loadout } from './loadout';
 import { Missions } from './missions';
 import { Ship } from './ship';
 import { Weapons } from './weapons';
-import { PORT_DIST, Station } from './station';
+import { Station } from './station';
 import { tuning } from './tuning';
 
 /** 0 = large, 1 = medium, 2 = small. Large splits into 2 medium, medium into 2 small, small is destroyed. */
@@ -207,10 +207,11 @@ export class Game {
     this.space = new Space(s, s);
     const ship = this.ship;
     // The stations: fixed places, the same every game.
-    this.stations = STATIONS.map((d) => new Station(vec(d.at[0] * s, d.at[1] * s), (d.portDeg * Math.PI) / 180, d));
+    this.stations = STATIONS.map((d) => new Station(vec(d.at[0] * s, d.at[1] * s), (d.turnDeg * Math.PI) / 180, d));
     this.station = this.stationById(HOME_STATION);
-    // Start just outside the home station's shield, in front of its docking port and facing it.
+    // Start just outside the home station's shield, in front of its first docking port and facing it.
     const home = this.station;
+    home.port = 0;
     ship.setHull(STARTER_HULL);
     ship.pos = add(home.pos, scale(home.portDir, home.shieldRadius + 700));
     this.space.wrap(ship.pos);
@@ -618,7 +619,15 @@ export class Game {
         this.approachWarning = clamp(this.approachWarning + (tooFast ? dt * 6 : -dt * 3), 0, 1);
       }
 
-      // Docking: come in slowly, in front of the port, and the station takes control and guides you in.
+      // Docking: the port in use is the one nearest the ship (until the station takes you in).
+      if (!this.docked && !this.autoDock) {
+        let best = Infinity;
+        st.layout.ports.forEach((_, i) => {
+          const d = len(this.space.delta(st.portMouthOf(i), ship.pos));
+          if (d < best) [best, st.port] = [d, i];
+        });
+      }
+      // Come in slowly, in front of the port, and the station takes control and guides you in.
       const fromPort = this.space.delta(st.portMouth, ship.pos);
       const portDist = len(fromPort);
       const cap = tuning.station.captureDist;
@@ -637,7 +646,7 @@ export class Game {
     if (this.docked) {
       // Held in the port: nose in, motionless.
       ship.angle = Math.atan2(-st.portDir.y, -st.portDir.x);
-      ship.pos = add(st.pos, scale(st.portDir, PORT_DIST + ship.noseDist));
+      ship.pos = add(st.portMouth, scale(st.portDir, ship.noseDist));
       this.space.wrap(ship.pos);
       ship.vel = vec();
       ship.angVel = 0;
@@ -774,7 +783,7 @@ export class Game {
     this.ship.setHull(def);
     this.loadout.setHardpointCount(this.ship.hardpoints.length);
     this.ship.shield = tuning.shield.max;
-    if (this.docked) this.ship.pos = add(this.station.pos, scale(this.station.portDir, PORT_DIST + this.ship.noseDist));
+    if (this.docked) this.ship.pos = add(this.station.portMouth, scale(this.station.portDir, this.ship.noseDist));
     this.space.wrap(this.ship.pos);
     return true;
   }

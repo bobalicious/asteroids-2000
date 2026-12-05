@@ -7,7 +7,8 @@ import { type ColorRole, SHIP_SCALE } from '../data/shipDef';
 import { WEAPONS, ammoKind } from '../data/weapons';
 import type { Asteroid, Game } from '../sim/game';
 import type { Ship } from '../sim/ship';
-import { type Station, CAPSULE_AFT, CAPSULE_FWD, NODE_R, PANELS, PORT_DIST, TRUSS } from '../sim/station';
+import { type Station } from '../sim/station';
+import type { StrokeRole } from '../sim/stationParts';
 import { tuning } from '../sim/tuning';
 
 export const PALETTE: Record<ColorRole, string> & Record<string, string> = {
@@ -417,103 +418,67 @@ export class Renderer {
       this.stroke(ctx, circle(R + 6 * rp.life, rp.angle - spread, rp.angle + spread, 10), false, '#ffffff', 1.4, rp.life * 0.8);
     }
 
-    // Structure, 2000s style: truss with solar-panel wings, a central node and capsule modules.
+    // Structure: whatever parts the station is built from (sim/stationParts.ts).
     const P = (x: number, y: number) => add(s, scale(rotate(vec(x, y), st.angle), z));
-    const FRAME = '#c04aa0';
-    const LIGHT = '#ff9ae0';
-    // Solar panels: a frame, a grid of cells and a mast back to the truss.
-    for (const pn of PANELS) {
-      const cols = 6;
-      const rows = 3;
-      this.stroke(ctx, [P(pn.x0, pn.y0), P(pn.x1, pn.y0), P(pn.x1, pn.y1), P(pn.x0, pn.y1)], true, '#3a5ae0', 1.6);
-      for (let c = 1; c < cols; c++) {
-        const x = pn.x0 + ((pn.x1 - pn.x0) * c) / cols;
-        this.stroke(ctx, [P(x, pn.y0), P(x, pn.y1)], false, '#2a3aa8', 1, 0.8);
-      }
-      for (let r = 1; r < rows; r++) {
-        const y = pn.y0 + ((pn.y1 - pn.y0) * r) / rows;
-        this.stroke(ctx, [P(pn.x0, y), P(pn.x1, y)], false, '#2a3aa8', 1, 0.8);
-      }
-      const my = (pn.y0 + pn.y1) / 2;
-      this.stroke(ctx, [P(pn.x0 < 0 ? pn.x1 : pn.x0, my), P(pn.x0 < 0 ? -TRUSS.hw : TRUSS.hw, my)], false, FRAME, 1.2);
-    }
-    // Truss: twin rails with zig-zag bracing.
-    this.stroke(ctx, [P(-TRUSS.hw, -TRUSS.len), P(-TRUSS.hw, TRUSS.len)], false, FRAME, 1.4);
-    this.stroke(ctx, [P(TRUSS.hw, -TRUSS.len), P(TRUSS.hw, TRUSS.len)], false, FRAME, 1.4);
-    const zig: V[] = [];
-    for (let y = -TRUSS.len, k = 0; y <= TRUSS.len; y += 14, k++) zig.push(P(k % 2 ? TRUSS.hw : -TRUSS.hw, y));
-    this.stroke(ctx, zig, false, FRAME, 1, 0.7);
-    // Capsules: cylinders with rounded ends, a row of lit windows.
-    const capsule = (x0: number, x1: number, hw: number) => {
-      const pts: V[] = [];
-      for (let i = 0; i <= 8; i++) {
-        const a = -Math.PI / 2 + (Math.PI * i) / 8;
-        pts.push(P(x1 - hw * 0.5 + Math.cos(a) * hw * 0.5, Math.sin(a) * hw));
-      }
-      for (let i = 0; i <= 8; i++) {
-        const a = Math.PI / 2 + (Math.PI * i) / 8;
-        pts.push(P(x0 + hw * 0.5 + Math.cos(a) * hw * 0.5, Math.sin(a) * hw));
-      }
-      this.stroke(ctx, pts, true, FRAME, 1.8);
-      for (let x = x0 + 16; x < x1 - 12; x += 12) {
-        const p = P(x, 0);
-        ctx.globalAlpha = 0.5 + 0.5 * Math.sin(game.time * 1.3 + x);
-        ctx.fillStyle = '#ffe9a0';
-        const sz = 2 * this.dpr;
-        ctx.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz);
-      }
-      ctx.globalAlpha = 1;
+    const PV = (p: V) => P(p.x, p.y);
+    const pulse = 0.6 + 0.4 * Math.sin(game.time * 2);
+    const STYLE: Record<StrokeRole, { color: string; alpha: number }> = {
+      frame: { color: '#c04aa0', alpha: 1 },
+      light: { color: '#ff9ae0', alpha: 1 },
+      panel: { color: '#3a5ae0', alpha: 1 },
+      grid: { color: '#2a3aa8', alpha: 0.8 },
+      radiator: { color: '#8a8aa8', alpha: 0.8 },
+      glow: { color: '#ff9ae0', alpha: pulse },
     };
-    capsule(CAPSULE_AFT.x0, CAPSULE_AFT.x1, CAPSULE_AFT.hw);
-    capsule(CAPSULE_FWD.x0, CAPSULE_FWD.x1, CAPSULE_FWD.hw);
-    // Radiator fins on the aft capsule.
-    for (const sy of [-1, 1]) {
-      this.stroke(ctx, [P(-82, sy * 20), P(-82, sy * 62), P(-58, sy * 62), P(-58, sy * 20)], false, '#8a8aa8', 1.1, 0.8);
-      this.stroke(ctx, [P(-70, sy * 20), P(-70, sy * 62)], false, '#8a8aa8', 1, 0.5);
-    }
-    // Central node.
-    this.stroke(ctx, circle(NODE_R, 0, Math.PI * 2, 20).map((p) => add(p, sub(P(0, 0), s))), true, FRAME, 1.8);
-    this.stroke(ctx, circle(10, 0, Math.PI * 2, 12), true, LIGHT, 1.2, 0.6 + 0.4 * Math.sin(game.time * 2));
-    // Docking adapter: a short cone to the port mouth.
-    this.stroke(ctx, [P(CAPSULE_FWD.x1 - 4, -14), P(PORT_DIST, -11), P(PORT_DIST, 11), P(CAPSULE_FWD.x1 - 4, 14)], false, LIGHT, 1.6);
-    // Beacon lights on the panel tips.
+    for (const k of st.layout.strokes) this.stroke(ctx, k.pts.map(PV), k.closed, STYLE[k.role].color, k.width, STYLE[k.role].alpha);
+    // Lit windows twinkle; navigation beacons blink, red on one side of the station and green on the other.
     const blinkOn = Math.floor(game.time * 1.5) % 2 === 0;
-    for (const pn of PANELS) {
-      const p = P(pn.x0 < 0 ? pn.x0 : pn.x1, pn.y0 < 0 ? pn.y0 : pn.y1);
-      ctx.globalAlpha = blinkOn ? 1 : 0.15;
-      ctx.fillStyle = pn.x0 < 0 ? '#ff3030' : '#30ff60';
-      const sz = 3 * this.dpr;
+    for (const l of st.layout.lamps) {
+      const p = PV(l.at);
+      if (l.kind === 'window') {
+        ctx.globalAlpha = 0.5 + 0.5 * Math.sin(game.time * 1.3 + l.at.x + l.at.y);
+        ctx.fillStyle = '#ffe9a0';
+      } else {
+        ctx.globalAlpha = blinkOn ? 1 : 0.15;
+        ctx.fillStyle = l.at.y < 0 ? '#ff3030' : '#30ff60';
+      }
+      const sz = (l.kind === 'window' ? 2 : 3) * this.dpr;
       ctx.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz);
     }
     ctx.globalAlpha = 1;
 
-    // Guide lights that run towards the docking port.
+    // Guide lights that run towards each docking port. The port in use shows whether you're slow enough; the others idle.
     const ship = game.ship;
     const ready = docked || autoDocking || (here && len(ship.vel) < tuning.station.dockSpeed);
-    const light = docked || autoDocking ? '#39f6ff' : ready ? '#40ff70' : '#ffb020';
-    for (let k = 0; k < 4; k++) {
-      const on = docked || Math.floor(game.time * 6) % 4 === 3 - k;
-      const x = PORT_DIST + 30 + k * 28;
-      for (const y of [-24, 24]) {
-        const p = P(x, y);
-        ctx.globalAlpha = on ? 1 : 0.25;
-        ctx.fillStyle = light;
-        const sz = 3 * this.dpr;
-        ctx.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz);
+    st.layout.ports.forEach((port, pi) => {
+      const live = here && pi === st.port;
+      const light = !live ? '#ffb020' : docked || autoDocking ? '#39f6ff' : ready ? '#40ff70' : '#ffb020';
+      const Q = (x: number, y: number) => PV(add(port.at, rotate(vec(x, y), port.angle)));
+      for (let k = 0; k < 4; k++) {
+        const on = live ? docked || Math.floor(game.time * 6) % 4 === 3 - k : Math.floor(game.time * 2) % 4 === 3 - k;
+        for (const y of [-24, 24]) {
+          const p = Q(30 + k * 28, y);
+          ctx.globalAlpha = on ? (live ? 1 : 0.5) : live ? 0.25 : 0.12;
+          ctx.fillStyle = light;
+          const sz = 3 * this.dpr;
+          ctx.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz);
+        }
       }
-    }
+    });
     ctx.globalAlpha = 1;
 
     // Auto-docking: a guidance beam from the port mouth holding the ship as the station draws it in.
     if (autoDocking) {
+      const port = st.layout.ports[st.port];
+      const Q = (x: number, y: number) => PV(add(port.at, rotate(vec(x, y), port.angle)));
       const sp = this.toScreen(game, ship.pos);
       const nose = add(sp, scale(rotate(vec(ship.noseDist, 0), ship.angle), z));
       const side = scale(rotate(vec(0, 1), ship.angle), 12 * z);
-      for (const sgn of [-1, 1]) this.stroke(ctx, [P(PORT_DIST, sgn * 11), add(nose, scale(side, sgn))], false, '#39f6ff', 1.2, 0.6);
+      for (const sgn of [-1, 1]) this.stroke(ctx, [Q(0, sgn * 11), add(nose, scale(side, sgn))], false, '#39f6ff', 1.2, 0.6);
       for (let k = 0; k < 4; k++) {
         const t = (game.time * 1.8 + k / 4) % 1;
-        const a = add(P(PORT_DIST, -11), scale(sub(sub(nose, side), P(PORT_DIST, -11)), t));
-        const b = add(P(PORT_DIST, 11), scale(sub(add(nose, side), P(PORT_DIST, 11)), t));
+        const a = add(Q(0, -11), scale(sub(sub(nose, side), Q(0, -11)), t));
+        const b = add(Q(0, 11), scale(sub(add(nose, side), Q(0, 11)), t));
         this.stroke(ctx, [a, b], false, '#39f6ff', 1.2, 0.3 + 0.5 * (1 - t));
       }
     }
