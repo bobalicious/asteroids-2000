@@ -41,6 +41,10 @@ export interface UiState {
   dev: boolean;
   /** The dev panel is open: its shortcuts are live, so the help lists them. */
   devOpen: boolean;
+  /** Recording the highlights reel (dev builds, ?reel): hide the help hint, and the HUD or the world when a shot asks. */
+  hideHint?: boolean;
+  hideHud?: boolean;
+  hideWorld?: boolean;
 }
 
 const FONT = '"Courier New", ui-monospace, monospace';
@@ -163,6 +167,19 @@ export class Renderer {
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, W, H);
+    if (!ui.hideWorld) this.drawScene(game);
+    ctx.globalCompositeOperation = 'source-over';
+    if (!ui.hideHud) {
+      this.drawHud(game, ui);
+      this.drawScanTag(game);
+    }
+    this.drawPickupText(game);
+    this.drawLossAlerts(game);
+  }
+
+  /** The world on the display: background, alerts behind the play field, the scene and its bloom. */
+  private drawScene(game: Game): void {
+    const { ctx, W, H } = this;
     this.drawBackground();
     this.drawAlert(game);
     this.drawApproachWarning(game);
@@ -182,11 +199,6 @@ export class Renderer {
       ctx.drawImage(this.b2, 0, 0, W, H);
       ctx.globalAlpha = 1;
     }
-    ctx.globalCompositeOperation = 'source-over';
-    this.drawHud(game, ui);
-    this.drawScanTag(game);
-    this.drawPickupText(game);
-    this.drawLossAlerts(game);
   }
 
   /** "X DESTROYED": starts small and red at the ship, then grows across the screen, lightening and fading. */
@@ -1264,7 +1276,7 @@ export class Renderer {
       ];
       help.forEach((h, i) => this.text(h, pad, hy - (help.length - i) * lh, PALETTE.hudDim, 12));
     } else {
-      this.text(ui.dev ? 'H  HELP    `  DEV PANEL' : 'H  HELP', pad, hy - lh, PALETTE.hudDim, 12);
+      if (!ui.hideHint) this.text(ui.dev ? 'H  HELP    `  DEV PANEL' : 'H  HELP', pad, hy - lh, PALETTE.hudDim, 12);
     }
 
     this.drawScanner(game, W - pad - 90 * dpr, H - pad - 90 * dpr, 90 * dpr);

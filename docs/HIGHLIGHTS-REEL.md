@@ -1,12 +1,15 @@
 # Delta-V: Highlights Reel Script
 
-**Status:** second draft, after the user's notes (2026-12-05). The user decided the opening, the black hole climax, silence, a different ship in different shots, and 60–90 seconds. Which weapons were cut, and which ship goes in which shot, are proposals.
+**Status:** fourth draft, after the user saw the second recording (2026-12-05). The user decided: the black hole climax, silence, a different ship in different shots, 60–90 seconds, **things shown in the game**, **the ship never still**, **open docked and reversing out**, **a near-miss run through rocks**, **every shot moving in its own direction**, and the shot-by-shot changes marked below. Which ship goes in which shot is a proposal.
 
 This is the script for a short highlights reel of the game. It's written so the reel can be captured again whenever the game changes. Each shot says what we see, how to stage it, and what the game shows on screen. When a feature changes, update its shot here first, then re-capture.
 
 ## The reel
 
-- **Length [DECIDED]:** 60–90 seconds. This cut is about 78 seconds, 19 shots.
+- **Length [DECIDED]:** 60–90 seconds. This cut is about 80 seconds, 14 shots.
+- **In the game, not a showcase [DECIDED]:** we're not just showing the things, we're showing the things *in* the game. Every shot is the full game as a player sees it: the game's own camera and zoom, the HUD, the grid, the edge arrows and radar, and the live asteroid field all around, not an emptied stage.
+- **Never still [DECIDED]:** at almost no point is a ship entirely stationary. It's always firing a booster or thruster in some direction: strafing, braking, correcting, turning.
+- **Every which way [DECIDED]:** no two shots have the ship pointing and moving the same way, and never just sat pointing left to right: each shot has its own heading, real speed, and turns within it.
 - **Frame:** 16:9, captured from the running game at 1920 × 1080. No overlays added afterwards: everything on screen is the game itself.
 - **Titles:** the game's own expanding text (the fly-through messages), staged in-game, so the titles match the game. **No play address** [DECIDED].
 - **Sound [DECIDED]:** silent for now. The game's own sounds go in when the game has them.
@@ -16,108 +19,95 @@ This is the script for a short highlights reel of the game. It's written so the 
 
 ## Staging notes (for whoever captures it)
 
+- **The recorder:** `tools/reel/` records the reel from this script: `node tools/reel/record.mjs` (all shots, then joined with a fade in and out), or name shots to re-record some, adding `join` to rebuild the whole reel. It needs the dev server running, ffmpeg, Chrome and playwright-core. It runs the game on virtual time and captures every frame at 30 fps, 1920 × 1080. The shots live in `tools/reel/shots.mjs`, one per shot here: when a shot changes here, change it there. Output goes to `tools/reel/out/` (not committed).
+- The game has a reel mode for this (dev builds, `?reel`): no help or help hint, and the recorder can hide the HUD or the world, snap the camera to the ship at the start of a shot, and zoom (only for the opening's pull-out). Otherwise the camera's zoom stays the game's own.
 - Run the dev server and drive the game from a script. The game is reachable as `window.game` in dev builds.
 - **Hide the dev clutter:** the help overlay closed (H) and the dev panel shut.
-- **Clean frames:** clear rocks away from a shot when they'd get in the way, and place them on purpose when they're the point.
+- **Leave the field alone:** the asteroid field stays as the game makes it. Clear only what would hit the ship in the first moment of a shot, and add rocks where they're the point of the shot.
 - **Fair play:** anything the player does in a shot should be something a player could do. Staging may place the ship, rocks and jobs, set the hull, and fit or buy equipment. It doesn't fake the physics.
+- **Flying:** the recorder flies with the game's own keys, every frame: holding a velocity with the thrusters (so there are always small burns), orbiting a target while keeping the nose on it, or steering through a course.
 - **Hulls:** set each shot's hull before it starts. Mind the mounts: the Dart has only one, so fit just what the shot uses.
 - A shot "holds" until the action in it lands, then cuts. The durations given are targets.
 
 ---
 
-## Cold open [DECIDED: a quiet start]
+## Cold open [DECIDED: open docked, reversing out]
 
-**1. Drift (4 s)** · *Dart*
-Black. Stars fade up. The ship drifts into frame, slowly turning, engines off: Newtonian, nothing pushing it.
-*Stage:* ship in open space, no rocks near, a gentle spin and a slow drift across the frame.
+**1. Undock (10 s)** · *Standard*
+It opens close in on the ship, docked at KESTREL, and the camera pulls out into the game's own view as the HUD comes up [DECIDED]. In the middle of the field, rocks drift in and bounce off the shield; it pulses and crackles where they hit, and the station's thrusters puff as it holds station. The ship backs out of the port on reverse thrust, swings round and burns away past the rocks, and once it's moving it opens fire [DECIDED]. As it clears the shield, the title grows out and flies past the camera: **DELTA-V**.
+*Stage:* docked at KESTREL with a few rocks set on courses into the shield, timed to hit while the ship backs out. Start zoomed in on the ship with the HUD hidden (the station menu hidden too) and ease out to the game's zoom over about 3 s, bringing up the HUD as it arrives. Undock, hold reverse, then turn and burn, firing. Announce "DELTA-V" in the game's own expanding text as it burns away.
 
-**2. Burn (3 s)** · *Dart*
-The ship snaps round and fires its main engine. The flame flares and the ship surges away, the camera chasing behind.
-*Stage:* full thrust from a standstill. The camera's look-ahead should be visible as it leads the ship. The Dart is the quickest, so the burn hits hardest.
-
-**3. Title (3 s)**
-Expanding text grows out of the centre and flies past the camera: **DELTA-V**.
-*Stage:* announce "DELTA-V" in the game's own expanding text while the ship coasts away.
+**2. Near miss (6 s)** · *Dart*
+Flat out up and to the left through a cluster of rocks: the ship threads the gaps, swinging and strafing through an S, rocks sliding past close enough to touch.
+*Stage:* a slalom of rocks placed along the ship's line, just clear of it, and a few crossing just behind it. Steered with the game's keys at speed.
 
 ## Act 1: Rocks
 
-**4. First contact (5 s)** · *Standard*
-A big amber rock tumbles across the frame. The pea shooter chips it, a second shot splits it into two mediums, and they spin apart.
-*Stage:* one large rock placed ahead of the ship, pea shooter.
+**3. First contact (5 s)** · *Standard*
+A big amber rock tumbles past. The ship swings round it at speed on its jets, nose on the rock, the pea shooter chipping at it until it splits into two mediums that spin apart.
+*Stage:* one large rock near the ship; the ship orbits it, keeping its nose on it, firing.
 
-**5. Field clearance (5 s)** · *Standard*
-Fast cuts. Mediums break to smalls, smalls burst in vector shrapnel, and debris burns away. The ship slides sideways with the strafe jets, still firing.
-*Stage:* a small cluster of rocks; strafing while firing.
+**4. Field clearance, and the prize (5 s)** · *Standard* [DECIDED: the tritium, not a separate diamond shot]
+Mediums break to smalls, smalls burst in vector shrapnel, and debris burns away. The ship strafes across the cluster, still firing. A rock gives up a fragment of tritium, and the ship turns and flies through it to collect it.
+*Stage:* a small cluster of rocks; strafing across them while firing, then chasing down the tritium (only tritium drops in this shot).
 
-**6. The prize (4 s)** · *Standard*
-A rock gives up a fragment: a sparkling diamond, rainbow glints. The ship flies through it and collects it.
-*Stage:* a fragment drop near the ship (diamond, for the sparkle).
+## Act 2: Weapons (cut down: two of them)
 
-## Act 2: Weapons (cut down: three of them)
+**5. Missiles (3 s)** · *Gunship*
+Sliding down past a bunch of rocks, nose swinging to keep on them, a missile launch kicks the ship back. The blast throws rocks outwards; a second follows.
+*Stage:* a few rocks bunched together; the ship sliding past as it fires.
 
-**7. Missiles (3 s)** · *Gunship*
-A missile launch kicks the ship back. The blast throws rocks outwards.
-*Stage:* a few rocks bunched together ahead.
-
-**8. Shockwave (3 s)** · *Corvette*
-Rippling wave fronts roll forward and shove a crowd of rocks away.
-
-**9. Tractor beam (3 s)** · *Dart*
-The beam pulls a rock in, and the light ship is dragged towards the rock too.
-*Stage:* a medium rock at mid range. The Dart is the lightest, so the pull on the ship shows most.
+**6. Shockwave (3.5 s)** · *Corvette* [DECIDED: at speed into a cluster]
+Moving fast, straight at a crowd of rocks: rippling wave fronts roll out ahead and shove them out of the way.
 
 ## Act 3: Stations
 
-**10. Station flyby (4 s)** · *Hulk*
-A slow pass of a big station: trusses, solar wings, lit modules, station-keeping thrusters puffing. A rock bounces off the shield; the shield pulses and crackles. The Hulk lumbers past in the foreground.
-*Stage:* HALCYON (the largest). Lob a rock at the shield as the camera passes.
+**7. Docking (5 s)** · *Hulk* [DECIDED: in at an angle]
+The big ship comes in from off to one side of the port, braking on its jets with its nose on the port, and the station takes control, swinging it into line: the cyan guidance beam, "STATION CONTROL // DOCKING", and the latch.
+*Stage:* an approach under the ship's own thrusters, about 40° off the port's axis, braking to a crawl so the auto-dock takes over.
 
-**11. Docking (5 s)** · *Hulk*
-The big ship eases in nose-first. The station takes control: the cyan guidance beam, "STATION CONTROL // DOCKING", and the latch.
-*Stage:* a slow, lined-up approach to a port so the auto-dock takes over.
-
-**12. Job Centre (3 s)**
-The station menu: the Job Centre board with a mix of jobs: a heavy package, a capture, a scan, one marked VOLATILE, one with a fine.
-*Stage:* hold the board long enough to read one line.
+**8. Job Centre (4 s)** [DECIDED: the available job is taken]
+The station menu: the Job Centre board with a mix of jobs: a heavy package, a capture, a scan, one marked VOLATILE, one with a fine. All but one need kit this ship doesn't have; the pointer goes to the one that's available and takes it.
+*Stage:* a board with exactly one job this ship can take; hold long enough to read a line, then pick it.
 
 ## Act 4: The jobs
 
-**13. Heavy haul (4 s)** · *Dart*
+**9. Heavy haul (4 s)** · *Dart*
 The ship undocks with a heavy package already on the grapple, a solid bar behind it. The package outweighs the little ship: it swings round in a wide arc and drags the Dart about.
 *Stage:* a heavy package job, a turn and burn just after undocking. (The board warns it's heavy for this ship.)
 
-**14. Rescue (5 s)** · *Corvette*
-An astronaut floats ahead. The tractor reels them in and locks them on: **GRAPPLE ATTACHED: ASTRONAUT**. A cut to the countdown on another one running out: **ASTRONAUT DEAD**.
-*Stage:* two takes. A capture grabbed in time; then a timed capture left to expire.
+**10. Rescue (5 s)** · *Corvette*
+An astronaut floats ahead. The ship closes in, braking, and the tractor reels them in and locks them on: **GRAPPLE ATTACHED: ASTRONAUT**. A cut to another one, the ship flat out on its way, as the countdown runs out: **ASTRONAUT DEAD**.
+*Stage:* two takes, in different directions. A capture grabbed in time; then a timed capture that expires as the ship flies in.
 
-**15. Handle with care (4 s)** · *Gunship*
-A volatile package on the bar. The pilot pushes too hard: the outline glows amber, then red, sparks crackle, "VOLATILE: EASE OFF"... and it goes up. The ship is caught in the blast.
-*Stage:* a volatile heavy package, hard manoeuvring until it goes critical.
+**11. Handle with care (4 s)** · *Gunship*
+A volatile package on the bar. The outline glows amber, then red, sparks crackle, "VOLATILE: EASE OFF"... and it goes up. The ship is caught in the blast.
+*Stage:* with the current numbers no ship can strain a towed heavy package past its g-limit by thrust, so the shot starts with the package already strained (glowing, sparking, "VOLATILE: EASE OFF") and a big rock knocks it to pieces: "HEAVY PACKAGE EXPLODED".
 
 ## Act 5: The strange stuff
 
-**16. Space rift (4 s)** · *Corvette*
-A flickering tear. A lightning bolt strikes the ship and it jumps a short way: **RIFT JUMP**.
-*Stage:* the ship parked within bolt reach of a rift until a bolt hits.
+**12. Space rift (4.5 s)** · *Corvette* [DECIDED: scanner on, from above and to the right]
+A flickering tear. Above and to the right of it, the ship works back and forth across that corner on its jets, scanner on the rift, the violet fan sweeping; a lightning bolt strikes the ship and it jumps a short way: **RIFT JUMP**.
+*Stage:* the ship scanning the rift from within bolt reach until a bolt hits.
 
-**17. The black hole (8 s)** · *Standard* [DECIDED: the climax]
-The centrepiece. The swirl and the black core. The ship faces it, scanning, the violet fan sweeping. The engine flickers as the pilot feathers reverse thrust against the pull. The bar under the ship fills and the countdown grows out: **5... 4... 3... 2... 1... SCAN COMPLETE**. Then the ship burns away from the edge.
-*Stage:* a black hole scan from about 700–900 wu, held by tapping reverse (it can be done: see DESIGN §8.4; the distances there are for the Standard). The tension is the point: let it get close to the core before the scan lands.
+**13. The black hole (8 s)** · *Standard* [DECIDED: the climax; rocks orbiting it]
+The centrepiece. The swirl and the black core, with rocks clearly in orbit round it. The ship faces it, scanning, the violet fan sweeping, sliding round it on its jets. The engine flickers as the pilot feathers reverse thrust against the pull. The bar under the ship fills and the countdown grows out: **5... 4... 3... 2... 1... SCAN COMPLETE**. Then the ship turns and burns away from the edge.
+*Stage:* a black hole scan from about 700–900 wu, held by tapping reverse (it can be done: see DESIGN §8.4; the distances there are for the Standard). Rocks set on circular orbits for its pull. The tension is the point: let it get close to the core before the scan lands.
 
-**18. Out of time (4 s)** · *Hulk*
-Another event, left too long: it spins up, collapses to a point as a ring rushes in, and flashes out: **BLACK HOLE COLLAPSED**. Hard cut to black.
-*Stage:* a timed scan left to expire, the ship watching from a safe distance.
-
-## End card
-
-**19. Sign-off (4 s)**
-Black. **DELTA-V** grows out and flies past the camera one last time. Fade out.
+**14. Out of time, and sign-off (6 s)** · *Hulk* [DECIDED: the title over the collapse]
+Another event, left too long: as the ship slides round it on its jets against the pull, it spins up, collapses to a point as a ring rushes in, and flashes out: **BLACK HOLE COLLAPSED**. Over it, **DELTA-V** grows out and flies past the camera one last time. Fade out.
+*Stage:* a timed scan left to expire, the ship holding a safe distance on its thrusters; the title announced as the collapse lands.
 
 ---
 
 ## Cut from this version
 
-- Rapid pea shooter and homing missiles (cut for length; either could swap in for one of the three weapons).
+- Rapid pea shooter and homing missiles (cut for length; either could swap in for one of the weapons).
+- The quiet drift-and-burn opening (replaced by undocking).
+- The diamond shot (the tritium pickup in shot 4 replaces it) [DECIDED].
+- The tractor beam on a rock [DECIDED].
+- The station flyby [DECIDED].
+- The separate end card on black (the title now comes up over the collapse) [DECIDED].
 
 ## Not in the reel yet (add as they're built)
 
