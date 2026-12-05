@@ -86,8 +86,8 @@ export const tuning = {
       impulse: 700,
       /** Energy: drains while held (per s); runs dry → locked out for `cooldown` s; refills (per s) once it's been off `rechargeDelay` s. */
       energyMax: 100,
-      drainRate: 40,
-      rechargeRate: 35,
+      drainRate: 60,
+      rechargeRate: 20,
       rechargeDelay: 0.4,
       cooldown: 3,
     },
@@ -96,9 +96,6 @@ export const tuning = {
       /** Scanning: the target must be within this half-angle of the nose (degrees) and this far away (wu, to its edge). */
       coneDeg: 10,
       range: 1200,
-      /** "Stationary": slower than this (wu/s) and turning slower than this (deg/s). */
-      maxSpeed: 20,
-      maxSpinDeg: 15,
       /** When the scan is interrupted, its progress falls back at this share of the scan rate. */
       fallBack: 0.5,
     },
@@ -151,6 +148,8 @@ export const tuning = {
     weightPlatinum: 1,
     weightDiamond: 1,
     radius: 16,
+    /** Fragments last this long (s), flickering over the last few seconds before they go. */
+    life: 20,
     /** Tractor beam reach, in ship lengths (gap between ship and fragment). */
     tractorRange: 1,
     /** Tractor beam pull (wu/s²). */
@@ -306,7 +305,13 @@ export const tuning = {
     gravityReach: 4000,
     /** Black hole: inside its core the ship is crushed (damage per hit, every damage cooldown); rocks and fragments are swallowed. */
     coreDamage: 25,
-    /** Space rift: a lightning bolt every so often (s); within reach of the ship it may strike and jump the ship. */
+    /** Black hole: rocks are swallowed once their centre is inside this share of the core... */
+    swallowCore: 0.8,
+    /** ...plus this share of their own radius for medium and large rocks (so a big rock goes when it's well over the core). */
+    swallowRock: 0.6,
+    /** "GRAVITY WELL DETECTED" and suchlike: said when the ship comes within this of an event (wu); again once it's been this × 1.4 away. */
+    warnDist: 1800,
+    /** Space rift: a lightning bolt every so often (s). It may strike (this chance) something within reach: the ship, a rock, a fragment, cargo, a shot or a missile, picked at random, which jumps a short way. */
     boltEvery: 2.5,
     boltReach: 900,
     boltHitChance: 0.5,

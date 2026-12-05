@@ -107,6 +107,7 @@ export class DevPanel {
     fr.add(t.fragments, 'weightPlatinum', 0, 10, 0.1).name('Platinum drop weight');
     fr.add(t.fragments, 'weightDiamond', 0, 10, 0.1).name('Diamond drop weight');
     fr.add(t.fragments, 'radius', 4, 40, 1).name('Size');
+    fr.add(t.fragments, 'life', 3, 120, 1).name('Lifetime (s)');
     fr.add(t.fragments, 'tractorRange', 0, 5, 0.1).name('Tractor range (ship lengths)');
     fr.add(t.fragments, 'tractorPull', 0, 3000, 50).name('Tractor pull');
 
@@ -142,9 +143,12 @@ export class DevPanel {
     an.add(t.anomalies, 'gravityMax', 0, 5000, 50).name('Gravity max (wu/s²)');
     an.add(t.anomalies, 'gravityReach', 500, 10000, 100).name('Gravity reach');
     an.add(t.anomalies, 'coreDamage', 0, 100, 1).name('Black hole core damage');
+    an.add(t.anomalies, 'swallowCore', 0, 2, 0.05).name('Swallowed inside (× core)');
+    an.add(t.anomalies, 'swallowRock', 0, 1.5, 0.05).name('...+ (× rock radius, med/large)');
+    an.add(t.anomalies, 'warnDist', 0, 5000, 50).name('"Detected" warning distance');
     an.add(t.anomalies, 'boltEvery', 0.2, 10, 0.1).name('Rift: bolt every (s)');
     an.add(t.anomalies, 'boltReach', 100, 3000, 50).name('Rift: bolt reach');
-    an.add(t.anomalies, 'boltHitChance', 0, 1, 0.05).name('Rift: hit chance');
+    an.add(t.anomalies, 'boltHitChance', 0, 1, 0.05).name('Rift: strike chance');
     an.add(t.anomalies, 'jumpMin', 0, 2000, 10).name('Rift: jump min');
     an.add(t.anomalies, 'jumpMax', 0, 3000, 10).name('Rift: jump max');
     an.add(t.anomalies, 'endTime', 0.2, 5, 0.1).name('Event ending (s)');

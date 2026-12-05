@@ -107,7 +107,7 @@ export const WEAPONS: Record<WeaponKind, WeaponDef> = {
     kind: 'scanner',
     name: 'SCANNER',
     short: 'SCANNER',
-    blurb: 'Equipment, not a weapon. Point it at something to scan, hold still and hold FIRE until the scan completes.',
+    blurb: 'Equipment, not a weapon. Point it at something to scan and hold FIRE, keeping it in the cone, until the scan completes.',
     weapon: false,
     ammo: false,
     shape: [

@@ -73,6 +73,8 @@ export interface Fragment extends Body {
   size: number;
   /** Tractor beam strength on this fragment, 0..1 (for the beam visual). */
   tractor: number;
+  /** Seconds since it broke off: it goes after tuning.fragments.life. */
+  age: number;
 }
 
 /**
@@ -924,6 +926,7 @@ export class Game {
       shape,
       size: t.radius,
       tractor: 0,
+      age: 0,
     });
   }
 
@@ -933,6 +936,13 @@ export class Game {
     const fs = this.fragments;
     for (let i = fs.length - 1; i >= 0; i--) {
       const f = fs[i];
+      // Fragments don't last: they fade away after a while (so the screen doesn't fill up with their arrows).
+      f.age += dt;
+      if (f.age > t.life) {
+        fs.splice(i, 1);
+        this.burst(f.pos, 12, 90, [MINERALS[f.type].color], 0.8, false);
+        continue;
+      }
       if (!ship.alive || this.docked) {
         f.tractor = Math.max(0, f.tractor - dt * 4);
         continue;

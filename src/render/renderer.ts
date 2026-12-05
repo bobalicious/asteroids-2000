@@ -325,6 +325,9 @@ export class Renderer {
       const s = this.toScreen(game, f.pos);
       if (!this.onScreen(s, f.radius * 2)) continue;
       const m = MINERALS[f.type];
+      // About to go: it flickers, faster towards the end.
+      const left = tuning.fragments.life - f.age;
+      if (left < 3 && Math.sin(game.time * (10 + (3 - left) * 8)) < -0.2) continue;
       // A strong throb: size and brightness pulse together, plus a halo that swells out.
       const beat = 0.5 + 0.5 * Math.sin(game.time * 7 + f.pos.x * 0.01);
       const pts = (k: number) => this.bodyPts(s, f.shape.map(([x, y]) => vec(x * f.size, y * f.size)), f.angle, k);
@@ -775,6 +778,37 @@ export class Renderer {
       this.stroke(ctx, this.ring(s, e.a.radius * z * 6 * (1 - f), 40), true, col, 2.5, 0.3 + 0.7 * f);
       if (f > 0.85) this.stroke(ctx, this.ring(s, e.a.radius * z * 3 * (f - 0.85) * 6, 24), true, '#ffffff', 3, 1);
     }
+    // Something fell into a black hole: a pulse of energy swells out of the core, a soft glowing shell
+    // that thins and fades as it goes, with the core flaring as it leaves.
+    for (const fl of game.anomalies.flashes) {
+      const s = this.toScreen(game, fl.pos);
+      if (!this.onScreen(s, 1100)) continue;
+      const f = fl.t; // 0..1 over its 1 s life
+      const ease = 1 - (1 - f) * (1 - f);
+      const R = (160 + 520 * fl.size) * z * ease;
+      const band = Math.max(4, R * (0.45 - 0.3 * f));
+      const fade = (1 - f) * (1 - f);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(s.x, s.y, Math.max(0, R - band), s.x, s.y, R + band * 0.25);
+      g.addColorStop(0, 'rgba(176,128,255,0)');
+      g.addColorStop(0.6, `rgba(176,128,255,${0.35 * fade})`);
+      g.addColorStop(0.85, `rgba(255,255,255,${0.6 * fade})`);
+      g.addColorStop(1, 'rgba(176,128,255,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, R + band * 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      const core = (30 + 60 * fl.size) * z * (1 + f);
+      const c = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, core);
+      c.addColorStop(0, `rgba(255,240,255,${0.8 * fade})`);
+      c.addColorStop(1, 'rgba(176,128,255,0)');
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, core, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
     // Rift lightning: a jagged bolt, brighter if it struck the ship.
     for (const b of game.anomalies.bolts) {
       const a = this.toScreen(game, b.from);
@@ -826,15 +860,43 @@ export class Renderer {
       const core = Array.from({ length: 6 }, (_, i) => add(s, vec(Math.cos(i * (Math.PI / 3) + t) * r * 0.6, Math.sin(i * (Math.PI / 3) + t) * r * 0.6)));
       this.stroke(ctx, core, true, '#ffffff', 2, 0.8);
     } else if (a.kind === 'rift') {
-      // A jagged tear, flickering.
+      // Ripples spreading out from it, like heat haze.
+      for (let i = 0; i < 3; i++) {
+        const f = (t * 0.45 + i / 3) % 1;
+        const ripple = this.ring(s, r * (1.5 + 6 * f), 36).map((p, j) => add(p, vec(0, Math.sin(j * 1.3 + t * 4) * r * 0.06)));
+        this.stroke(ctx, ripple, true, '#b080ff', 1, 0.35 * (1 - f));
+      }
+      // Motes drawn in, spiralling down into the tear.
+      for (let i = 0; i < 18; i++) {
+        const f = 1 - ((t * 0.35 + i * 0.137) % 1);
+        const ang = i * 2.4 + f * 3 + t * 0.5;
+        const p = add(s, vec(Math.cos(ang) * r * (0.4 + 4 * f), Math.sin(ang) * r * (0.4 + 4 * f) * 1.3));
+        const tail = add(s, vec(Math.cos(ang - 0.25) * r * (0.45 + 4.3 * f), Math.sin(ang - 0.25) * r * (0.45 + 4.3 * f) * 1.3));
+        this.stroke(ctx, [tail, p], false, i % 3 ? '#ff6ad5' : '#ffffff', 1.2, 0.3 + 0.6 * (1 - f));
+      }
+      // A jagged tear, flickering, in a glow.
       const pts: V[] = [];
       for (let i = 0; i <= 10; i++) {
         const f = i / 10 - 0.5;
         const jag = (i % 2 ? 1 : -1) * r * 0.25 * (0.6 + 0.4 * Math.sin(t * 9 + i));
         pts.push(add(s, vec(jag, f * r * 3)));
       }
+      this.stroke(ctx, pts, false, '#b080ff', 14, 0.12 + 0.06 * Math.sin(t * 3));
       this.stroke(ctx, pts, false, '#ff6ad5', 4, 0.35);
       this.stroke(ctx, pts, false, '#ffffff', 1.5, 0.7 + 0.3 * Math.sin(t * 13));
+      // Little arcs crackling off the tear, all the time.
+      const arcs = 2 + Math.floor(Math.random() * 3);
+      for (let k = 0; k < arcs; k++) {
+        const from = pts[1 + Math.floor(Math.random() * (pts.length - 2))];
+        const ang = Math.random() * Math.PI * 2;
+        const reach = r * (0.6 + Math.random() * 1.4);
+        const arc: V[] = [from];
+        for (let j = 1; j <= 4; j++) {
+          const aa = ang + (Math.random() - 0.5) * 0.9;
+          arc.push(add(from, vec(Math.cos(aa) * (reach * j) / 4, Math.sin(aa) * (reach * j) / 4)));
+        }
+        this.stroke(ctx, arc, false, Math.random() < 0.4 ? '#ffffff' : '#ff6ad5', 1, 0.5 + 0.5 * Math.random());
+      }
     } else {
       // The artifact: a square and a triangle turning against each other, and a slow pulse.
       const sq = Array.from({ length: 4 }, (_, i) => add(s, vec(Math.cos(i * (Math.PI / 2) + t * 0.7) * r, Math.sin(i * (Math.PI / 2) + t * 0.7) * r)));
@@ -1053,7 +1115,8 @@ export class Renderer {
   /**
    * Arrows at the edge of the screen pointing to things of interest that are off screen (fragments and
    * the stations), each labelled with what it points to. The longer the arrow, the further away it is.
-   * Stations show their name and distance; the one your job delivers to is gold. On-screen stations get
+   * Stations show their name and distance. The next thing your job needs you to go to (the cargo to grapple,
+   * the thing to scan, or the station to deliver to) is gold, and its arrow flashes. On-screen stations get
    * their name under the shield instead.
    */
   private drawEdgeArrows(game: Game): void {
@@ -1061,12 +1124,14 @@ export class Renderer {
     const m = 34 * dpr; // inset from the screen edge
     const c = vec(W / 2, H / 2);
     const dest = game.missions.destination();
+    const next = game.missions.waypoint()?.pos;
+    const flash = Math.floor(game.time * 5) % 2 === 0 ? 1 : 0.3;
     const km = (st: Station) => `${(len(game.space.delta(game.ship.pos, st.pos)) / 1000).toFixed(1)}K`;
     for (const st of game.stations) {
       const p = this.toScreen(game, st.pos);
       const r = (st.shieldRadius + 40) * this.zoom;
       if (p.x < -r || p.y < -r || p.x > W + r || p.y > H + r) continue;
-      const color = st === dest ? PALETTE.gold : '#ff9ae0';
+      const color = st.pos === next ? PALETTE.gold : '#ff9ae0';
       this.text(st === dest ? `${st.name}  ·  DELIVER HERE` : st.name, p.x, p.y + r, color, 12, 'center');
     }
     const targets = [
@@ -1074,7 +1139,7 @@ export class Renderer {
         pos: st.pos,
         r: st.shieldRadius,
         name: st === dest ? `${st.name} ${km(st)} · DELIVER` : `${st.name} ${km(st)}`,
-        color: st === dest ? PALETTE.gold : '#ff9ae0',
+        color: '#ff9ae0',
       })),
       ...game.fragments.map((f) => ({ pos: f.pos, r: f.size * 1.5, name: MINERALS[f.type].name, color: MINERALS[f.type].color })),
       ...game.anomalies.items.map((a) => ({ pos: a.pos, r: a.radius * 3, name: `${SCANS[a.kind].name} ${(len(game.space.delta(game.ship.pos, a.pos)) / 1000).toFixed(1)}K · SCAN`, color: '#d080ff' })),
@@ -1083,6 +1148,8 @@ export class Renderer {
         .map((c) => ({ pos: c.pos, r: c.radius, name: `${CARGO[c.type].name} ${(len(game.space.delta(game.ship.pos, c.pos)) / 1000).toFixed(1)}K · ${c.type === 'artifact' ? 'BONUS' : 'GRAPPLE'}`, color: '#5cff8a' })),
     ];
     for (const f of targets) {
+      const isNext = f.pos === next;
+      if (isNext) f.color = PALETTE.gold;
       const p = this.toScreen(game, f.pos);
       const r = f.r * this.zoom;
       if (p.x > -r && p.y > -r && p.x < W + r && p.y < H + r) continue; // on screen: no arrow
@@ -1096,10 +1163,11 @@ export class Renderer {
       const side = vec(-u.y, u.x);
       const head = 8 * dpr;
       ctx.save();
+      ctx.globalAlpha = isNext ? flash : 1;
       ctx.strokeStyle = f.color;
       ctx.shadowColor = f.color;
       ctx.shadowBlur = 8 * dpr;
-      ctx.lineWidth = 1.6 * dpr;
+      ctx.lineWidth = (isNext ? 2.4 : 1.6) * dpr;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(tail.x, tail.y);
@@ -1153,7 +1221,7 @@ export class Renderer {
       const st = ms.status(job);
       const dist = `${wp.cargo ? `${wp.name} ` : ''}${(len(game.space.delta(ship.pos, wp.pos)) / 1000).toFixed(1)}K wu`;
       const lineY = y;
-      line(`       ${dist}`, wp.cargo ? '#5cff8a' : PALETTE.gold);
+      line(`       ${dist}`, PALETTE.gold); // the next thing to go to
       if (st) this.text(st.text, pad + 300 * dpr, lineY, st.warn && Math.floor(game.time * 4) % 2 === 0 ? PALETTE.warn : st.warn ? '#ffffff' : PALETTE.gold, 13);
       // The cargo's condition, and a volatile thing's strain.
       const c = game.cargo.forJob(job.id);
@@ -1328,6 +1396,8 @@ export class Renderer {
       ctx.globalAlpha = 1;
       ctx.shadowBlur = 0;
     }
+    // The next thing the job needs you to go to is gold, on the radar as on the edge arrows.
+    const next = game.missions.waypoint()?.pos;
     // Scan targets: a violet cross, pinned to the rim if out of range.
     for (const a of game.anomalies.items) {
       let d = game.space.delta(ship.pos, a.pos);
@@ -1336,7 +1406,7 @@ export class Renderer {
       const x = cx + d.x * k;
       const y = cy + d.y * k;
       const r = 5 * this.dpr;
-      ctx.strokeStyle = '#d080ff';
+      ctx.strokeStyle = a.pos === next ? PALETTE.gold : '#d080ff';
       ctx.lineWidth = 1.8 * this.dpr;
       ctx.globalAlpha = blink;
       ctx.beginPath();
@@ -1356,7 +1426,7 @@ export class Renderer {
       const x = cx + d.x * k;
       const y = cy + d.y * k;
       const r = 5 * this.dpr;
-      ctx.strokeStyle = '#5cff8a';
+      ctx.strokeStyle = c.pos === next ? PALETTE.gold : '#5cff8a';
       ctx.lineWidth = 1.6 * this.dpr;
       ctx.globalAlpha = blink;
       ctx.beginPath();
@@ -1368,13 +1438,12 @@ export class Renderer {
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
-    // Stations: a ring the size of the shield, pinned to the rim if out of range (gold: your job's destination).
-    const dest = game.missions.destination();
+    // Stations: a ring the size of the shield, pinned to the rim if out of range (gold: where the job goes next).
     for (const st of game.stations) {
       let d = game.space.delta(ship.pos, st.pos);
       const dl = len(d);
       if (dl > range) d = scale(d, range / dl);
-      ctx.strokeStyle = st === dest ? PALETTE.gold : '#ff9ae0';
+      ctx.strokeStyle = st.pos === next ? PALETTE.gold : '#ff9ae0';
       ctx.lineWidth = 1.5 * this.dpr;
       ctx.beginPath();
       ctx.arc(cx + d.x * k, cy + d.y * k, Math.max(4 * this.dpr, st.shieldRadius * k), 0, Math.PI * 2);

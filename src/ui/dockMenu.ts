@@ -326,7 +326,7 @@ export class DockMenu {
           if (!ms.accept(game.station, j)) return 'JOB NO LONGER AVAILABLE';
           const to = ms.destination()?.name;
           const name = CARGO[j.cargo].name;
-          if (j.kind === 'scan') return `JOB TAKEN: FIND THE ${SCANS[j.scan!].name}, POINT THE SCANNER AT IT, HOLD STILL AND SCAN. THEN DOCK AT ${to}`;
+          if (j.kind === 'scan') return `JOB TAKEN: FIND THE ${SCANS[j.scan!].name}, KEEP THE SCANNER POINTED AT IT AND SCAN. THEN DOCK AT ${to}`;
           if (j.kind === 'capture') return `JOB TAKEN: FIND THE ${name}, GRAPPLE IT WITH THE TRACTOR BEAM, DOCK AT ${to} WITH IT`;
           if (CARGO[j.cargo].towed) return `JOB TAKEN: THE ${name} IS ON YOUR GRAPPLE. DOCK AT ${to} WITH IT`;
           return `JOB TAKEN: DELIVER TO ${to}`;

@@ -315,8 +315,8 @@ export class Weapons {
   }
 
   /**
-   * Scanner: on the held job's target, if it's in range, dead ahead (within the cone) and the ship is
-   * stationary. Progress builds while all that holds; interrupted, it falls back (see update).
+   * Scanner: on the held job's target, if it's in range and dead ahead (within the cone), however the ship
+   * is moving. Progress builds while that holds; interrupted, it falls back (see update).
    */
   private runScanner(hp: number, dt: number): void {
     const game = this.game;
@@ -329,13 +329,11 @@ export class Weapons {
       this.scanWhy = 'NOTHING TO SCAN';
       return;
     }
-    const ship = game.ship;
     const { pos, dir } = this.muzzle(hp);
     const d = game.space.delta(pos, a.pos);
     const dist = len(d);
     if (dist - a.radius > t.range) this.scanWhy = 'OUT OF RANGE';
     else if (dist > 1e-6 && dot(d, dir) / dist < Math.cos(t.coneDeg * DEG)) this.scanWhy = 'POINT AT IT';
-    else if (len(ship.vel) > t.maxSpeed || Math.abs(ship.angVel) > t.maxSpinDeg * DEG) this.scanWhy = 'HOLD STILL';
     else this.scanWhy = '';
     const time = SCANS[a.kind].scanTime;
     if (this.scanWhy) {
@@ -564,7 +562,13 @@ export class Weapons {
       };
       for (const a of [...game.asteroids]) {
         const f = touch(a);
-        if (f > 0) game.hitAsteroid(a, s.damage * f, scale(dir, 300), a.pos);
+        // The sparks come from a random point on the side facing the wave, so they move about over that face.
+        if (f > 0) {
+          const back = game.space.delta(a.pos, w.origin);
+          const face = len(back) > 1e-6 ? scale(back, 1 / len(back)) : scale(dir, -1);
+          const at = add(a.pos, scale(rotate(face, rand(-1.2, 1.2)), a.radius * rand(0.7, 1)));
+          game.hitAsteroid(a, s.damage * f, scale(dir, 300), at);
+        }
       }
       for (const fr of game.fragments) touch(fr);
     }
