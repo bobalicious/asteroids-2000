@@ -264,11 +264,12 @@ export class Game {
     this.asteroids.push(makeAsteroid(p, size, rotate(vec(sizeSpeed(size), 0), rand(0, Math.PI * 2))));
   }
 
-  /** Sometimes a destroyed rock is replaced by a new one off screen, the same size mix as the starting field. */
+  /** Sometimes a destroyed rock is replaced by a new one off screen (size mix tuned to keep the field steady). */
   private maybeRespawnRock(): void {
-    if (Math.random() >= tuning.asteroids.respawnChance) return;
+    const t = tuning.asteroids;
+    if (Math.random() >= t.respawnChance) return;
     const x = Math.random();
-    const size: RockSize = x < 0.35 ? 0 : x < 0.7 ? 1 : 2;
+    const size: RockSize = x < t.respawnLarge ? 0 : x < t.respawnLarge + t.respawnMedium ? 1 : 2;
     // Off screen: past the corner of a wide view, plus room for the camera's offset from the ship.
     this.spawnRock(size, tuning.camera.viewHeight * 1.6);
   }

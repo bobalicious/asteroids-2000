@@ -80,6 +80,8 @@ export class DevPanel {
     const a = this.gui.addFolder('Asteroids').close();
     a.add(t.asteroids, 'count', 0, 6000, 25).name('Count');
     a.add(t.asteroids, 'respawnChance', 0, 1, 0.05).name('Respawn chance');
+    a.add(t.asteroids, 'respawnLarge', 0, 1, 0.05).name('Respawn % large');
+    a.add(t.asteroids, 'respawnMedium', 0, 1, 0.05).name('Respawn % medium');
     a.add(t.asteroids, 'radiusLarge', 30, 250, 1).name('Large radius');
     a.add(t.asteroids, 'radiusMedium', 15, 150, 1).name('Medium radius');
     a.add(t.asteroids, 'radiusSmall', 8, 80, 1).name('Small radius');
