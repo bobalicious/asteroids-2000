@@ -898,7 +898,6 @@ export class Renderer {
 
     this.text('ASTEROIDS-2000', pad, y, PALETTE.hud, 18);
     y += lh * 1.3;
-    line(`ROCKS  ${fmt(game.asteroids.length)}`);
     line(`CREDS  ${fmt(game.credits)}`, PALETTE.gold);
     // The job you hold: what, where to, how far, and its countdown if it has one.
     const ms = game.missions;

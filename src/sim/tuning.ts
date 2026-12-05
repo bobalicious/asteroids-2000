@@ -119,6 +119,8 @@ export const tuning = {
     hpLarge: 3,
     hpMedium: 2,
     hpSmall: 1,
+    /** Chance that destroying a rock (a split or a final break-up) spawns a new rock somewhere off screen. */
+    respawnChance: 0.2,
   },
   fragments: {
     /** Chance an asteroid destruction (split or final) drops a mineral fragment. */

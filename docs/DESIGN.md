@@ -369,6 +369,8 @@ Possible later additions **[LATER]**: beam/laser, mines dropped behind you, a gr
 - **[PROPOSED]** The Phase 1 sandbox uses a large-scale wrap, so the test asteroids stay nearby.
 - **World size [DECIDED]:** **5× bigger in each direction** than the first sandbox (30,000 wu across, was 6,000). It still wraps.
   - **Asteroids [DECIDED]:** the **same density as before** for now, so about 2,500 rocks (99 × 25).
+  - **Respawning [DECIDED]:** each time a rock is destroyed there is a **1 in 5 chance** a new rock spawns somewhere off screen.
+    - Build notes: a split counts as a rock destroyed, as well as a small rock's final break-up. The new rock's size is drawn from the same mix as the starting field (35% large, 35% medium, 30% small). "Off screen" is at least 2,000 wu from the ship, and it stays clear of shields and other rocks. The chance is on the dev panel (Asteroids → Respawn chance).
   - Build notes: collisions are now found with a grid (only nearby bodies are compared), so the bigger field costs about the same per rock.
 - **[PROPOSED]** The scanner and camera must handle wrapping seamlessly (objects across the wrap seam are drawn on both sides).
 
@@ -763,3 +765,5 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-05 | Delivery jobs: small package to station X, optionally within a time | Jobs are built from parts (package size, volatility, time bound, multiple stops, ...). Running out of time can mean late pays less, fails, or fails + fine; more risk, more pay. Small packages don't affect the ship; one job at a time. See §8.3 |
 | 2026-12-05 | You can't take a job with a fine unless you have the creds to pay the fine | See §8.3 |
 | 2026-12-05 | 5 second grace after undocking before a station will take you in again | Replaces having to back off past the capture range |
+| 2026-12-05 | Destroying a rock has a 1 in 5 chance of spawning a new one off screen | See §7.1 |
+| 2026-12-05 | HUD: no tagline, speed, spin or rock count; dev shortcuts only while the dev panel is open | |

@@ -242,21 +242,35 @@ export class Game {
 
   /** A mixed field of all three sizes, kept clear of the ship. */
   private spawnField(): void {
-    const s = this.space.w;
     const total = tuning.asteroids.count;
     for (let i = 0; i < total; i++) {
       const size: RockSize = i < total * 0.35 ? 0 : i < total * 0.7 ? 1 : 2;
-      const r = sizeRadius(size);
-      let p = vec();
-      for (let tries = 0; tries < 200; tries++) {
-        p = vec(rand(0, s), rand(0, s));
-        if (
-          len(this.space.delta(this.ship.pos, p)) > 500 + r &&
-          this.stations.every((st) => len(this.space.delta(st.pos, p)) > st.shieldRadius + r + 60) &&
-          this.asteroids.every((a) => len(this.space.delta(a.pos, p)) > a.radius + r + 30)) break;
-      }
-      this.asteroids.push(makeAsteroid(p, size, rotate(vec(sizeSpeed(size), 0), rand(0, Math.PI * 2))));
+      this.spawnRock(size, 500);
     }
+  }
+
+  /** A new rock somewhere clear: at least `fromShip` wu from the ship, outside every shield, not on another rock. */
+  private spawnRock(size: RockSize, fromShip: number): void {
+    const s = this.space.w;
+    const r = sizeRadius(size);
+    let p = vec();
+    for (let tries = 0; tries < 200; tries++) {
+      p = vec(rand(0, s), rand(0, s));
+      if (
+        len(this.space.delta(this.ship.pos, p)) > fromShip + r &&
+        this.stations.every((st) => len(this.space.delta(st.pos, p)) > st.shieldRadius + r + 60) &&
+        this.asteroids.every((a) => len(this.space.delta(a.pos, p)) > a.radius + r + 30)) break;
+    }
+    this.asteroids.push(makeAsteroid(p, size, rotate(vec(sizeSpeed(size), 0), rand(0, Math.PI * 2))));
+  }
+
+  /** Sometimes a destroyed rock is replaced by a new one off screen, the same size mix as the starting field. */
+  private maybeRespawnRock(): void {
+    if (Math.random() >= tuning.asteroids.respawnChance) return;
+    const x = Math.random();
+    const size: RockSize = x < 0.35 ? 0 : x < 0.7 ? 1 : 2;
+    // Off screen: past the corner of a wide view, plus room for the camera's offset from the ship.
+    this.spawnRock(size, tuning.camera.viewHeight * 1.6);
   }
 
   step(dt: number, input: Input): void {
@@ -501,6 +515,7 @@ export class Game {
     this.asteroids.splice(index, 1);
     this.explode(a.pos, a.vel, a.radius, a.size);
     if (Math.random() < tuning.fragments.dropChance) this.dropFragment(a.pos, a.vel);
+    this.maybeRespawnRock();
     if (a.size === 2) return;
 
     const next = (a.size + 1) as RockSize;
