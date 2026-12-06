@@ -37,6 +37,8 @@
         color: #ff9ae0; background: rgba(8, 0, 16, 0.93); text-shadow: 0 0 6px #ff6ad5;
       }
       #dock[hidden] { display: none; }
+      /* The escape pod's fade to black and back (over everything, the station menu included). */
+      #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 10; }
       #dock .head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #ff6ad5; box-shadow: 0 6px 10px -8px #ff6ad5; padding-bottom: 12px; }
       #dock .title { font-size: 26px; }
       #dock .status { display: flex; gap: 28px; font-size: 14px; color: #39f6ff; text-shadow: 0 0 6px #39f6ff; }
@@ -73,7 +75,10 @@
       #dock .it.skip { display: none; }
       #dock .layout.fitting .it.hp { border-color: #ffd25a; background: rgba(255, 210, 90, 0.08); box-shadow: 0 0 12px rgba(255, 210, 90, 0.35); }
       #dock .layout.fitting .it.hp.sel { background: rgba(255, 210, 90, 0.22); box-shadow: 0 0 18px rgba(255, 210, 90, 0.6); text-shadow: 0 0 6px #ffd25a; }
-      #dock .layout.fitting .shelves { opacity: 0.35; }
+      #dock .layout.fitting .shelves, #dock .layout.fitting .it.store { opacity: 0.35; }
+      #dock .storebox { padding: 10px 6px 6px; display: flex; flex-direction: column; gap: 2px; }
+      #dock .storebox .sec { padding: 0 8px; }
+      #dock .it.keep { margin-top: 6px; }
       #dock .sides { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
       #dock .side { display: flex; flex-direction: column; gap: 14px; width: 280px; flex: none; max-height: 100%; overflow-y: auto; scrollbar-width: none; }
       #dock .side.r { align-items: stretch; }
@@ -124,6 +129,7 @@
   <body>
     <canvas id="game" tabindex="0"></canvas>
     <button id="restart" hidden>RESTART</button>
+    <div id="fade"></div>
     <div id="dock" hidden>
       <div class="head">
         <div class="title">STATION // DOCKED</div>

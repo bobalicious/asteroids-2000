@@ -7,7 +7,7 @@
 // Gravity accelerates everything the same, whatever its mass. It doesn't bend bullets or missiles.
 // Whatever falls into a black hole goes in a burst of radiation. Coming near one, the ship is warned.
 
-import { type V, add, fromAngle, len, scale, vec } from '../core/vec';
+import { type V, add, dot, fromAngle, len, scale, vec } from '../core/vec';
 import { SCANS, type ScanKind } from '../data/anomalies';
 import type { Body } from './body';
 import type { Game } from './game';
@@ -93,6 +93,30 @@ export class AnomalySystem {
     this.flashes.push({ pos: a.pos, t: 0, size: k });
   }
 
+  /**
+   * Is `b` on its way into a black hole? Inside its reach, on a path (its orbit, near enough) that takes it
+   * into the core, and not already climbing out for good. (The escape pod: the fade to the station waits
+   * until it's fallen in. Passing by, or caught in an orbit that misses the core, it got away.)
+   */
+  holding(b: Body): boolean {
+    const t = tuning.anomalies;
+    const mu = t.blackholePull * 1200 * 1200;
+    return this.items.some((a) => {
+      if (a.kind !== 'blackhole') return false;
+      const d = this.game.space.delta(a.pos, b.pos);
+      const r = len(d);
+      if (r >= t.gravityReach) return false;
+      if (r <= a.radius) return true;
+      const v = b.vel;
+      const energy = dot(v, v) / 2 - mu / r;
+      if (dot(v, d) > 0 && energy + mu / t.gravityReach >= 0) return false; // heading out, fast enough to leave
+      const h = d.x * v.y - d.y * v.x;
+      const ecc = Math.sqrt(Math.max(0, 1 + (2 * energy * h * h) / (mu * mu)));
+      const periapsis = (h * h) / mu / (1 + ecc);
+      return periapsis < a.radius;
+    });
+  }
+
   /** A rift's bolt jumps something other than the ship a short way. */
   private jump(b: { pos: V }, off: V): void {
     const g = this.game;
@@ -153,6 +177,12 @@ export class AnomalySystem {
             this.swallowed(a, c.radius);
             g.cargo.destroy(c, 'WAS SWALLOWED');
           }
+        }
+        // The escape pod is pulled like everything else; if it falls in, there's no escape after all.
+        const pod = g.escape;
+        if (pod && pull(pod) < a.radius && hole) {
+          this.swallowed(a, pod.radius);
+          g.podLost();
         }
         g.asteroids = g.asteroids.filter((r) => {
           const dist = pull(r);

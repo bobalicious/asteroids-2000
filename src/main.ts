@@ -20,10 +20,14 @@ if (reel) Object.assign(ui, { showHelp: false, hideHint: true });
 // The dev tuning panel only exists in dev builds (npm run dev); the live game doesn't have it.
 let panel: { toggle(): void; readonly isOpen: boolean } | undefined;
 if (import.meta.env.DEV) import('./ui/devPanel').then(({ DevPanel }) => (panel = new DevPanel(game)));
+// Dev builds: J opens a window to build any kind of job and take it straight away.
+let jobs: { toggle(): void } | undefined;
+if (import.meta.env.DEV) import('./ui/devJobs').then(({ DevJobs }) => (jobs = new DevJobs(game)));
 
 input.onPress = (a) => {
   if (a === 'help') ui.showHelp = !ui.showHelp;
   if (a === 'panel') panel?.toggle();
+  if (a === 'devJob') jobs?.toggle();
   // Dev shortcuts: only with the dev panel open.
   if (panel?.isOpen && a === 'resetMotion') game.devZeroMotion();
   if (panel?.isOpen && a === 'devTeleport') game.devTeleportToStation();
@@ -42,6 +46,7 @@ restart.addEventListener('click', () => {
 canvas.focus();
 
 const dockMenu = new DockMenu(game, () => canvas.focus());
+const fade = document.getElementById('fade') as HTMLDivElement;
 
 let last = performance.now();
 let acc = 0;
@@ -57,6 +62,7 @@ function frame(now: number): void {
   ui.devOpen = !!panel?.isOpen;
   renderer.render(game, dt, ui);
   dockMenu.update();
+  fade.style.opacity = String(game.fade);
   if (game.gameOver && restart.hidden) {
     restart.hidden = false;
     restart.focus();

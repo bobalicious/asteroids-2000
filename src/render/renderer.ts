@@ -7,7 +7,7 @@ import { type ColorRole, SHIP_SCALE } from '../data/shipDef';
 import { WEAPONS, ammoKind } from '../data/weapons';
 import { CARGO } from '../data/cargo';
 import { SCANS } from '../data/anomalies';
-import type { Asteroid, Game } from '../sim/game';
+import { type Asteroid, type Game, POD_SCALE } from '../sim/game';
 import type { Ship } from '../sim/ship';
 import { type Station } from '../sim/station';
 import type { StrokeRole } from '../sim/stationParts';
@@ -45,6 +45,8 @@ export interface UiState {
   hideHint?: boolean;
   hideHud?: boolean;
   hideWorld?: boolean;
+  /** Reel: hide the HUD's game title (while the title itself flies past, so it isn't on screen twice). */
+  hideTitle?: boolean;
 }
 
 const FONT = '"Courier New", ui-monospace, monospace';
@@ -91,6 +93,7 @@ export class Renderer {
   }
 
   // ---------- camera ----------
+  private cuts = -1;
   private updateCamera(game: Game, dt: number): void {
     const { ship, space } = game;
     const cfg = tuning.camera;
@@ -151,6 +154,12 @@ export class Renderer {
 
   // ---------- frame ----------
   render(game: Game, dt: number, ui: UiState): void {
+    // A cut (waking up at a station, a new game): jump there rather than pan across the map.
+    if (game.cuts !== this.cuts) {
+      this.cuts = game.cuts;
+      this.camInit = false;
+      this.sctx.clearRect(0, 0, this.W, this.H);
+    }
     this.updateCamera(game, dt);
     const { ctx, sctx, W, H } = this;
 
@@ -205,7 +214,7 @@ export class Renderer {
   private drawLossAlerts(game: Game): void {
     const { ctx, W, H, dpr } = this;
     const ship = this.toScreen(game, game.ship.pos);
-    game.lossAlerts.forEach((a, i) => {
+    for (const a of game.lossAlerts) {
       const t = 1 - a.life / a.maxLife; // 0 -> 1
       // Hold small for a moment so it can be read, then grow out smoothly.
       const u = Math.max(0, (t - 0.15) / 0.85);
@@ -221,8 +230,10 @@ export class Renderer {
       const color = `rgb(${ch(0)},${ch(1)},${ch(2)})`;
       ctx.globalAlpha = t < 0.25 ? 1 : Math.max(0, 1 - (t - 0.25) / 0.75) ** 1.3;
       // From just above the ship towards the middle of the screen; stacked if several at once.
-      // Each one below the last, the gap growing with the text.
-      const y = ship.y - 40 * dpr + (H * 0.42 - (ship.y - 40 * dpr)) * grow + i * 20 * dpr * scale;
+      // Each keeps its own line (below the ones before it), the gap growing with the text, but only so far
+      // (about a tenth of the screen) so that a burst of them stays on screen.
+      const gap = 20 * dpr * Math.min(scale, (H * 0.09) / (20 * dpr));
+      const y = ship.y - 40 * dpr + (H * 0.42 - (ship.y - 40 * dpr)) * grow + a.slot * gap;
       const x = ship.x + (W / 2 - ship.x) * grow;
       ctx.save();
       ctx.translate(x, y);
@@ -235,7 +246,7 @@ export class Renderer {
       ctx.fillStyle = color;
       ctx.fillText(a.text, 0, 0);
       ctx.restore();
-    });
+    }
     ctx.globalAlpha = 1;
   }
 
@@ -404,6 +415,35 @@ export class Renderer {
     if (ship.alive) {
       this.drawTractor(game);
       this.drawShip(game, ship);
+    }
+    if (game.escape) this.drawPod(game, game.escape);
+  }
+
+  /** The escape pod drifting away from the wreck, its beacon blinking. */
+  private drawPod(game: Game, e: NonNullable<Game['escape']>): void {
+    const ctx = this.sctx;
+    const s = this.toScreen(game, e.pos);
+    if (!this.onScreen(s, 40)) return;
+    const k = POD_SCALE;
+    for (const part of WEAPONS.pod.shape) {
+      const pts = part.pts.map(([x, y]) => vec(x * k, y * k));
+      this.stroke(ctx, this.bodyPts(s, pts, e.angle), !!part.closed, PALETTE.weapon, 1.6);
+      this.stroke(ctx, this.bodyPts(s, pts, e.angle), !!part.closed, PALETTE.hull, 3.5, 0.3);
+    }
+    // The jet's flame while it launches.
+    const puff = tuning.weapons.pod.puff;
+    if (e.t < puff) {
+      const back = rotate(vec(-1, 0), e.angle);
+      const side = vec(-back.y, back.x);
+      const p0 = add(s, scale(back, 2.2 * k * this.zoom));
+      const L = (1 - e.t / puff) * 9 * k * this.zoom * (0.75 + Math.random() * 0.5);
+      const w = 0.9 * k * this.zoom;
+      this.stroke(ctx, [add(p0, scale(side, w)), add(p0, scale(back, L)), add(p0, scale(side, -w))], false, PALETTE.flameMain, 1.6);
+      this.stroke(ctx, [p0, add(p0, scale(back, L * 0.55))], false, PALETTE.flameCore, 1.4);
+    }
+    if (Math.floor(e.t * 3) % 2 === 0) {
+      const b = add(s, scale(rotate(vec(-1.3 * k, 0), e.angle), this.zoom));
+      this.stroke(ctx, [b, add(b, vec(0.5, 0.5))], false, PALETTE.warn, 6);
     }
   }
 
@@ -785,23 +825,23 @@ export class Renderer {
       if (!this.onScreen(s, 1100)) continue;
       const f = fl.t; // 0..1 over its 1 s life
       const ease = 1 - (1 - f) * (1 - f);
-      const R = (160 + 520 * fl.size) * z * ease;
+      const R = (120 + 360 * fl.size) * z * ease;
       const band = Math.max(4, R * (0.45 - 0.3 * f));
       const fade = (1 - f) * (1 - f);
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       const g = ctx.createRadialGradient(s.x, s.y, Math.max(0, R - band), s.x, s.y, R + band * 0.25);
       g.addColorStop(0, 'rgba(176,128,255,0)');
-      g.addColorStop(0.6, `rgba(176,128,255,${0.35 * fade})`);
-      g.addColorStop(0.85, `rgba(255,255,255,${0.6 * fade})`);
+      g.addColorStop(0.6, `rgba(176,128,255,${0.22 * fade})`);
+      g.addColorStop(0.85, `rgba(255,255,255,${0.38 * fade})`);
       g.addColorStop(1, 'rgba(176,128,255,0)');
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.arc(s.x, s.y, R + band * 0.25, 0, Math.PI * 2);
       ctx.fill();
-      const core = (30 + 60 * fl.size) * z * (1 + f);
+      const core = (24 + 44 * fl.size) * z * (1 + f);
       const c = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, core);
-      c.addColorStop(0, `rgba(255,240,255,${0.8 * fade})`);
+      c.addColorStop(0, `rgba(255,240,255,${0.5 * fade})`);
       c.addColorStop(1, 'rgba(176,128,255,0)');
       ctx.fillStyle = c;
       ctx.beginPath();
@@ -1208,7 +1248,7 @@ export class Renderer {
     };
     const fmt = (n: number, w = 5) => Math.round(n).toString().padStart(w);
 
-    this.text('DELTA-V', pad, y, PALETTE.hud, 18);
+    if (!ui.hideTitle) this.text('DELTA-V', pad, y, PALETTE.hud, 18);
     y += lh * 1.3;
     line(`CREDS  ${fmt(game.credits)}`, PALETTE.gold);
     // The job you hold: what, where to, how far, and its countdown if it has one.
@@ -1243,9 +1283,9 @@ export class Renderer {
         meter('VOLATILE', strain, hot ? '#ffffff' : strain > 0.4 ? PALETTE.warn : '#ffb020');
       }
     }
-    if (ms.notice) {
-      this.ctx.globalAlpha = Math.min(1, ms.notice.life);
-      line(`  ${ms.notice.text}`, ms.notice.good ? PALETTE.gold : PALETTE.warn);
+    for (const n of ms.notices) {
+      this.ctx.globalAlpha = Math.min(1, n.life);
+      line(`  ${n.text}`, n.good ? PALETTE.gold : PALETTE.warn);
       this.ctx.globalAlpha = 1;
     }
     // Weapons: one line per fitted hardpoint; > marks the one FIRE uses.
@@ -1253,16 +1293,18 @@ export class Renderer {
     const lo = game.loadout;
     const active = lo.active();
     if (active.length === 0) line('NO WEAPONS FITTED', PALETTE.hudDim);
-    active.forEach((hp, i) => {
+    const cur = lo.current();
+    active.forEach((hp) => {
       const kind = lo.kindOn(hp)!;
       const def = WEAPONS[kind];
-      const sel = i === lo.selected;
+      const sel = hp === cur;
       const dead = !ship.hardpointAlive[hp];
       const ammo = lo.ammo[ammoKind(kind)];
       const wp = game.weapons;
       let status = '';
       if (dead) status = 'DESTROYED';
       else if (def.ammo) status = `${ammo}`;
+      else if (kind === 'pod') status = 'READY';
       else if (kind === 'shockwave' && wp.shockCooldown > 0) status = `LOCKED ${Math.ceil(wp.shockCooldown)}`;
       const low = def.ammo && ammo === 0;
       const color = dead || low ? PALETTE.warn : sel ? '#ffffff' : PALETTE.hudDim;

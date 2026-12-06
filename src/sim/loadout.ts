@@ -1,7 +1,7 @@
 // What the player owns and has fitted (DESIGN §5.11): items bought at the Armoury are kept in storage;
 // any of them can be fitted to the hull's hardpoints at a station. In flight you cycle between the fitted hardpoints.
 
-import type { WeaponKind } from '../data/weapons';
+import { ammoKind, type WeaponKind } from '../data/weapons';
 import { tuning } from './tuning';
 
 export interface Item {
@@ -15,8 +15,8 @@ export class Loadout {
   /** Item id fitted on each hardpoint (null = empty). */
   fitted: (number | null)[] = [];
   /** Ammo by weapon, keyed by ammoKind (the rapid cannon draws on 'pea'). */
-  ammo: Record<WeaponKind, number> = { pea: 0, rapid: 0, missile: 0, homing: 0, shockwave: 0, tractor: 0, scanner: 0 };
-  /** Index into active(): the hardpoint FIRE uses. */
+  ammo: Record<WeaponKind, number> = { pea: 0, rapid: 0, missile: 0, homing: 0, shockwave: 0, tractor: 0, scanner: 0, pod: 0 };
+  /** Index into usable(): the hardpoint FIRE uses. */
   selected = 0;
   private nextId = 1;
 
@@ -27,7 +27,7 @@ export class Loadout {
     this.fitted = Array.from({ length: hardpoints }, () => null);
     const pea = this.add('pea');
     this.fitted[0] = pea.id;
-    this.ammo = { pea: tuning.gun.ammoStart, rapid: 0, missile: 0, homing: 0, shockwave: 0, tractor: 0, scanner: 0 };
+    this.ammo = { pea: tuning.gun.ammoStart, rapid: 0, missile: 0, homing: 0, shockwave: 0, tractor: 0, scanner: 0, pod: 0 };
     this.selected = 0;
   }
 
@@ -91,23 +91,48 @@ export class Loadout {
     return old;
   }
 
-  /** Fitted hardpoints, in order: what TAB cycles between. */
+  /** Fitted hardpoints, in order. */
   active(): number[] {
     return this.fitted.flatMap((id, i) => (id === null ? [] : [i]));
   }
 
+  /** Fitted hardpoints FIRE can use: what TAB cycles between (an escape pod just sits there). */
+  usable(): number[] {
+    return this.active().filter((hp) => this.kindOn(hp) !== 'pod');
+  }
+
+  /** An escape pod fitted to one of these working hardpoints, if any: its hardpoint. */
+  podOn(alive: boolean[]): number | undefined {
+    return this.active().find((hp) => alive[hp] && this.kindOn(hp) === 'pod');
+  }
+
+  /**
+   * The ship was destroyed and you escaped in the pod: everything fitted is lost (the pod too), and the ammo for
+   * what was fitted. You always keep at least one cannon, fitted to the first hardpoint, and `minAmmo` cannon ammo.
+   */
+  loseFitted(minAmmo: number): void {
+    const gone = new Set(this.fitted.filter((id): id is number => id !== null));
+    for (const id of gone) this.ammo[ammoKind(this.item(id)!.kind)] = 0;
+    this.items = this.items.filter((it) => !gone.has(it.id));
+    this.fitted = this.fitted.map(() => null);
+    const cannon = this.items.find((it) => it.kind === 'pea') ?? this.add('pea');
+    if (this.fitted.length) this.fitted[0] = cannon.id;
+    this.ammo.pea = Math.max(this.ammo.pea, minAmmo);
+    this.selected = 0;
+  }
+
   /** The selected hardpoint, or undefined if nothing is fitted. */
   current(): number | undefined {
-    const a = this.active();
+    const a = this.usable();
     if (a.length === 0) return undefined;
     if (this.selected >= a.length) this.selected = 0;
     return a[this.selected];
   }
 
   cycleSelected(): void {
-    const n = this.active().length;
+    const n = this.usable().length;
     this.selected = n ? (this.selected + 1) % n : 0;
   }
 }
 
-const order = (k: WeaponKind) => ['pea', 'rapid', 'missile', 'homing', 'shockwave', 'tractor', 'scanner'].indexOf(k);
+const order = (k: WeaponKind) => ['pea', 'rapid', 'missile', 'homing', 'shockwave', 'tractor', 'scanner', 'pod'].indexOf(k);

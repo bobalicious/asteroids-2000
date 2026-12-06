@@ -99,6 +99,21 @@ export const tuning = {
       /** When the scan is interrupted, its progress falls back at this share of the scan rate. */
       fallBack: 0.5,
     },
+    pod: {
+      price: 500,
+      /** Ejection speed (wu/s), on top of the ship's velocity. */
+      ejectSpeed: 140,
+      /** Seconds of jet puffing as it launches. */
+      puff: 0.45,
+      /** Its mass once it's out (the Standard hull is 7): what it bounces off and pushes about. */
+      mass: 1,
+      /** Seconds watching it drift away, then the fade to black (s), then the fade in at the station (s). */
+      drift: 3.2,
+      fadeOut: 1.2,
+      fadeIn: 1,
+      /** After the escape: you always have at least one cannon and this much cannon ammo. */
+      minCannonAmmo: 50,
+    },
     tractor: {
       price: 200,
       /** Narrow beam: half-width (degrees) and reach (wu). */
@@ -306,9 +321,9 @@ export const tuning = {
     /** Black hole: inside its core the ship is crushed (damage per hit, every damage cooldown); rocks and fragments are swallowed. */
     coreDamage: 25,
     /** Black hole: rocks are swallowed once their centre is inside this share of the core... */
-    swallowCore: 0.8,
+    swallowCore: 0.7,
     /** ...plus this share of their own radius for medium and large rocks (so a big rock goes when it's well over the core). */
-    swallowRock: 0.6,
+    swallowRock: 0.45,
     /** "GRAVITY WELL DETECTED" and suchlike: said when the ship comes within this of an event (wu); again once it's been this × 1.4 away. */
     warnDist: 1800,
     /** Space rift: a lightning bolt every so often (s). It may strike (this chance) something within reach: the ship, a rock, a fragment, cargo, a shot or a missile, picked at random, which jumps a short way. */

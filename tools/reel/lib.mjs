@@ -127,7 +127,7 @@ async function installLib() {
       document.getElementById('restart').hidden = true;
       const rr = window.reelRenderer;
       rr.sctx.clearRect(0, 0, rr.W, rr.H); // no afterglow carried over from the last shot
-      Object.assign(ui, { hideHud: false, hideWorld: false });
+      Object.assign(ui, { hideHud: false, hideWorld: false, hideTitle: false });
       g.credits = 0;
       if (g.ship.hullDef.id !== hullId) {
         g.credits = 1e6;

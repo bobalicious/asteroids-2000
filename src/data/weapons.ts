@@ -4,7 +4,7 @@
 
 import type { Pt } from './shipDef';
 
-export type WeaponKind = 'pea' | 'rapid' | 'missile' | 'homing' | 'shockwave' | 'tractor' | 'scanner';
+export type WeaponKind = 'pea' | 'rapid' | 'missile' | 'homing' | 'shockwave' | 'tractor' | 'scanner' | 'pod';
 
 export interface WeaponDef {
   kind: WeaponKind;
@@ -117,9 +117,22 @@ export const WEAPONS: Record<WeaponKind, WeaponDef> = {
     ],
     muzzle: 3.5,
   },
+  pod: {
+    kind: 'pod',
+    name: 'ESCAPE POD',
+    short: 'POD',
+    blurb: 'Equipment, not a weapon. If the ship is destroyed, you eject and wake up at the nearest station, in the same ship. What was fitted, and its ammo, is lost.',
+    weapon: false,
+    ammo: false,
+    shape: [
+      { pts: [[-2.2, -1.3], [1.2, -1.3], [2.6, 0], [1.2, 1.3], [-2.2, 1.3]], closed: true },
+      { pts: [[-0.4, -1.3], [-0.4, 1.3]] },
+    ],
+    muzzle: 3,
+  },
 };
 
 /** Whose ammo a weapon uses: the rapid cannon shares the cannon's. */
 export const ammoKind = (k: WeaponKind): WeaponKind => (k === 'rapid' ? 'pea' : k);
 
-export const WEAPON_ORDER: WeaponKind[] = ['pea', 'rapid', 'missile', 'homing', 'shockwave', 'tractor', 'scanner'];
+export const WEAPON_ORDER: WeaponKind[] = ['pea', 'rapid', 'missile', 'homing', 'shockwave', 'tractor', 'scanner', 'pod'];

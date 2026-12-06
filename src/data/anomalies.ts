@@ -8,6 +8,8 @@ export interface ScanDef {
   scanTime: number;
   /** Pay multiplier: the more dangerous, the more it pays. */
   payFactor: number;
+  /** How often it comes up on a board, against the others (1: as often as most). */
+  weight: number;
   /** Size of its visible body (wu): scan range is measured to its edge. */
   radius: number;
   /** What it does to things nearby (for the board). */
@@ -20,10 +22,10 @@ export interface ScanDef {
 }
 
 export const SCANS: Record<ScanKind, ScanDef> = {
-  artifact: { name: 'STRANGE ARTIFACT', scanTime: 5, payFactor: 1.2, radius: 24, effect: '', ends: 'VANISHES', ended: 'VANISHED', nearby: '' },
-  blackhole: { name: 'BLACK HOLE', scanTime: 5, payFactor: 2, radius: 60, effect: 'HIGH GRAVITY', ends: 'COLLAPSES', ended: 'COLLAPSED', nearby: 'GRAVITY WELL DETECTED' },
-  antigrav: { name: 'ANOMALY', scanTime: 5, payFactor: 1.6, radius: 40, effect: 'PUSHES AWAY', ends: 'FADES', ended: 'FADED', nearby: 'REPULSION FIELD DETECTED' },
-  rift: { name: 'SPACE RIFT', scanTime: 5, payFactor: 1.8, radius: 50, effect: 'LIGHTNING, JUMPS YOU', ends: 'CLOSES', ended: 'CLOSED', nearby: 'RIFT LIGHTNING DETECTED' },
+  artifact: { name: 'STRANGE ARTIFACT', scanTime: 5, payFactor: 1.2, weight: 1, radius: 24, effect: '', ends: 'VANISHES', ended: 'VANISHED', nearby: '' },
+  blackhole: { name: 'BLACK HOLE', scanTime: 5, payFactor: 5, weight: 0.3, radius: 60, effect: 'HIGH GRAVITY', ends: 'COLLAPSES', ended: 'COLLAPSED', nearby: 'GRAVITY WELL DETECTED' },
+  antigrav: { name: 'ANOMALY', scanTime: 5, payFactor: 1.6, weight: 1, radius: 40, effect: 'PUSHES AWAY', ends: 'FADES', ended: 'FADED', nearby: 'REPULSION FIELD DETECTED' },
+  rift: { name: 'SPACE RIFT', scanTime: 5, payFactor: 1.8, weight: 1, radius: 50, effect: 'LIGHTNING, JUMPS YOU', ends: 'CLOSES', ended: 'CLOSED', nearby: 'RIFT LIGHTNING DETECTED' },
 };
 
 export const SCAN_KINDS = Object.keys(SCANS) as ScanKind[];

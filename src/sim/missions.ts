@@ -224,13 +224,23 @@ export interface MissionNotice {
   life: number;
 }
 
+/** A scan kind for the board, by each kind's weight (the black hole is rare). */
+function pickScan(): ScanKind {
+  let r = Math.random() * SCAN_KINDS.reduce((sum, k) => sum + SCANS[k].weight, 0);
+  for (const k of SCAN_KINDS) if ((r -= SCANS[k].weight) < 0) return k;
+  return SCAN_KINDS[0];
+}
+
+/** The most job notices on the HUD at once. */
+const MAX_NOTICES = 4;
+
 export class Missions {
   /** Each station's board, by station id. Refreshed every time you dock there (placeholder). */
   private boards = new Map<number, Job[]>();
   /** The job you're doing (one at a time). */
   active: Job | null = null;
-  /** The last thing that happened to a job (delivered, failed...), shown in flight and at the station. */
-  notice: MissionNotice | null = null;
+  /** What's just happened to jobs (delivered, failed...), oldest first, shown in flight and at the station. */
+  notices: MissionNotice[] = [];
   /** Seconds of play for job timers: stops at game over, so a held job's countdown freezes. */
   clock = 0;
   private nextId = 1;
@@ -240,14 +250,14 @@ export class Missions {
   reset(): void {
     this.boards.clear();
     this.active = null;
-    this.notice = null;
+    this.notices = [];
     this.clock = 0;
     this.nextId = 1;
   }
 
   /** A job event: on the HUD (and the station menu), and grown across the screen in flight. */
   private say(text: string, good: boolean, headline = text): void {
-    this.notice = { text, good, life: 4 };
+    this.addNotice(text, good, 4);
     this.game.announce(headline, good ? 'good' : 'warn', 2.4);
   }
 
@@ -265,7 +275,7 @@ export class Missions {
       if (r < m().smallChance) jobs.push(this.makeJob('deliver', 'small', station, [pick(others)]));
       else if (r < m().smallChance + m().heavyChance) jobs.push(this.makeJob('deliver', 'heavy', station, [pick(others)]));
       else if (r < m().smallChance + m().heavyChance + m().scanChance) {
-        const kind = pick(SCAN_KINDS);
+        const kind = pickScan();
         const gravity = kind === 'blackhole' || kind === 'antigrav';
         jobs.push(this.makeJob('scan', 'data', station, [pick(this.game.stations)], this.pickupNear(station, gravity ? tuning.anomalies.gravityReach : 0), kind));
       } else jobs.push(this.makeJob('capture', pick(CAPTURE_KINDS), station, [pick(this.game.stations)], this.pickupNear(station)));
@@ -286,7 +296,8 @@ export class Missions {
     return p;
   }
 
-  private makeJob(kind: JobKind, cargo: CargoType, from: Station, stops: Station[], pickup?: V, scan?: ScanKind): Job {
+  /** A job from `from` to its stops; its traits are rolled unless given (`traits`: the dev job window). */
+  private makeJob(kind: JobKind, cargo: CargoType, from: Station, stops: Station[], pickup?: V, scan?: ScanKind, given?: Trait[]): Job {
     const space = this.game.space;
     let distance = 0;
     let at = from.pos;
@@ -300,7 +311,7 @@ export class Missions {
       distance += len(space.delta(at, s.pos));
       at = s.pos;
     }
-    const traits = rollTraits(kind, cargo, distance, grab, scan);
+    const traits = given ?? rollTraits(kind, cargo, distance, grab, scan);
     const base = (m().payBase + (m().payPer1000 * distance) / 1000) * (1 + CARGO[cargo].mass * m().payPerMass) * (scan ? SCANS[scan].payFactor : 1);
     const pay = Math.round(traits.reduce((p, t) => p * rules(t).payFactor(t), base));
     return { id: this.nextId++, kind, from: from.id, stops: stops.map((s) => s.id), next: 0, cargo, pickup, grappled: false, scan, scanned: false, bonus: false, traits, pay, distance, acceptedAt: 0 };
@@ -395,8 +406,9 @@ export class Missions {
     return null;
   }
 
-  accept(station: Station, job: Job): boolean {
-    if (this.active || this.blocker(job)) return false;
+  /** Take a job off `station`'s board. `force` (dev): take it even if something would block it. */
+  accept(station: Station, job: Job, force = false): boolean {
+    if (this.active || (!force && this.blocker(job))) return false;
     const board = this.board(station);
     const i = board.indexOf(job);
     if (i < 0) return false;
@@ -454,6 +466,19 @@ export class Missions {
     this.say(`${text}: JOB FAILED`, false);
   }
 
+  /** The ship was destroyed and you got away in the escape pod: the held job fails (no fine). */
+  shipLost(): void {
+    if (!this.active) return;
+    this.endJob();
+    this.addNotice('SHIP DESTROYED: JOB FAILED', false, 10);
+  }
+
+  /** Several can be up at once; the oldest goes if there are too many. */
+  addNotice(text: string, good: boolean, life: number): void {
+    this.notices.push({ text, good, life });
+    if (this.notices.length > MAX_NOTICES) this.notices.shift();
+  }
+
   /** Clear the held job and anything of it still out in the world. */
   private endJob(): void {
     const job = this.active;
@@ -464,6 +489,30 @@ export class Missions {
     if (this.game.cargo.hold?.jobId === job.id) this.game.cargo.hold = null;
     const a = this.game.anomalies.forJob(job.id);
     if (a) this.game.anomalies.remove(a);
+  }
+
+  /**
+   * Dev (the job window, J): build a job to order from the current station and take it straight away,
+   * replacing any held job (no fine). Captures and scans wait at `pickup`.
+   */
+  devStart(o: { kind: JobKind; cargo: CargoType; scan?: ScanKind; to: Station; pickup?: V; time?: { limit: number; onExpire: Expiry }; volatile: boolean }): Job {
+    this.endJob();
+    const traits: Trait[] = [];
+    if (o.time) traits.push({ kind: 'timed', limit: o.time.limit, onExpire: o.time.onExpire, expired: false });
+    if (o.volatile) traits.push({ kind: 'volatile' });
+    const g = this.game;
+    const job = this.makeJob(o.kind, o.cargo, g.station, [o.to], o.pickup, o.scan, traits);
+    this.board(g.station).push(job);
+    this.accept(g.station, job, true);
+    this.say(`DEV JOB: ${this.title(job)}`, true);
+    return job;
+  }
+
+  /** Dev: drop the held job, with no fine. */
+  devDrop(): void {
+    if (!this.active) return;
+    this.endJob();
+    this.say('DEV: JOB DROPPED', false);
   }
 
   abandon(): string {
@@ -510,7 +559,8 @@ export class Missions {
   }
 
   update(dt: number): void {
-    if (this.notice && (this.notice.life -= dt) <= 0) this.notice = null;
+    for (const n of this.notices) n.life -= dt;
+    this.notices = this.notices.filter((n) => n.life > 0);
     if (this.game.gameOver) return; // the clock stops: nothing expires after game over
     this.clock += dt;
     const job = this.active;

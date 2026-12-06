@@ -15,7 +15,8 @@ import { CargoSystem, isCargo } from './cargo';
 import { AnomalySystem } from './anomalies';
 import { CARGO } from '../data/cargo';
 import { Missions } from './missions';
-import { Ship } from './ship';
+import { Ship, zeroCmd } from './ship';
+import { SHIP_SCALE } from '../data/shipDef';
 import { Weapons } from './weapons';
 import { Station } from './station';
 import { tuning } from './tuning';
@@ -86,6 +87,8 @@ export interface LossAlert {
   life: number;
   maxLife: number;
   tone: AlertTone;
+  /** Its line in the stack, kept until it's gone, so the others don't jump when one ends before them. */
+  slot: number;
 }
 /** warn: red (losses, failures); good: gold (delivered, grappled); info: cyan. */
 export type AlertTone = 'warn' | 'good' | 'info';
@@ -192,9 +195,27 @@ export class Game {
   private touching = new Set<Body>();
   private touchingNow = new Set<Body>();
 
-  /** True once the ship has been destroyed. */
+  /**
+   * The escape pod (DESIGN §5.10), from the moment the ship is destroyed until you wake up at a station:
+   * it drifts away (a body like any other: it bounces off rocks and pushes them), the screen fades to black,
+   * and you're docked at the station nearest the pod. `t` is the time since it ejected.
+   */
+  escape: (Body & { t: number }) | null = null;
+  /** Fading back in after an escape, 1 → 0. */
+  private wake = 0;
+  /** Bumped when the view should cut rather than pan (waking up at a station). */
+  cuts = 0;
+
+  /** True once the ship has been destroyed, with no escape pod. */
   get gameOver(): boolean {
-    return !this.ship.alive;
+    return !this.ship.alive && !this.escape;
+  }
+
+  /** How dark the screen is, 0..1: fading out after the escape, and back in at the station. */
+  get fade(): number {
+    const p = tuning.weapons.pod;
+    if (this.escape) return clamp((this.escape.t - p.drift) / p.fadeOut, 0, 1);
+    return this.wake;
   }
 
   constructor() {
@@ -252,6 +273,9 @@ export class Game {
     this.dockGrace = 0;
     this.autoDock = 0;
     this.insideShield = false;
+    this.escape = null;
+    this.wake = 0;
+    this.cuts++;
     this.cargo.reset();
     this.anomalies.reset();
     this.missions.reset();
@@ -294,6 +318,7 @@ export class Game {
 
   step(dt: number, input: Input): void {
     this.time += dt;
+    this.updateEscape(dt);
     const ship = this.ship;
     const free = ship.alive && !this.docked;
     if (free && !this.autoDock) {
@@ -312,6 +337,7 @@ export class Game {
     const towHeld = !!towed && (this.autoDock > 0 || this.docked);
     const bodies: Body[] = [
       ...(free && !this.autoDock ? [ship] : []),
+      ...(this.escape ? [this.escape] : []),
       ...this.asteroids,
       ...this.fragments,
       ...this.cargo.items.filter((c) => !(towHeld && c === towed)),
@@ -888,7 +914,15 @@ export class Game {
   /** Grow a message across the screen (not while docked: the station menu is up). */
   announce(text: string, tone: AlertTone = 'warn', life = 2): void {
     if (this.docked) return;
-    this.lossAlerts.push({ text, life, maxLife: life, tone });
+    this.pushAlert(text, tone, life);
+  }
+
+  /** Add a growing message on the lowest line that no live message is using. */
+  private pushAlert(text: string, tone: AlertTone, life: number): void {
+    const used = new Set(this.lossAlerts.map((a) => a.slot));
+    let slot = 0;
+    while (used.has(slot)) slot++;
+    this.lossAlerts.push({ text, life, maxLife: life, tone, slot });
   }
 
   undock(): void {
@@ -1092,7 +1126,8 @@ export class Game {
     if (absorbed > 0) ship.shieldStorm = 1;
     const overflow = dmg - absorbed;
     if (overflow > 0) ship.hull = Math.max(0, ship.hull - overflow);
-    if (shieldWasOut && newHit) this.destroyEngineNear(shipLocal);
+    // (Not on the hit that destroys the ship: the escape pod, if fitted, still gets you out.)
+    if (shieldWasOut && newHit && ship.hull > 0) this.destroyEngineNear(shipLocal);
     ship.sinceHit = 0;
     ship.shieldFlash = 1;
     this.shake = Math.min(1.5, this.shake + dmg / 25);
@@ -1120,12 +1155,12 @@ export class Game {
     if (bestHp) {
       ship.hardpointAlive[best] = false;
       const kind = this.loadout.kindOn(best);
-      this.lossAlerts.push({ text: `HARDPOINT ${best + 1}${kind ? ` (${WEAPONS[kind].name})` : ''} DESTROYED`, life: 2, maxLife: 2, tone: 'warn' });
+      this.pushAlert(`HARDPOINT ${best + 1}${kind ? ` (${WEAPONS[kind].name})` : ''} DESTROYED`, 'warn', 2);
       partAt = ship.hardpoints[best];
     } else {
       ship.engineAlive[best] = false;
       ship.nozzleLevels[best] = 0;
-      this.lossAlerts.push({ text: `${ship.nozzles[best].name} DESTROYED`, life: 2, maxLife: 2, tone: 'warn' });
+      this.pushAlert(`${ship.nozzles[best].name} DESTROYED`, 'warn', 2);
       partAt = ship.nozzles[best].at;
     }
     const at = add(ship.pos, rotate(partAt, ship.angle));
@@ -1139,6 +1174,7 @@ export class Game {
   private destroyShip(): void {
     const ship = this.ship;
     if (!ship.alive) return;
+    const podHp = this.loadout.podOn(ship.hardpointAlive);
     ship.alive = false;
     ship.nozzleLevels.fill(0);
     ship.shieldFlash = 0;
@@ -1162,6 +1198,135 @@ export class Game {
       });
     }
     this.shake = 1.5;
+    this.pushAlert('SHIP DESTROYED', 'warn', 3);
+    if (podHp !== undefined) this.eject(podHp);
+  }
+
+  /** The escape pod leaves from its hardpoint, in the clearest direction it can find, with a puff of its jet. */
+  private eject(hp: number): void {
+    const ship = this.ship;
+    const local = ship.hardpoints[hp];
+    const out = len(local) > 1 ? norm(rotate(local, ship.angle)) : rotate(vec(-1, 0), ship.angle);
+    const pos = add(ship.pos, rotate(local, ship.angle));
+    this.space.wrap(pos);
+    const dir = this.clearestDirection(pos, out);
+    const collider = podCollider();
+    const radius = boundingRadius(collider);
+    const mass = tuning.weapons.pod.mass;
+    this.escape = {
+      pos,
+      vel: add(ship.vel, scale(dir, tuning.weapons.pod.ejectSpeed)),
+      angle: Math.atan2(dir.y, dir.x),
+      angVel: rand(-0.8, 0.8),
+      mass,
+      inertia: mass * radius * radius * 0.4,
+      collider,
+      radius,
+      t: 0,
+    };
+    this.podPuff(this.escape, 22);
+    this.pushAlert('ESCAPE POD LAUNCHED', 'info', 2.4);
+    // Nothing goes with you: the job is over.
+    this.missions.shipLost();
+  }
+
+  /**
+   * Which way to launch the pod: of 32 directions, the one with the longest clear run before it would meet a rock,
+   * fragment, piece of cargo or station hull (up to 900 wu), leaning towards `prefer` (outwards from its hardpoint).
+   */
+  private clearestDirection(from: V, prefer: V): V {
+    const reach = 900;
+    const podR = boundingRadius(podCollider());
+    const near = [...this.asteroids, ...this.fragments, ...this.cargo.items]
+      .map((b) => ({ d: this.space.delta(from, b.pos), r: b.radius }))
+      .filter((o) => len(o.d) < reach + o.r);
+    for (const st of this.stations) {
+      const d = this.space.delta(from, st.pos);
+      if (len(d) < reach + st.extent) near.push({ d, r: st.extent });
+    }
+    let best = prefer;
+    let bestScore = -Infinity;
+    for (let i = 0; i < 32; i++) {
+      const dir = rotate(vec(1, 0), (i / 32) * Math.PI * 2);
+      let clear = reach;
+      for (const o of near) {
+        const along = dot(o.d, dir);
+        if (along < -o.r) continue;
+        if (Math.abs(cross(dir, o.d)) > o.r + podR + 20) continue;
+        clear = Math.min(clear, Math.max(0, along - o.r));
+      }
+      const score = clear + 120 * dot(dir, prefer);
+      if (score > bestScore) [best, bestScore] = [dir, score];
+    }
+    return best;
+  }
+
+  /** The pod's jet: a short burst of flame out of its back. */
+  private podPuff(e: NonNullable<Game['escape']>, count: number): void {
+    const back = rotate(vec(-1, 0), e.angle);
+    const at = add(e.pos, scale(back, e.radius * 0.8));
+    for (let i = 0; i < count; i++) {
+      const life = rand(0.2, 0.55);
+      this.particles.push({
+        pos: vec(at.x, at.y),
+        vel: add(e.vel, scale(rotate(back, rand(-0.22, 0.22)), rand(120, 340))),
+        life,
+        maxLife: life,
+        color: ['#ffffff', '#ffd25a', '#ff9a2e'][i % 3],
+        streak: i % 2,
+        size: rand(0.8, 1.5),
+        burn: false,
+      });
+    }
+  }
+
+  /** The pod drifts off (moved and bounced with the other bodies); once the screen is black you wake up docked. Then the fade back in. */
+  private updateEscape(dt: number): void {
+    const p = tuning.weapons.pod;
+    if (this.wake > 0) this.wake = Math.max(0, this.wake - dt / p.fadeIn);
+    const e = this.escape;
+    if (!e) return;
+    // Still in a black hole's grip, it doesn't fade out yet: you watch until it gets away or falls in.
+    e.t = this.anomalies.holding(e) ? Math.min(e.t + dt, Math.max(p.puff, p.drift)) : e.t + dt;
+    // The puff of the jet as it launches.
+    if (e.t < p.puff && Math.random() < dt * 60) this.podPuff(e, 2);
+    if (e.t >= p.drift + p.fadeOut) this.wakeUpDocked();
+  }
+
+  /** The escape pod fell into a black hole: game over after all. */
+  podLost(): void {
+    this.escape = null;
+  }
+
+  /** After the escape: the same ship, repaired, docked at the station nearest where the pod went; what was fitted is gone. */
+  private wakeUpDocked(): void {
+    const e = this.escape!;
+    this.escape = null;
+    const ship = this.ship;
+    const st = this.nearestStation(e.pos);
+    this.loadout.loseFitted(tuning.weapons.pod.minCannonAmmo);
+    this.weapons.reset();
+    ship.repair();
+    ship.shieldFlash = 0;
+    ship.shieldStorm = 0;
+    ship.nozzleLevels.fill(0);
+    ship.cmd = zeroCmd();
+    this.station = st;
+    ship.pos = add(st.portMouth, scale(st.portDir, ship.noseDist));
+    this.space.wrap(ship.pos);
+    ship.vel = vec();
+    ship.angVel = 0;
+    ship.angle = Math.atan2(-st.portDir.y, -st.portDir.x);
+    this.lossAlerts = [];
+    this.shake = 0;
+    this.autoDock = 0;
+    this.dockGrace = 0;
+    this.insideShield = true;
+    this.docked = true;
+    this.missions.onDock(st);
+    this.missions.addNotice('THE ESCAPE POD SAVED YOUR LIFE...', true, 10);
+    this.wake = 1;
+    this.cuts++;
   }
 
   // ---------- particles ----------
@@ -1259,4 +1424,12 @@ export class Game {
       this.space.wrap(p.pos);
     }
   }
+}
+
+/** How much bigger than its fitted outline the escape pod is drawn (and collides) once it's out. */
+export const POD_SCALE = SHIP_SCALE * 4.5;
+
+/** The escape pod's collider: its outline (from the weapon's shape) at POD_SCALE. */
+function podCollider(): V[] {
+  return convexHull(WEAPONS.pod.shape[0].pts.map(([x, y]) => vec(x * POD_SCALE, y * POD_SCALE)));
 }

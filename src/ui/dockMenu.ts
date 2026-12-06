@@ -102,7 +102,7 @@ export class DockMenu {
   private focus: 'nav' | 'items' = 'nav';
   private open = false;
   /** Armoury: just bought something, now choosing a hardpoint for it (`back`: the item to return to). */
-  private fitting: { id: number; kind: WeaponKind; back: number } | null = null;
+  private fitting: { id: number; kind: WeaponKind; back: number; stored?: boolean } | null = null;
   /** Set by an item's run() to choose where the selection goes after the section rebuilds. */
   private nextSelect: number | null = null;
   /** When the mouse last really moved: hover only selects after real movement, so a resting pointer can't steal the keyboard selection. */
@@ -232,6 +232,7 @@ export class DockMenu {
     Object.assign(this.el.style, { width: `${w / z}px`, height: `${h / z}px`, transform: `scale(${z})` });
   }
   private fitW = 0;
+  private seenJob: Job | null = null;
   private fitH = 0;
 
   /** Call every frame: shows/hides with the docked state and refreshes prices, status and diagrams. */
@@ -246,8 +247,9 @@ export class DockMenu {
         this.selectSection(0);
         this.heading.textContent = `${this.game.station.name} // DOCKED`;
         // Just delivered (or failed) a job? Say so.
-        const n = this.game.missions.notice;
-        this.note.textContent = n ? n.text : '';
+        this.note.replaceChildren(
+          ...this.game.missions.notices.map((n) => Object.assign(document.createElement('div'), { textContent: n.text })),
+        );
       } else this.onClose();
     }
     if (!docked) return;
@@ -260,6 +262,11 @@ export class DockMenu {
       `<span class="shield">SHIELD ${shield}%${shield < 100 ? ' (RESTORING)' : ''}</span>` +
       `<span class="hull">HULL ${hull}%</span>`;
     const sec = this.sections[this.sec];
+    // The held job changed from outside the menu (the dev job window): show it.
+    if (this.game.missions.active !== this.seenJob) {
+      this.seenJob = this.game.missions.active;
+      if (sec.layout === 'jobs') this.rebuild(this.item);
+    }
     sec.items.forEach((it, i) => {
       const el = this.els[i];
       if (!el) return;
@@ -284,7 +291,7 @@ export class DockMenu {
   private keyHelp(): string[] {
     const sec = this.sections[this.sec];
     if (this.focus === 'nav') return ['W / S SELECT', 'ENTER CHOOSE'];
-    if (this.fitting) return ['W / S / A / D CHOOSE A HARDPOINT', 'ENTER FIT', 'ESC KEEP IN STORAGE'];
+    if (this.fitting) return ['W / S / A / D CHOOSE A HARDPOINT', 'ENTER FIT', `ESC ${this.fitting.stored ? 'LEAVE' : 'KEEP'} IN STORAGE`];
     if (sec.layout === 'armoury') return ['W / S UP AND DOWN', 'A / D LEFT AND RIGHT', 'ENTER BUY OR SWAP', 'ESC BACK'];
     if (sec.layout === 'repair') return ['W / S SELECT', 'ENTER REPAIR', 'ESC BACK'];
     if (sec.layout === 'jobs') return ['W / S SELECT', 'ENTER TAKE JOB', 'ESC BACK'];
@@ -340,21 +347,35 @@ export class DockMenu {
         return `HARDPOINT ${i + 1}: ${kind ? WEAPONS[kind].name : 'EMPTY'}`;
       },
     }));
-    // Storage: a box under the hardpoints; while fitting, choosing it keeps the new item there.
+    // Storage: a box under the right-hand hardpoints, a row for each kind of thing in it. Choose one, then where to put it.
+    const counts = new Map<WeaponKind, number>();
+    for (const it of lo.stored()) counts.set(it.kind, (counts.get(it.kind) ?? 0) + 1);
+    for (const [kind, n] of [...counts].sort((x, y) => WEAPON_ORDER.indexOf(x[0]) - WEAPON_ORDER.indexOf(y[0]))) {
+      items.push({
+        group: 'store',
+        side: 'r',
+        label: () => '',
+        html: () => `${weaponIcon(kind, 22)}<span class="grow small">${WEAPONS[kind].name}${n > 1 ? ` ×${n}` : ''}</span><span class="tiny mute">ENTER: FIT</span>`,
+        info: () => `${WEAPONS[kind].name}: CHOOSE IT, THEN WHICH HARDPOINT TO PUT IT ON`,
+        enabled: () => true,
+        run: () => {
+          const it = lo.stored().find((x) => x.kind === kind);
+          if (!it) return '';
+          this.fitting = { id: it.id, kind, back: this.item, stored: true };
+          this.nextSelect = 0;
+          return `CHOOSE WHERE TO PUT THE ${WEAPONS[kind].name}`;
+        },
+      });
+    }
+    // While fitting: leave it (or keep the new one) in storage.
     items.push({
       group: 'hp',
       side: 'r',
       label: () => '',
-      html: () => {
-        if (this.fitting) return `<div class="sec">IN STORAGE</div><div class="small gold">KEEP IT HERE (ESC)</div>`;
-        const counts = new Map<WeaponKind, number>();
-        for (const it of lo.stored()) counts.set(it.kind, (counts.get(it.kind) ?? 0) + 1);
-        const names = [...counts].map(([k, n]) => `${WEAPONS[k].name}${n > 1 ? ` ×${n}` : ''}`);
-        return `<div class="sec">IN STORAGE</div><div class="small">${names.join(', ') || '<span class="mute">NOTHING</span>'}</div>`;
-      },
-      skip: () => false,
-      enabled: () => !!this.fitting,
-      run: () => (this.fitting ? this.keepInStorage(true) : 'ENTER ON A HARDPOINT SWAPS IN WHAT YOU HAVE IN STORAGE'),
+      html: () => `<span class="small gold">${this.fitting?.stored ? 'LEAVE IT IN STORAGE' : 'KEEP IT IN STORAGE'} (ESC)</span>`,
+      skip: () => !this.fitting,
+      enabled: () => true,
+      run: () => this.keepInStorage(true),
     });
     const shopItem = (kind: WeaponKind, group: string): Item => {
       const def = WEAPONS[kind];
@@ -403,7 +424,7 @@ export class DockMenu {
     const f = this.fitting;
     if (!f) return '';
     this.fitting = null;
-    const msg = `${WEAPONS[f.kind].name} KEPT IN STORAGE`;
+    const msg = `${WEAPONS[f.kind].name} ${f.stored ? 'LEFT' : 'KEPT'} IN STORAGE`;
     if (fromRun) {
       this.nextSelect = f.back;
       return msg;
@@ -698,9 +719,12 @@ export class DockMenu {
     const ix = (f: (it: Item) => boolean) => s.items.map((it, i) => [it, i] as const).filter(([it]) => f(it));
     let html = '';
     if (s.layout === 'armoury') {
-      const hp = (side: 'l' | 'r') => ix((it) => it.group === 'hp' && it.side === side).map(([it, i]) => slot(it, i, it.part ? 'hp' : 'hp store')).join('');
+      const hp = (side: 'l' | 'r') => ix((it) => it.group === 'hp' && !!it.part && it.side === side).map(([it, i]) => slot(it, i, 'hp')).join('');
+      const stored = ix((it) => it.group === 'store').map(([it, i]) => slot(it, i, 'row store')).join('');
+      const keep = ix((it) => it.group === 'hp' && !it.part).map(([it, i]) => slot(it, i, 'hp keep')).join('');
+      const storeBox = `<div class="panel storebox"><div class="sec">IN STORAGE</div>${stored || '<div class="small mute" style="padding:4px 10px">NOTHING</div>'}${keep}</div>`;
       const shelf = (title: string, group: string) => `<div class="panel shelf"><div class="ptitle">${title}<span>CREDS</span></div><div class="list">${ix((it) => it.group === group).map(([it, i]) => slot(it, i, 'row')).join('')}</div></div>`;
-      html = `<div class="sides" style="height:300px"><div class="side l">${hp('l')}</div><canvas class="ship" style="height:300px"></canvas><div class="side r">${hp('r')}</div></div>
+      html = `<div class="sides" style="height:300px"><div class="side l">${hp('l')}</div><canvas class="ship" style="height:300px"></canvas><div class="side r">${hp('r')}${storeBox}</div></div>
         <div class="shelves">${shelf('WEAPONS', 'weapons')}${shelf('TOOLS', 'tools')}${shelf('AMMO', 'ammo')}</div>`;
     } else if (s.layout === 'repair') {
       const side = (sd: 'l' | 'r') => ix((it) => it.side === sd).map(([it, i]) => slot(it, i, 'bad')).join('');
@@ -947,7 +971,7 @@ export class DockMenu {
   /** The column item i is in, for grid movement: the hardpoints are split by side of the ship. */
   private column(i: number): string | undefined {
     const it = this.sections[this.sec].items[i];
-    return it?.group === 'hp' ? `hp-${it.side}` : it?.group;
+    return it?.group === 'hp' || it?.group === 'store' ? `hp-${it.side}` : it?.group;
   }
 
   /** The navigable items in a column, in order. */
