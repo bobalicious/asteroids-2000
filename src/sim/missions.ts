@@ -78,6 +78,8 @@ interface TraitRules<T extends Trait> {
   describe(t: T, job: Job): string;
   /** Pay multiplier for the risk it adds. */
   payFactor(t: T): number;
+  /** The board's slots for it: time limit, what happens if late, fine, warnings. */
+  parts(t: T, job: Job): Partial<JobParts>;
   /** Before the player takes the job: return a reason they can't, or null. */
   canTake?(t: T, job: Job, game: Game): string | null;
   /** Flight / menu status, e.g. the countdown. */
@@ -100,6 +102,26 @@ export const fmtTime = (s: number): string => {
   return `${Math.floor(a / 60)}:${String(a % 60).padStart(2, '0')}`;
 };
 
+/** A job broken into the board's slots (the Job Centre shows each in its own place). */
+export interface JobParts {
+  /** DELIVERY, HEAVY HAUL, CAPTURE or SCAN. */
+  type: string;
+  /** What's carried, captured or scanned. */
+  what: string;
+  /** The time limit, e.g. "1:14" or "GRAPPLE IN 2:31" (null: none). */
+  time: string | null;
+  /** What happens when the time runs out, e.g. "PAYS 50%", "FAILS + 154 CREDS FINE". */
+  ifLate: string | null;
+  /** Running out of time costs you the job (or a fine), not just some pay. */
+  lateFails: boolean;
+  /** Fine charged if late or abandoned (0: none). */
+  fine: number;
+  /** Things to watch out for, each with an optional explanation. */
+  warnings: { text: string; detail: string }[];
+  /** Equipment it needs fitted. */
+  needs: string | null;
+}
+
 const TRAITS: { [K in Trait['kind']]: TraitRules<Extract<Trait, { kind: K }>> } = {
   timed: {
     describe: (t, job) => {
@@ -107,6 +129,13 @@ const TRAITS: { [K in Trait['kind']]: TraitRules<Extract<Trait, { kind: K }>> } 
       if (job.kind === 'scan') return `SCAN WITHIN ${fmtTime(t.limit)} OR IT ${SCANS[job.scan!].ends}  ·  ${late}`;
       if (t.onExpire === 'lost') return `GRAPPLE WITHIN ${fmtTime(t.limit)} OR ${CARGO[job.cargo].fate}`;
       return `WITHIN ${fmtTime(t.limit)}  ·  ${late}`;
+    },
+    parts: (t, job) => {
+      const time = (job.kind === 'scan' ? 'SCAN IN ' : t.onExpire === 'lost' ? 'GRAPPLE IN ' : '') + fmtTime(t.limit);
+      if (t.onExpire === 'late') return { time, ifLate: `PAYS ${Math.round(m().latePay * 100)}%`, lateFails: false };
+      if (t.onExpire === 'fine') return { time, ifLate: `FAILS + ${fine(job)} CREDS FINE`, lateFails: true, fine: fine(job) };
+      if (t.onExpire === 'lost') return { time, ifLate: `${CARGO[job.cargo].fate} · JOB FAILS`, lateFails: true };
+      return { time, ifLate: job.kind === 'scan' ? `IT ${SCANS[job.scan!].ends} · JOB FAILS` : 'JOB FAILS', lateFails: true };
     },
     canTake: (t, job, game) => (t.onExpire === 'fine' && game.credits < fine(job) ? `NEEDS ${fine(job)} CREDS TO COVER THE FINE` : null),
     payFactor: (t) => ({ late: m().riskLate, fail: m().riskFail, fine: m().riskFine, lost: m().riskFail })[t.onExpire],
@@ -153,6 +182,7 @@ const TRAITS: { [K in Trait['kind']]: TraitRules<Extract<Trait, { kind: K }>> } 
   },
   volatile: {
     describe: () => 'VOLATILE',
+    parts: () => ({ warnings: [{ text: 'VOLATILE', detail: 'EXPLODES IF KNOCKED OR PULLED TOO HARD' }] }),
     payFactor: () => m().riskVolatile,
   },
 };
@@ -289,6 +319,29 @@ export class Missions {
     const w = this.weight(job);
     if (w) base.push(w.warn ? `WEIGHT ${w.mass} (YOUR SHIP ${w.ship}): !! HEAVY FOR YOUR SHIP, ${w.accelPct}% ACCELERATION` : `WEIGHT ${w.mass} (YOUR SHIP ${w.ship})`);
     return [...base, ...job.traits.map((t) => rules(t).describe(t, job))].join('  ·  ');
+  }
+
+  /** The job in the board's slots (see JobParts). */
+  parts(job: Job): JobParts {
+    const towed = CARGO[job.cargo].towed;
+    const p: JobParts = {
+      type: job.kind === 'scan' ? 'SCAN' : job.kind === 'capture' ? 'CAPTURE' : towed ? 'HEAVY HAUL' : 'DELIVERY',
+      what: job.kind === 'scan' ? SCANS[job.scan!].name : CARGO[job.cargo].name,
+      time: null,
+      ifLate: null,
+      lateFails: false,
+      fine: 0,
+      warnings: [],
+      needs: job.kind === 'scan' ? 'SCANNER' : job.kind === 'capture' ? 'TRACTOR BEAM' : null,
+    };
+    const w = this.weight(job);
+    if (w?.warn) p.warnings.push({ text: `HEAVY · ${w.accelPct}% THRUST`, detail: `WEIGHT ${w.mass}, YOUR SHIP ${w.ship}` });
+    if (job.kind === 'scan' && SCANS[job.scan!].effect) p.warnings.push({ text: SCANS[job.scan!].effect, detail: '' });
+    for (const t of job.traits) {
+      const q = rules(t).parts(t, job);
+      Object.assign(p, { ...q, warnings: [...p.warnings, ...(q.warnings ?? [])] });
+    }
+    return p;
   }
 
   /**

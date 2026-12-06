@@ -30,8 +30,9 @@
       }
       #restart:hover, #restart:focus { background: #0b2547; outline: none; }
       #dock {
-        position: fixed; inset: 0; display: flex; flex-direction: column;
-        padding: 4vh 5vw; box-sizing: border-box;
+        /* Laid out for 1600×900 and scaled to fit the window (DockMenu.fit sets the size and the scale). */
+        position: fixed; left: 0; top: 0; width: 1600px; height: 900px; transform-origin: 0 0;
+        display: flex; flex-direction: column; padding: 30px 60px; box-sizing: border-box;
         font: bold 16px "Courier New", ui-monospace, monospace; letter-spacing: 2px;
         color: #ff9ae0; background: rgba(8, 0, 16, 0.93); text-shadow: 0 0 6px #ff6ad5;
       }
@@ -41,24 +42,82 @@
       #dock .status { display: flex; gap: 28px; font-size: 14px; color: #39f6ff; text-shadow: 0 0 6px #39f6ff; }
       #dock .status .creds { color: #ffd25a; text-shadow: 0 0 6px #ffd25a; }
       #dock .status .shield { color: #4a8cff; text-shadow: 0 0 6px #4a8cff; }
-      #dock .body { flex: 1; display: flex; gap: 5vw; padding-top: 4vh; min-height: 0; }
-      #dock .nav { display: flex; flex-direction: column; gap: 10px; width: 260px; }
-      #dock .main { flex: 1; border-left: 1px solid #6a2a5a; padding-left: 5vw; }
+      #dock .body { flex: 1; display: flex; gap: 48px; padding-top: 26px; min-height: 0; }
+      #dock .nav { display: flex; flex-direction: column; gap: 10px; width: 220px; flex: none; }
+      #dock .main { flex: 1; border-left: 1px solid #6a2a5a; padding-left: 48px; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
       #dock button { all: unset; cursor: pointer; padding: 10px 16px; border: 1px solid transparent; color: #ff9ae0; }
       #dock .nav button.sel { border-color: #ff6ad5; background: rgba(255, 106, 213, 0.14); color: #fff; }
       #dock.in-items .nav button.sel { background: rgba(255, 106, 213, 0.06); color: #ff9ae0; }
       #dock .section-title { font-size: 22px; margin-bottom: 8px; }
-      #dock .blurb { font-size: 13px; color: #b06aa0; text-shadow: none; margin-bottom: 26px; letter-spacing: 1px; }
+      #dock .blurb { font-size: 13px; color: #b06aa0; text-shadow: none; margin-bottom: 16px; letter-spacing: 1px; }
       #dock .content { display: flex; gap: 4vw; align-items: flex-start; }
       #dock .col { flex: 1; min-width: 0; }
-      #dock canvas.diagram { width: min(34vw, 420px); height: min(52vh, 460px); border: 1px solid #3a1a34; background: rgba(0, 0, 0, 0.35); }
+      #dock canvas.diagram { width: 420px; height: 460px; border: 1px solid #3a1a34; background: rgba(0, 0, 0, 0.35); }
       #dock canvas.diagram[hidden] { display: none; }
-      #dock .items { display: flex; flex-direction: column; gap: 10px; max-height: 58vh; overflow-y: auto; scrollbar-color: #6a2a5a transparent; }
+      #dock .items { display: flex; flex-direction: column; gap: 10px; max-height: 560px; overflow-y: auto; scrollbar-color: #6a2a5a transparent; }
       #dock .items button { color: #e8d0ff; }
       #dock .items button.sel { border-color: #39f6ff; background: rgba(57, 246, 255, 0.1); color: #fff; text-shadow: 0 0 6px #39f6ff; }
       #dock .items button.disabled { color: #6a4a6a; text-shadow: none; }
       #dock .items button.warn:not(.disabled) { color: #ff6a8a; text-shadow: 0 0 6px #ff3d6e; }
-      #dock .note { min-height: 20px; margin-top: 22px; font-size: 14px; color: #ffd25a; text-shadow: 0 0 6px #ffd25a; }
+      #dock .note { min-height: 20px; margin-top: 12px; margin-bottom: 8px; font-size: 14px; color: #ffd25a; text-shadow: 0 0 6px #ffd25a; }
+      /* Laid-out sections (Armoury, Repair Bay, Job Centre): the ship or the job in the middle, boxes pointing at it. */
+      #dock .layout { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+      #dock .layout[hidden], #dock .content[hidden] { display: none; }
+      #dock .layout svg.leaders { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+      #dock .it { cursor: pointer; border: 1px solid #4a1a40; background: rgba(0, 0, 0, 0.35); color: #e8d0ff; padding: 10px 12px; }
+      #dock .it.row { border-color: transparent; background: none; padding: 7px 10px; display: flex; align-items: center; gap: 12px; }
+      #dock .it.sel { border-color: #39f6ff; background: rgba(57, 246, 255, 0.1); color: #fff; text-shadow: 0 0 6px #39f6ff; }
+      #dock .it.disabled { color: #6a4a6a; text-shadow: none; }
+      #dock .it.bad { border-color: #ff3d6e; }
+      #dock .it.bad.sel { border-color: #39f6ff; }
+      #dock .it.skip { display: none; }
+      #dock .layout.fitting .it.hp { border-color: #ffd25a; background: rgba(255, 210, 90, 0.08); box-shadow: 0 0 12px rgba(255, 210, 90, 0.35); }
+      #dock .layout.fitting .it.hp.sel { background: rgba(255, 210, 90, 0.22); box-shadow: 0 0 18px rgba(255, 210, 90, 0.6); text-shadow: 0 0 6px #ffd25a; }
+      #dock .layout.fitting .shelves { opacity: 0.35; }
+      #dock .sides { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+      #dock .side { display: flex; flex-direction: column; gap: 14px; width: 280px; flex: none; max-height: 100%; overflow-y: auto; scrollbar-width: none; }
+      #dock .side.r { align-items: stretch; }
+      #dock canvas.ship { flex: 1 1 auto; min-width: 0; background: radial-gradient(closest-side, rgba(8, 0, 16, 0.95), rgba(8, 0, 16, 0.6) 70%, transparent); }
+      #dock .shelves { display: flex; gap: 16px; align-items: flex-start; margin-top: 14px; }
+      #dock .panel { border: 1px solid #3a1a34; background: rgba(0, 0, 0, 0.35); }
+      #dock .shelf { flex: 1; min-width: 0; }
+      #dock .shelf .list { padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+      #dock .ptitle { font-size: 12px; color: #ff6ad5; letter-spacing: 3px; padding: 9px 14px 8px; border-bottom: 1px solid #3a1a34; display: flex; justify-content: space-between; }
+      #dock .ptitle span, #dock .mute { color: #8a4a7a; text-shadow: none; }
+      #dock .sec { font-size: 11px; color: #ff6ad5; letter-spacing: 3px; margin-bottom: 6px; }
+      #dock .hd { display: flex; align-items: center; gap: 10px; }
+      #dock .ft { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 11px; letter-spacing: 1.5px; }
+      #dock .grow { flex: 1; min-width: 0; }
+      #dock .small { font-size: 12px; letter-spacing: 1.5px; }
+      #dock .tiny { font-size: 11px; letter-spacing: 1.5px; }
+      #dock .big { font-size: 20px; }
+      #dock .num { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 1px solid currentColor; font-size: 12px; letter-spacing: 0; flex: none; }
+      #dock .gold { color: #ffd25a; text-shadow: 0 0 6px #ffd25a; }
+      #dock .cyan { color: #39f6ff; text-shadow: 0 0 6px #39f6ff; }
+      #dock .red { color: #ff6a8a; text-shadow: 0 0 6px #ff3d6e; }
+      #dock .amber { color: #ffb020; text-shadow: 0 0 6px #ffb020; }
+      #dock .green { color: #46ff9a; text-shadow: 0 0 6px #46ff9a; }
+      #dock .white { color: #fff; }
+      #dock .it.disabled .gold, #dock .it.disabled .cyan, #dock .it.disabled .red, #dock .it.disabled .amber, #dock .it.disabled .green, #dock .it.disabled .white { color: inherit; text-shadow: none; }
+      #dock .tag { display: inline-block; font-size: 11px; padding: 2px 7px; border: 1px solid currentColor; letter-spacing: 2px; white-space: nowrap; flex: none; }
+      #dock .ktag { width: 96px; text-align: center; }
+      #dock .bar { height: 7px; background: #2a0f26; position: relative; margin-top: 6px; }
+      #dock .bar > i { position: absolute; left: 0; top: 0; bottom: 0; background: #39f6ff; box-shadow: 0 0 6px #39f6ff; }
+      #dock .bar.amber > i { background: #ffb020; box-shadow: 0 0 6px #ffb020; }
+      #dock .bar.red > i { background: #ff3d6e; box-shadow: 0 0 6px #ff3d6e; }
+      #dock .foot { display: flex; align-items: center; gap: 24px; border-top: 1px solid #4a1a40; padding-top: 12px; margin-top: 12px; font-size: 12px; }
+      #dock .jobs { flex: 1; min-height: 0; display: flex; gap: 28px; }
+      #dock .jlist { width: 420px; flex: none; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; scrollbar-width: none; }
+      #dock .jlist .it.row { padding: 10px 12px; }
+      #dock .jdetail { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+      #dock .jd { padding: 11px 18px; border-top: 1px solid #3a1a34; }
+      #dock .jd:first-child { border-top: none; }
+      #dock .jmid { display: flex; border-top: 1px solid #3a1a34; }
+      #dock canvas.map { width: 280px; height: 180px; border-right: 1px solid #3a1a34; flex: none; }
+      #dock .kv { display: flex; flex-direction: column; gap: 3px; }
+      #dock .kv .k { font-size: 10px; color: #8a4a7a; text-shadow: none; letter-spacing: 2px; }
+      #dock .btn { padding: 6px 12px; border: 1px solid #39f6ff; color: #39f6ff; text-shadow: 0 0 6px #39f6ff; font-size: 13px; white-space: nowrap; }
+      #dock .btn.off { border-color: #3a1a34; color: #6a4a6a; text-shadow: none; }
       #dock .keys { font-size: 12px; color: #8a4a7a; text-shadow: none; border-top: 1px solid #4a1a40; padding-top: 10px; }
     </style>
   </head>
@@ -78,13 +137,14 @@
           <div class="content">
             <div class="col">
               <div class="items"></div>
-              <div class="note"></div>
             </div>
             <canvas class="diagram" hidden></canvas>
           </div>
+          <div class="layout" hidden></div>
+          <div class="note"></div>
         </div>
       </div>
-      <div class="keys">W / S SELECT &nbsp;·&nbsp; ENTER / SPACE CHOOSE &nbsp;·&nbsp; ESC BACK</div>
+      <div class="keys"></div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

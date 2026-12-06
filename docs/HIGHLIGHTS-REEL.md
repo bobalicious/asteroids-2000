@@ -44,7 +44,7 @@ Flat out up and to the left through a cluster of rocks: the ship threads the gap
 ## Act 1: Rocks
 
 **3. First contact (5 s)** · *Standard*
-A big amber rock tumbles past. The ship swings round it at speed on its jets, nose on the rock, the pea shooter chipping at it until it splits into two mediums that spin apart.
+A big amber rock tumbles past. The ship swings round it at speed on its jets, nose on the rock, the cannon chipping at it until it splits into two mediums that spin apart.
 *Stage:* one large rock near the ship; the ship orbits it, keeping its nose on it, firing.
 
 **4. Field clearance, and the prize (5 s)** · *Standard* [DECIDED: the tritium, not a separate diamond shot]
@@ -102,7 +102,7 @@ Another event, left too long: as the ship slides round it on its jets against th
 
 ## Cut from this version
 
-- Rapid pea shooter and homing missiles (cut for length; either could swap in for one of the weapons).
+- Rapid cannon and homing missiles (cut for length; either could swap in for one of the weapons).
 - The quiet drift-and-burn opening (replaced by undocking).
 - The diamond shot (the tritium pickup in shot 4 replaces it) [DECIDED].
 - The tractor beam on a rock [DECIDED].

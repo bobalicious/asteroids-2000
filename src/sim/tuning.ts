@@ -11,7 +11,7 @@ export const tuning = {
     turnTorque: 10100,
   },
   gun: {
-    /** Damage per pea-shooter shot. */
+    /** Damage per cannon shot. */
     damage: 1,
     bulletSpeed: 750,
     /** Seconds before a bullet fizzles out (range = speed × life). */
@@ -28,7 +28,7 @@ export const tuning = {
    * Prices are creds at a station's Armoury; ammo is bought in packs.
    */
   weapons: {
-    /** A spare pea shooter (e.g. for a second hardpoint). The pea shooter itself is tuned under `gun`. */
+    /** A spare cannon (e.g. for a second hardpoint). The cannon itself is tuned under `gun`. */
     peaPrice: 60,
     rapid: { price: 250, damage: 0.5, rate: 10, bulletSpeed: 900, bulletLife: 0.8, spreadDeg: 2 },
     missile: {

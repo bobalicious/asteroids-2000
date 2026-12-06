@@ -32,8 +32,8 @@ const box = (x0: number, y0: number, x1: number, y1: number): Pt[] => [
 export const WEAPONS: Record<WeaponKind, WeaponDef> = {
   pea: {
     kind: 'pea',
-    name: 'PEA SHOOTER',
-    short: 'PEA',
+    name: 'CANNON',
+    short: 'CANNON',
     blurb: 'One shot per press. Cheap, precise.',
     weapon: true,
     ammo: true,
@@ -42,9 +42,9 @@ export const WEAPONS: Record<WeaponKind, WeaponDef> = {
   },
   rapid: {
     kind: 'rapid',
-    name: 'RAPID PEA SHOOTER',
+    name: 'RAPID CANNON',
     short: 'RAPID',
-    blurb: 'Hold to fire a stream of lighter shots. Uses pea shooter ammo, and eats it.',
+    blurb: 'Hold to fire a stream of lighter shots. Uses cannon ammo, and eats it.',
     weapon: true,
     ammo: true,
     shape: [
@@ -119,7 +119,7 @@ export const WEAPONS: Record<WeaponKind, WeaponDef> = {
   },
 };
 
-/** Whose ammo a weapon uses: the rapid pea shooter shares the pea shooter's. */
+/** Whose ammo a weapon uses: the rapid cannon shares the cannon's. */
 export const ammoKind = (k: WeaponKind): WeaponKind => (k === 'rapid' ? 'pea' : k);
 
 export const WEAPON_ORDER: WeaponKind[] = ['pea', 'rapid', 'missile', 'homing', 'shockwave', 'tractor', 'scanner'];

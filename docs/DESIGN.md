@@ -286,7 +286,7 @@ Two distinct options. **Orbit lock on objects** is the more advanced of the two;
 - Each hull's **shape and size** shows where it sits on that scale.
 - **Mounts [DECIDED; name OPEN, e.g. "hardpoint"]:** each hull has mounts for weapons and equipment. Class 1 has **1**, Classes 2–4 have **2**, and Class 5 has **3**.
   - The **tractor beam** goes in a mount. It isn't a weapon and does no damage, but it lives alongside them.
-  - The **pea shooter takes a mount** too [DECIDED].
+  - The **cannon takes a mount** too [DECIDED].
   - **Using them [DECIDED]:** you **cycle** between the fitted items.
   - **Fitting [DECIDED]:** changed **at a station only**. Everything you've bought is **kept in storage**, and you can fit anything you own, swapping items in and out. That includes what's left over when you move to a hull with fewer mounts.
   - **No linking [DECIDED]:** mounts can't be linked to fire together. Each fitted mount is selected on its own.
@@ -331,8 +331,8 @@ Five weapons, plus the tractor beam (equipment). Each takes a hardpoint (§5.11)
 
 | Item | How it works [DECIDED] |
 |---|---|
-| **Pea shooter** (starter) | One shot per press. |
-| **Rapid pea shooter** | A weapon in its own right: hold to fire a stream of lighter shots. **Uses the same ammo as the pea shooter.** |
+| **Cannon** (starter) | One shot per press. |
+| **Rapid cannon** | A weapon in its own right: hold to fire a stream of lighter shots. **Uses the same ammo as the cannon.** |
 | **Missiles** | Powered missiles with an **area effect**. The blast **can damage you** and **knocks rocks around**. Launching **kicks the ship back** (recoil). |
 | **Homing missiles** | Targets inside a **30° cone** ahead of the nose. While selected, it **always targets the first thing in the cone**; **LEFT SHIFT** switches to the next. The cone isn't drawn, only a box on the target. The **lock holds** once the target leaves the cone. **Can't fire with no target.** Weaker than plain missiles, with a **smaller explosion**. Guidance lasts a **limited time** before they lose the lock. They fly under the **same rules as the ship**: actually powered, visibly, turning and thrusting like a ship. Recoil as for missiles. |
 | **Shockwave** | A cone-shaped wave that shoves everything ahead away and damages it up close, drawn as **rippling, wavy** fronts. Runs on an **energy bar**, not ammo: it drains while the shockwave is on; run it dry and there's a **cooldown**; the energy **fills back up once it's switched off**. |
@@ -340,15 +340,15 @@ Five weapons, plus the tractor beam (equipment). Each takes a hardpoint (§5.11)
 | **Tractor beam** (equipment) | Not a weapon, does no damage. Point it at a fragment or a **rock** and hold FIRE to pull it in. It also **grapples job objects** for capture jobs (§8.3). **Pulling a rock also pulls the ship** towards it. Drawn with a **pulling animation**. Its effect, **both the animation and the pull, fades with distance**. |
 
 - **Controls [DECIDED]:** **TAB** cycles the fitted weapons; **SPACE** fires; **LEFT SHIFT** switches homing targets; **R** releases the grapple (build note).
-- **Ammo [DECIDED]:** each weapon has its **own ammo**, bought at the Armoury, except that the **pea shooter and rapid pea shooter share** theirs. The shockwave runs on energy instead; the tractor beam uses nothing.
+- **Ammo [DECIDED]:** each weapon has its **own ammo**, bought at the Armoury, except that the **cannon and rapid cannon share** theirs. The shockwave runs on energy instead; the tractor beam uses nothing.
 - **Missile damage [DECIDED]:** both kinds of missile were raised from the first placeholder numbers (see below).
 - **Recoil [DECIDED]:** missiles (plain and homing) kick the ship back. It's an impulse, so lighter hulls are kicked harder. Other weapons have none.
 - Build notes (all numbers are placeholders, on the dev panel under Weapons; damage is against asteroid hit points, where a large rock has 3):
 
   | Item | Price | Ammo | Numbers |
   |---|---|---|---|
-  | Pea shooter | 60 (a spare) | 50 for 5 (shared with the rapid) | 1 damage; 4 shots in flight |
-  | Rapid pea shooter | 250 | pea ammo | 0.5 damage, 10 shots/s, ±2° spread |
+  | Cannon | 60 (a spare) | 50 for 5 (shared with the rapid) | 1 damage; 4 shots in flight |
+  | Rapid cannon | 250 | cannon ammo | 0.5 damage, 10 shots/s, ±2° spread |
   | Missiles | 300 | 5 for 25 | engine burns 1.5 s; +4 damage on the rock it hits; blast radius 170, up to 5 damage; recoil kicks a Class 2 ship back ~43 wu/s |
   | Homing missiles | 500 | 4 for 40 | lock lasts 3.5 s, then it coasts; +2 damage on the rock it hits; blast radius 90, up to 3 damage; target range 1800 |
   | Shockwave | 400 | none | hold FIRE: 8 waves/s, each a 60° cone reaching 700, up to 0.5 damage and a shove point-blank, falling off with distance. Energy 100: drains 60/s (about 1.7 s of use); run dry → 3 s locked out; refills 20/s (5 s from empty) starting 0.4 s after you let go. Damage sparks come from random points on the side of each rock facing the wave, so they move about over that face |
@@ -361,20 +361,20 @@ Five weapons, plus the tractor beam (equipment). Each takes a hardpoint (§5.11)
   - Homing: "first in the cone" means the nearest. With nothing in the cone, it locks on to the first thing that enters it.
   - Shockwave: it's on while FIRE is held, as a stream of waves. Each wave hits a rock once.
   - The HUD lists the fitted weapons, with > on the selected one, and the ammo (or the shockwave's energy bar, red with a countdown while locked out). Messages such as NO AMMO, NO TARGET and RECHARGING show below.
-  - New weapons go into storage when bought. The ship starts with one pea shooter fitted and 100 pea ammo.
+  - New weapons go into storage when bought. The ship starts with one cannon fitted and 100 cannon ammo.
 
 Possible later additions **[LATER]**: beam/laser, mines dropped behind you, a gravity bomb that pulls debris in, EMP.
 
 ### 6.1b Ammo **[DECIDED]**
 
-- Ammo is **limited**, and **each weapon has its own** (the rapid pea shooter shares the pea shooter's). You start with **100 pea-shooter shots**. With none left the weapon won't fire, and the HUD shows NO AMMO.
-- Buy more at a station's **Armoury** (pea shooter: **5 creds per 50 shots**; the others are placeholders, see §6.1).
+- Ammo is **limited**, and **each weapon has its own** (the rapid cannon shares the cannon's). You start with **100 cannon shots**. With none left the weapon won't fire, and the HUD shows NO AMMO.
+- Buy more at a station's **Armoury** (cannon: **5 creds per 50 shots**; the others are placeholders, see §6.1).
 - Build notes: there's no cap on how much you can carry. Ammo belongs to the weapon type, so it stays with you when you swap what's fitted. It resets on restart.
 
 ### 6.2 Weapon Rules
 
 - **Recoil [DECIDED]:** missiles kick the ship back (§6.1).
-- **Resource [DECIDED]:** ammo per weapon (pea and rapid share); the shockwave runs on an energy bar with a cooldown when drained.
+- **Resource [DECIDED]:** ammo per weapon (cannon and rapid cannon share); the shockwave runs on an energy bar with a cooldown when drained.
 - **Slots:** each hull has 1–3 mounts (§5.11), shared by weapons and equipment such as the tractor beam. You cycle between them. See §5.11.
 - **Fixed forward vs turrets:** do all weapons fire along the ship's nose, or can some auto-aim? See Q-W4.
 - **Projectile inheritance:** bullets inherit ship velocity **[PROPOSED: yes]**. It is more realistic and feeds the momentum skill, but needs testing for feel.
@@ -403,8 +403,8 @@ Possible later additions **[LATER]**: beam/laser, mines dropped behind you, a gr
 
 - Irregular vector polygons in several size classes (large → medium → small). When shot they **split into smaller pieces**, and the smallest pieces are destroyed.
 - Splits inherit the parent's momentum plus a spread, and are physically simulated (they collide with each other and with you).
-- **Asteroid damage [DECIDED]:** asteroids can take some damage before they split. It's not much, but a single pea-shooter hit doesn't break the largest rock.
-  - Build notes (placeholders, on the dev panel): large rocks take 3 hits, medium 2, small 1, with the pea shooter doing 1 damage per shot. A hit that doesn't break the rock throws sparks and flashes its outline white. Fragments still break in one hit.
+- **Asteroid damage [DECIDED]:** asteroids can take some damage before they split. It's not much, but a single cannon hit doesn't break the largest rock.
+  - Build notes (placeholders, on the dev panel): large rocks take 3 hits, medium 2, small 1, with the cannon doing 1 damage per shot. A hit that doesn't break the rock throws sparks and flashes its outline white. Fragments still break in one hit.
 - **[PROPOSED]** Variants: metallic (tougher, worth more credits), crystalline (shatter into hazardous shards), explosive (chain reactions).
 
 ### 7.3 Enemy Ships **[OPEN — TBC]**
@@ -457,13 +457,18 @@ To be designed. Starting ideas:
 - **While docked:**
   - The **shield restores over time**.
   - A **full-screen station menu** appears, with sections:
-    - **Armoury:** buy ammo (5 creds per 50 shots).
-    - **Repair Bay:** shows the ship with each part drawn, its status, and the ability to repair it.
+    - **Layout [DECIDED: option B of the 2026-12-06 drafts]:** the Armoury and the Repair Bay put the **ship in the middle with a box for each part, a line from the box to where that part is** on the ship. The Job Centre puts the board on the left and **everything about the selected job on the right**.
+    - **Armoury:** a box for each hardpoint beside the ship, saying what's on it and whether it has ammo (**NO AMMO** in red), or that it's destroyed. Under them, what's in storage. Below, three shelves: **weapons, tools and ammo**. (The name "Armoury" may change: to decide later.)
+      - **Buying asks which hardpoint to fit it to [DECIDED]:** the hardpoint boxes light up gold ("FIT HERE · MISSILE LAUNCHER → STORAGE"); choose one, or keep it in storage (Esc). Whatever comes off goes into storage.
+      - **Moving round it [DECIDED]:** left/right move between the hardpoints on the left and right of the ship; up/down stay on that side. (Build notes: the shelves work the same way, as columns: down off the bottom of the left hardpoints goes to the weapons, off the right ones to the ammo, and up from a shelf goes back.)
+      - Build notes: ENTER on a hardpoint still swaps in what you own. Each ammo line says how much you have, or that nothing you own uses it. A hardpoint's ammo bar is full at three packs (placeholder). A destroyed hardpoint can still be fitted, as before. Ammo is 5 creds per 50 cannon shots.
+    - **Repair Bay:** shows the ship with each part drawn. **Only what needs repairing gets a box**, on the side of the ship it's on, pointing at the part, with its cost (ENTER repairs it). A line under the ship counts the systems that are OK, or says there's nothing to repair.
     - **Hull:** the price **scales with the damage taken** [DECIDED]: you pay per point of hull damage repaired, so a bigger hull costs more to rebuild. (Build notes: 2 creds per point, which keeps a Class 2 full rebuild at 100 creds; a Dart costs 50 and a Hulk 360. If you can't afford the lot, it repairs as much as your creds cover.)
     - **Main engine: 20 creds** to rebuild. **Manoeuvring jets: 10 creds** each (build note: the two retro jets count as manoeuvring jets).
-    - Build notes: the ship diagram colours the hull by condition (cyan, amber, red). Working engines are blue; destroyed ones are dashed red with a cross. The part you're looking at in the list is highlighted on the diagram.
+    - Build notes: the ship diagram colours the hull by condition (cyan, amber, red). Working engines are blue; destroyed ones are dashed red with a cross. The part whose box is selected is highlighted on the diagram, and its line turns cyan.
     - **Shipyard:** buy a different hull (§5.11).
-    - **Job Centre:** delivery jobs (§8.3).
+    - **Job Centre:** jobs (§8.3). The board is a short list: a **type tag** (DELIVERY, HEAVY HAUL, CAPTURE, SCAN, each its own colour), the destination, what it is, small marks for a time limit, a warning or that you can't take it yet, and the pay. The job you hold sits at the top with ABANDON JOB under it (and its fine, if any).
+      - **The selected job's detail is split into parts [DECIDED]:** a **route map** (this station, the pickup, the stops) beside the **route** steps (ticked off on the job you hold), then **time limit** (and what happens if you run out), **contract** (fines, and the creds you need to take it), **warnings** (volatile, heavy, the anomaly's effect) and **needs** (scanner or tractor beam, fitted or not).
     - **Undock.**
   - **Undocking pushes the ship slowly backwards** out of the port.
 - **Placement [DECIDED]:** **5 stations**, each with **its own name**, in **fixed places**, so every game's map is the same. There may be many more later. The player **starts near one of them**.
@@ -476,7 +481,7 @@ To be designed. Starting ideas:
   - Bouncing off the shield, or hitting the station hull, is a normal collision, so it does damage like any other hit.
   - The ship can always leave the shield from inside, at any speed.
   - **Weapons [DECIDED]:** the player's weapons interact with the shield. Bullets are stopped by it, going in or out, and each hit sets off the shield's reaction (pulse, arcs, thrusters) on a smaller scale. Bullets also stop on the station's structure.
-  - The menu is keyboard-driven: W/S or the arrow keys to move, Enter or Space to choose, Esc to go back. The top bar shows creds, ammo, shield and hull.
+  - The menu is keyboard-driven: W/S or the up/down arrows to move, A/D or left/right to jump between groups (left from the first group goes back), Enter or Space to choose, Esc to go back. The menu is laid out for 1600×900 and scaled to fit the window (from half size up to 1.35×), with the layout stretching to the window's shape, so it fits a laptop window as well as a big screen. The job route map has chevrons (two short lines) along each leg showing the way to go. The top bar shows creds, ammo, shield and hull.
   - Tuning (dev panel "Station"): shield margin 45 wu and room in front of ports 172 wu, pass speed 120 wu/s, dock speed 60 wu/s, capture range 200 wu, capture nose arc 60°, restore 25/s, undock push 40 wu/s.
 
 ---
@@ -695,7 +700,7 @@ Built:
 - [x] One fixed ship: forward, reverse, strafe, rotate, with mass and inertia (no drag; spin carries on)
 - [x] Visible thruster flames and exhaust
 - [x] Large wrapping world, camera with deadzone and look-ahead, velocity arrow, scanner
-- [x] Simple pea shooter
+- [x] Simple cannon
 - [x] Asteroids split down 3 levels (large → 2 medium → 2 small → destroyed)
 - [x] More asteroids, some faster
 - [x] Shields and collisions (bounce, spin, shield drain)
@@ -777,8 +782,8 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 
 ### Weapons (W)
 - ~~**Q-W1** Should weapons have recoil?~~ Missiles do (§6.1).
-- ~~**Q-W2** Ammo, energy, heat or just cooldowns?~~ Ammo per weapon (pea and rapid share); the shockwave has an energy bar.
-- ~~**Q-W3** How many weapon slots, and how many fire at once?~~ 1–3 mounts by hull; cycle between them; the pea shooter takes one (§5.11).
+- ~~**Q-W2** Ammo, energy, heat or just cooldowns?~~ Ammo per weapon (cannon and rapid cannon share); the shockwave has an energy bar.
+- ~~**Q-W3** How many weapon slots, and how many fire at once?~~ 1–3 mounts by hull; cycle between them; the cannon takes one (§5.11).
 - **Q-W4** Fixed forward only, or are turrets/auto-aim allowed?
 
 ### World & Missions (M)
@@ -893,3 +898,4 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-05 | HUD: no tagline, speed, spin or rock count; dev shortcuts only while the dev panel is open | |
 | 2026-12-05 | Scanner: no need to hold still, only to keep the target in the cone. Fragments last 20 s. The next step of a job is gold with a flashing arrow (a plain delivery's too). The rift's lightning strikes anything near it, shots and missiles included, and has more effects. A burst of radiation when something falls into a black hole, which takes medium and large rocks sooner. "GRAVITY WELL DETECTED" and suchlike near events | See §8.3, §8.4, §9.1. Q-M9 |
 | 2026-12-05 | Shockwave uses its energy faster (60/s, was 40) and recharges slower (20/s, was 35). Its damage sparks come from random points on the face being hit. The black hole's radiation is a pulse of energy, not particles | See §6.1, §8.4 |
+| 2026-12-06 | Station screens reworked (option B of the drafts): Armoury and Repair Bay put the ship in the middle with boxes pointing at its parts; Armoury split into weapons, tools and ammo, and buying asks which hardpoint to fit it to; Job Centre is a list with the selected job's detail split into route (with a map), time limit, contract, warnings and needs. The pea shooter is renamed the **cannon** (and the rapid cannon, and cannon ammo) | See §6.1, §7.6 |

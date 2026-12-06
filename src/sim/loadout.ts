@@ -14,13 +14,13 @@ export class Loadout {
   items: Item[] = [];
   /** Item id fitted on each hardpoint (null = empty). */
   fitted: (number | null)[] = [];
-  /** Ammo by weapon, keyed by ammoKind (the rapid pea shooter draws on 'pea'). */
+  /** Ammo by weapon, keyed by ammoKind (the rapid cannon draws on 'pea'). */
   ammo: Record<WeaponKind, number> = { pea: 0, rapid: 0, missile: 0, homing: 0, shockwave: 0, tractor: 0, scanner: 0 };
   /** Index into active(): the hardpoint FIRE uses. */
   selected = 0;
   private nextId = 1;
 
-  /** A new game: one pea shooter, fitted to the first hardpoint, with the starting ammo. */
+  /** A new game: one cannon, fitted to the first hardpoint, with the starting ammo. */
   reset(hardpoints: number): void {
     this.items = [];
     this.nextId = 1;
@@ -80,6 +80,15 @@ export class Loadout {
     const i = opts.indexOf(cur);
     this.fitted[hp] = opts[(i + 1) % opts.length];
     this.selected = 0;
+  }
+
+  /** Station: fit item `id` to hardpoint `hp` (whatever was there goes back into storage). Returns what came off. */
+  fit(hp: number, id: number): Item | undefined {
+    const old = this.item(this.fitted[hp] ?? null);
+    this.fitted = this.fitted.map((f) => (f === id ? null : f));
+    this.fitted[hp] = id;
+    this.selected = 0;
+    return old;
   }
 
   /** Fitted hardpoints, in order: what TAB cycles between. */

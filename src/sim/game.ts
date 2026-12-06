@@ -781,7 +781,7 @@ export class Game {
   }
 
   // ---------- station services ----------
-  /** Armoury: price and pack size of a weapon's ammo (the rapid pea shooter's is the pea shooter's: see ammoKind). */
+  /** Armoury: price and pack size of a weapon's ammo (the rapid cannon's is the cannon's: see ammoKind). */
   ammoOffer(kind: WeaponKind): { price: number; pack: number } | null {
     const w = tuning.weapons;
     if (kind === 'pea') return { price: tuning.station.ammoPrice, pack: tuning.station.ammoPack };

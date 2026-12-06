@@ -1,4 +1,4 @@
-// Firing whatever is fitted to the hardpoints (DESIGN §6): pea shooter, rapid pea shooter, missiles,
+// Firing whatever is fitted to the hardpoints (DESIGN §6): cannon, rapid cannon, missiles,
 // homing missiles, the shockwave, and the tractor beam (equipment). TAB cycles the fitted hardpoints;
 // LEFT SHIFT switches homing targets.
 

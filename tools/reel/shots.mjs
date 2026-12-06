@@ -297,7 +297,7 @@ export const SHOTS = [
       await page.click('#dock .nav button:has-text("JOB CENTRE")');
       await page.mouse.move(960, 1060);
       await film(1.6);
-      const row = page.locator('#dock .items button').nth(pick);
+      const row = page.locator('#dock .jlist .it').nth(pick);
       const box = await row.boundingBox();
       await page.mouse.move(box.x + 60, box.y + box.height / 2, { steps: 8 });
       await film(0.5);

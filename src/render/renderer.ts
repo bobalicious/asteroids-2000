@@ -387,7 +387,7 @@ export class Renderer {
       this.stroke(ctx, this.bodyPts(s, d.shape, d.angle, 0.4 + 0.6 * f), true, f > 0.5 ? PALETTE.rock : '#ff7a1a', 1.8, Math.min(1, f * 2));
     }
 
-    // Bullets: short bright streaks (the rapid pea shooter's are thinner and greener).
+    // Bullets: short bright streaks (the rapid cannon's are thinner and greener).
     for (const b of game.bullets) {
       const p = this.toScreen(game, b.pos);
       if (!this.onScreen(p, 0)) continue;

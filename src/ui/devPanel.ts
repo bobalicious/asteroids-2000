@@ -66,7 +66,7 @@ export class DevPanel {
 
     // Weapons: every number in tuning.weapons, one sub-folder per weapon.
     const wf = this.gui.addFolder('Weapons').close();
-    wf.add(t.weapons, 'peaPrice', 0, 1000, 5).name('Pea shooter price');
+    wf.add(t.weapons, 'peaPrice', 0, 1000, 5).name('Cannon price');
     for (const [name, cfg] of Object.entries(t.weapons)) {
       if (typeof cfg !== 'object') continue;
       const sub = wf.addFolder(name).close();
@@ -95,7 +95,7 @@ export class DevPanel {
     a.add(t.asteroids, 'hpLarge', 1, 20, 1).name('Hits: large');
     a.add(t.asteroids, 'hpMedium', 1, 20, 1).name('Hits: medium');
     a.add(t.asteroids, 'hpSmall', 1, 20, 1).name('Hits: small');
-    a.add(t.gun, 'damage', 0.5, 10, 0.5).name('Pea shooter damage');
+    a.add(t.gun, 'damage', 0.5, 10, 0.5).name('Cannon damage');
     a.add({ regen: () => this.game.resetWorld() }, 'regen').name('Restart field');
 
     const fr = this.gui.addFolder('Fragments').close();
