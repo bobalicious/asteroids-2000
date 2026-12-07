@@ -20,7 +20,7 @@ const SHIELD_HITS = (st, times, arc) => {
 export const SHOTS = [
   {
     id: '01',
-    title: 'Undock: zoom out from the docked ship, reverse out, title (Standard)',
+    title: 'Undock: zoom out, reverse out, hit by a rock, back under control, shoot it, title (Standard)',
     async run(page, film, pre) {
       await ctl(page, (hits) => {
         R.reset(2, ['pea']);
@@ -32,8 +32,11 @@ export const SHOTS = [
         R.view(260);
         R.ui.hideHud = true;
         R.snap();
-        let t = 0, heading = null, lastLook = 0, nextShot = 0, targets = null;
+        const s = R.g.ship;
         const out = Math.atan2(st.portDir.y, st.portDir.x);
+        const side = { x: -st.portDir.y, y: st.portDir.x };
+        let t = 0, nextShot = 0, hit = null, rock = null, shield0 = 0, clearAt = null, heading = null;
+        const state = (window.__s1 = { hitAt: null, rockGone: null });
         window.__ctl = (dt) => {
           t += dt;
           // Zoom out from the ship into the game's view, and the HUD comes up as it arrives.
@@ -41,38 +44,56 @@ export const SHOTS = [
           R.view(260 + (1250 - 260) * (1 - Math.pow(1 - z, 3)));
           if (t > 2.9) R.ui.hideHud = false;
           if (t > 1.0 && R.g.docked) R.g.undock();
-          if (t > 1.0 && t < 3.4) R.hold('KeyS', true); // back out of the port
-          else if (t >= 3.4) {
-            R.hold('KeyS', false);
-            // Burn away, looking for the clear way through every second, and settle at a cruise.
-            if (heading === null) heading = R.clearHeading(out, 1.9, [out + Math.PI]);
-            else if (t - lastLook > 1 && !targets) heading = R.clearHeading(heading, 0.5);
-            // Small rocks ahead on its line (off screen as they're placed, drifting in), for the shots to hit: they burst into shrapnel.
-            if (!targets) {
-              const c = Math.cos(heading), sn = Math.sin(heading), s = R.g.ship;
-              targets = [[1350, 12], [1650, -18], [1950, 15], [2250, -10]].map(([d, v]) =>
-                R.rock(2, { x: s.pos.x + c * d - sn * v, y: s.pos.y + sn * d + c * v }, { x: -c * 40, y: -sn * 40 }, 0.6));
-            }
-            if (t - lastLook > 1) lastLook = t;
-            const v = { x: Math.cos(heading) * 380, y: Math.sin(heading) * 380 };
-            // Once firing, the nose stays on the nearest target still there (the course holds on the thrusters).
-            const left = targets.filter((a) => R.g.asteroids.includes(a));
-            const near = t > 4.0 && left.sort((a, b) => R.dist(R.g.ship.pos, a.pos) - R.dist(R.g.ship.pos, b.pos))[0];
-            if (near) {
-              R.aim(R.angleTo(near.pos));
-              R.translate(v);
-            } else R.chase(v);
-            // Once it's moving, it opens fire.
-            if (t > 4.2 && t > nextShot) {
+          // A medium rock comes in from the side, off screen, on course for where the ship will be as it backs out
+          // (its course trimmed while it's still off screen).
+          if (t > 1.4 && !rock) {
+            rock = R.rock(1, { x: s.pos.x + side.x * 1300 + st.portDir.x * 200, y: s.pos.y + side.y * 1300 + st.portDir.y * 200 }, { x: 0, y: 0 }, 0.8);
+            shield0 = s.shield;
+          }
+          if (rock && !hit && t < 3.1) {
+            const d = R.d(rock.pos, s.pos);
+            const T = Math.max(0.3, 3.75 - t);
+            const aimAt = { x: d.x + s.vel.x * T, y: d.y + s.vel.y * T };
+            rock.vel = { x: aimAt.x / T, y: aimAt.y / T };
+          }
+          if (rock && !hit && s.shield < shield0 - 0.5) {
+            hit = state.hitAt = t;
+            // Whatever hit it (the nearest rock) is the one to shoot; if that wasn't ours, ours is still far off: gone.
+            const nearest = R.g.asteroids.slice().sort((a, b) => R.dist(s.pos, a.pos) - R.dist(s.pos, b.pos))[0];
+            if (nearest !== rock && R.dist(s.pos, rock.pos) > 700) R.g.asteroids = R.g.asteroids.filter((a) => a !== rock);
+            rock = nearest;
+          }
+          if (!hit) {
+            if (t > 1.0) R.hold('KeyS', t < 3.4); // back out of the port
+            return;
+          }
+          // Knocked about: kill the spin and the drift, nose round on to the rock, then shoot it to pieces.
+          R.hold('KeyS', false);
+          const alive = R.g.asteroids.includes(rock);
+          if (!alive && state.rockGone === null) state.rockGone = t;
+          const near = R.g.asteroids.filter((a) => R.dist(a.pos, s.pos) < 650).sort((a, b) => R.dist(s.pos, a.pos) - R.dist(s.pos, b.pos));
+          const target = alive ? rock : state.rockGone !== null && t - state.rockGone < 0.9 ? near[0] : null;
+          if (target) {
+            const off = R.aim(R.angleTo(target.pos));
+            R.translate({ x: 0, y: 0 });
+            if (t - hit > 0.9 && off < 0.15 && Math.abs(s.angVel) < 1 && t > nextShot) {
               R.tap('Space');
-              nextShot = t + 0.28;
+              nextShot = t + 0.26;
             }
+          } else {
+            // Then away, burning out past the rocks.
+            if (heading === null) heading = R.clearHeading(out, 1.9, [out + Math.PI]);
+            R.chase({ x: Math.cos(heading) * 380, y: Math.sin(heading) * 380 });
           }
         };
       }, SHIELD_HITS.toString());
-      await film(5.2);
+      // Until the rock is in pieces (a little after), then the title.
+      await film(4);
+      for (let i = 0; i < 60 && !(await page.evaluate(() => window.__s1.rockGone !== null)); i++) await film(0.1);
+      await film(0.6);
       await ctl(page, () => R.say('DELTA-V', 'info', 2.6));
-      await film(4.8);
+      await film(4);
+      console.log('    hit at:', await page.evaluate(() => JSON.stringify(window.__s1)));
       await ctl(page, () => (document.getElementById('dock').style.visibility = ''));
     },
   },
@@ -268,7 +289,7 @@ export const SHOTS = [
   },
   {
     id: '07-08',
-    title: 'Docking: sliding in sideways on the jets, then the Job Centre (Hulk)',
+    title: 'Docking: sliding in sideways on the jets, then the Armoury (buy and fit a missile launcher) and the Job Centre (Hulk)',
     async run(page, film, pre) {
       await ctl(page, () => {
         R.reset(5, ['pea']);
@@ -301,30 +322,50 @@ export const SHOTS = [
       for (let i = 0; i < 100 && !(await page.evaluate(() => R.g.docked)); i++) await film(0.1); // 10. docking
       console.log('    docked:', await page.evaluate(() => R.g.docked));
       await film(0.3);
-      // 11. the board: a mix (a heavy package, a capture, a scan, a volatile job, one with a fine), of which this
-      // ship can take just one. That's the one picked.
+      // The board: a mix (a heavy package, a capture, a scan, a volatile job, one with a fine), of which this ship can
+      // take just one, a couple of rows down. That's the one taken.
       const pick = await ctl(page, () => {
         const ms = R.g.missions;
         const st = R.g.station;
-        for (let i = 0; i < 5000; i++) {
+        for (let i = 0; i < 20000; i++) {
           ms.refreshBoard(st);
           const b = ms.board(st);
           const has = (f) => b.some(f);
           const open = b.filter((j) => !ms.blocker(j));
-          if (open.length === 1 && has((j) => j.cargo === 'heavy') && has((j) => j.kind === 'capture') && has((j) => j.kind === 'scan') && has((j) => j.traits.some((t) => t.kind === 'volatile')) && has((j) => j.traits.some((t) => t.onExpire === 'fine'))) return b.indexOf(open[0]);
+          if (open.length === 1 && b.indexOf(open[0]) >= 2 && has((j) => j.cargo === 'heavy') && has((j) => j.kind === 'capture') && has((j) => j.kind === 'scan') && has((j) => j.traits.some((t) => t.kind === 'volatile')) && has((j) => j.traits.some((t) => t.onExpire === 'fine'))) return b.indexOf(open[0]);
         }
         return -1;
       });
       console.log('    available job at:', pick);
-      await page.click('#dock .nav button:has-text("JOB CENTRE")');
       await page.mouse.move(960, 1060);
-      await film(1.6);
-      const row = page.locator('#dock .jlist .it').nth(pick);
-      const box = await row.boundingBox();
-      await page.mouse.move(box.x + 60, box.y + box.height / 2, { steps: 8 });
-      await film(0.5);
-      await row.click();
-      await film(2);
+      // Played on the keyboard, at a player's pace: a key, a look, the next.
+      const sel = () => page.evaluate(() => [...document.querySelectorAll('#dock .sel')].find((e) => !e.closest('.nav'))?.textContent ?? '');
+      let beat = 0;
+      const key = async (code, wait) => {
+        await page.keyboard.press(code);
+        beat++;
+        await film(wait ?? 0.38 + ((beat * 7) % 5) * 0.05);
+      };
+      // The Armoury first: a look round, then in.
+      await film(1.2);
+      await key('Enter', 0.7);
+      // Down past the hardpoints to the weapons shelf, and on to the missile launcher.
+      for (let i = 0; i < 8 && !(await sel()).includes('MISSILE LAUNCHER'); i++) await key('ArrowDown');
+      await film(0.4);
+      await key('Enter', 0.8); // bought: now which hardpoint?
+      for (let i = 0; i < 4 && !(await sel()).includes('EMPTY'); i++) await key('ArrowDown');
+      await film(0.3);
+      await key('Enter', 1.2); // fitted
+      // Back out to the sections and down to the Job Centre.
+      await key('Escape', 0.5);
+      for (let i = 0; i < 3; i++) await key('ArrowDown');
+      await film(0.3);
+      await key('Enter', 0.9);
+      // Down the board a couple of rows, reading, to the job this ship can take.
+      for (let i = 0; i < pick; i++) await key('ArrowDown', 0.6);
+      await film(0.6);
+      await key('Enter', 2);
+      console.log('    menu:', await page.evaluate(() => JSON.stringify({ fitted: R.g.loadout.fitted.map((id) => id && R.g.loadout.item(id).kind), job: !!R.g.missions.active })));
     },
   },
   {
@@ -353,12 +394,12 @@ export const SHOTS = [
           R.hold('KeyW', off < 0.6);
         };
       });
-      await film(4.5);
+      await film(5.5);
     },
   },
   {
     id: '10',
-    title: 'Rescue: closing in, GRAPPLE ATTACHED: ASTRONAUT (Corvette)',
+    title: 'Rescue: the astronaut drifting and turning, beamed in, GRAPPLE ATTACHED: ASTRONAUT, away (Corvette)',
     async run(page, film, pre) {
       await ctl(page, () => {
         R.reset(3, ['tractor']);
@@ -366,28 +407,40 @@ export const SHOTS = [
         const j = R.findJob(R.g.station, (j) => j.cargo === 'astronaut' && !j.traits.length);
         R.g.missions.accept(R.g.station, j);
         const c = R.g.cargo.forJob(j.id);
-        // Up the screen to the astronaut, braking in, then away with them.
+        // Up the screen to the astronaut, close by, drifting and turning; braking in, then beamed in, and away with them.
         const th = -1.95;
-        c.pos = R.off(p, th, 720);
-        c.vel = { x: 10, y: -7 }; // drifting a little (and turning slowly, as it spawned)
-        R.place(p, th, { x: 140 * Math.cos(th), y: 140 * Math.sin(th) });
+        const X = R.axes(p, th);
+        c.pos = X.w(430, 0);
+        c.vel = X.vec(-6, 14);
+        c.angVel = 0.7;
+        R.place(p, th, X.vec(70, 0));
+        // The field round about: rocks off to the sides, ahead and behind, drifting, clear of the line in.
+        [[-450, -420, 1], [-300, 460, 2], [-100, -620, 2], [80, 380, 1], [250, -420, 2], [420, 560, 0], [600, -380, 2], [760, 300, 2],
+         [900, -620, 1], [-620, 120, 2], [-200, 760, 2], [1050, 80, 2], [300, -800, 1], [-700, -700, 2]].forEach(([u, v, sz], i) =>
+          R.rock(sz, X.w(u, v), X.vec(((i * 37) % 30) - 15, ((i * 53) % 24) - 12), 0.25 * (i % 2 ? 1 : -1)));
         R.g.cargo.settle();
         R.snap();
-        window.__ctl = () => {
+        let t = 0;
+        window.__ctl = (dt) => {
+          t += dt;
           const s = R.g.ship;
           const d = R.d(s.pos, c.pos);
           const dist = Math.hypot(d.x, d.y);
           if (j.grappled) {
+            R.hold('Space', false);
             R.aim(th - 1.2);
             return R.chase({ x: Math.cos(th - 1.2) * 110, y: Math.sin(th - 1.2) * 110 });
           }
           R.aim(Math.atan2(d.y, d.x));
-          const want = Math.max(25, Math.min(140, (dist - 300) * 0.6));
+          const want = Math.max(0, Math.min(70, (dist - 330) * 0.6));
           R.translate({ x: (d.x / dist) * want, y: (d.y / dist) * want });
-          R.hold('Space', dist < 650);
+          R.hold('Space', t > 1.3);
         };
+        window.__job = j;
       });
-      await film(3.6);
+      await film(1.3);
+      for (let i = 0; i < 40 && !(await page.evaluate(() => window.__job.grappled)); i++) await film(0.1);
+      await film(2.2);
     },
   },
   {
@@ -408,6 +461,10 @@ export const SHOTS = [
         c.vel = X.vec(V, 0);
         c.angle = th;
         R.place(X.w(-200, 160), th - 0.5, X.vec(V + 120, -40));
+        // The field round about, moving along with the shot: rocks off to the sides and behind, clear of the chase.
+        [[-500, -480, 1], [-300, 520, 2], [0, -620, 2], [150, 480, 1], [350, -520, 2], [520, 620, 0], [700, -460, 2], [850, 440, 2],
+         [1050, -640, 1], [-700, 60, 2], [1250, 500, 2], [1400, -420, 2], [-150, -900, 1], [1000, 820, 2]].forEach(([u, v, sz], i) =>
+          R.rock(sz, X.w(u, v), X.vec(60 + ((i * 37) % 40), ((i * 53) % 24) - 12), 0.25 * (i % 2 ? 1 : -1)));
         R.g.cargo.settle();
         R.snap();
         let t = 0;
@@ -489,6 +546,10 @@ export const SHOTS = [
         s.shield = 0;
         s.hull = 1;
         R.rock(0, X.w(V * T + 40, 260 * T + 60), X.vec(0, -260), 0.5);
+        // The field round about: rocks on the far side, behind and well ahead, drifting along, clear of the ship's line.
+        [[-500, -460, 1], [-250, -700, 2], [0, -420, 2], [250, -560, 1], [520, -420, 2], [780, -620, 0], [1000, -380, 2], [-650, 380, 2],
+         [-380, 600, 1], [1050, 300, 2], [1250, 620, 2], [-850, -150, 2], [1350, -150, 1], [-150, 900, 2]].forEach(([u, v, sz], i) =>
+          R.rock(sz, X.w(u, v), X.vec(70 + ((i * 37) % 50), ((i * 53) % 24) - 12), 0.25 * (i % 2 ? 1 : -1)));
         R.snap();
         let t = 0, next = 0.2;
         window.__ctl = (dt) => {
@@ -546,7 +607,7 @@ export const SHOTS = [
   },
   {
     id: '15',
-    title: 'The black hole: scanning, rocks falling in; at 2 it collapses, then the title (Standard)',
+    title: 'The black hole: rocks orbiting and falling in, 2 s of scanning, it collapses, then the title (Standard)',
     async run(page, film, pre) {
       await ctl(page, () => {
         R.reset(2, ['scanner']);
@@ -563,8 +624,13 @@ export const SHOTS = [
           const v = Math.sqrt(k / r);
           R.rock(sz, R.off(a.pos, ang, r), { x: -Math.sin(ang) * v, y: Math.cos(ang) * v }, 0.6);
         });
+        // Some orbiting too slowly to stay up: they swing round and spiral in.
+        [[380, 3.9, 0.5, 2], [470, 2.0, 0.45, 2], [560, 5.0, 0.5, 1]].forEach(([r, ang, f, sz]) => {
+          const v = Math.sqrt(k / r) * f;
+          R.rock(sz, R.off(a.pos, ang, r), { x: -Math.sin(ang) * v, y: Math.cos(ang) * v }, 0.6);
+        });
         // And some falling in from the far side, at different times, each going in with a pulse of energy.
-        [[3.0, 620, 50, 25, 2], [3.5, 950, 70, 45, 2], [2.5, 1150, 95, -35, 1], [4.4, 1350, 105, 40, 2], [2.0, 1550, 120, 10, 1], [3.9, 1750, 125, -20, 2]].forEach(([ang, r, vin, vt, sz]) => {
+        [[3.0, 520, 40, 20, 2], [3.5, 700, 55, 35, 2], [2.5, 900, 80, -30, 1], [4.4, 1050, 90, 35, 2]].forEach(([ang, r, vin, vt, sz]) => {
           const u = { x: Math.cos(ang), y: Math.sin(ang) };
           R.rock(sz, R.off(a.pos, ang, r), { x: -u.x * vin - u.y * vt, y: -u.y * vin + u.x * vt }, 0.8);
         });
@@ -586,7 +652,11 @@ export const SHOTS = [
           const u = { x: d.x / dist, y: d.y / dist };
           const vin = s.vel.x * u.x + s.vel.y * u.y;
           const vt = -s.vel.x * u.y + s.vel.y * u.x;
-          if (R.g.weapons.scanCalled === 2 && !timer.expired) j.acceptedAt = R.g.missions.clock - timer.limit - 0.01;
+          // Two seconds into the scan (the countdown calling 3), its time runs out.
+          if (R.g.weapons.scanCalled === 3 && !timer.expired) {
+            j.acceptedAt = R.g.missions.clock - timer.limit - 0.01;
+            window.__collapse = +(R.g.time - window.__t0).toFixed(1);
+          }
           if (timer.expired) {
             // Collapsed: the scan's gone; hold off on the jets.
             R.hold(['Space', 'KeyS', 'KeyE', 'KeyQ', 'KeyW'], false);
@@ -594,7 +664,7 @@ export const SHOTS = [
             R.translate({ x: 0, y: 0 });
           } else if (!j.scanned) {
             R.aim(Math.atan2(d.y, d.x));
-            R.hold('Space', t > 2.4);
+            R.hold('Space', t > 2.2);
             // Feather reverse: creep in towards the core while the scan runs, then hold; drift sideways on the jets,
             // all under the scanner's 20 wu/s.
             const want = dist > 620 ? 11 : 0;
@@ -622,6 +692,7 @@ export const SHOTS = [
         R.say('DELTA-V', 'info', 3.4);
       });
       await film(4.2);
+      console.log('    collapse at:', await page.evaluate(() => window.__collapse));
       console.log('    swallowed at:', await page.evaluate(() => window.__flashes.map((t) => (t - window.__t0).toFixed(1)).join(' ')));
       console.log('    black hole:', await page.evaluate(() => JSON.stringify({ scanned: R.g.missions.active?.scanned, alive: R.g.ship.alive, rocks: R.g.asteroids.length, log: window.__bh.filter((_, i) => i % 4 === 0) })));
     },
