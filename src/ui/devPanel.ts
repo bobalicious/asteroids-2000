@@ -3,6 +3,8 @@
 import GUI from 'lil-gui';
 import type { Game } from '../sim/game';
 import { TUNING_DEFAULTS, tuning } from '../sim/tuning';
+import { ACHIEVEMENTS, ACHIEVEMENT_IDS } from '../data/achievements';
+import { REP_KINDS } from '../data/reputation';
 
 const STORAGE_KEY = 'asteroids-2000.tuning';
 
@@ -136,6 +138,25 @@ export class DevPanel {
     mi.add(t.missions, 'heavyWarn', 0, 1, 0.01).name('Heavy warning below accel share');
     mi.add(t.missions, 'captureMin', 500, 15000, 100).name('Capture: min distance');
     mi.add(t.missions, 'captureMax', 500, 15000, 100).name('Capture: max distance');
+
+    const rp = this.gui.addFolder('Reputation & achievements').close();
+    rp.add(t.missions, 'repPerRisk', 0, 0.5, 0.005).name('Rep per risk (creds)');
+    rp.add(t.missions, 'repMin', 0, 50, 1).name('Rep for a job: min');
+    rp.add(t.missions, 'repMax', 5, 200, 1).name('Rep for a job: max');
+    rp.add(t.missions, 'repTimed', 1, 3, 0.05).name('Risk × timed');
+    rp.add(t.missions, 'repFail', 0, 1, 0.05).name('Failing loses (share)');
+    rp.add(t.missions, 'repOpen', 0, 50, 1).name('Needs none up to rep');
+    rp.add(t.missions, 'repNeed', 0, 40, 0.5).name('Needs × (rep − that)');
+    rp.add(t.missions, 'repMatch', 1, 10, 0.5).name('Needs: own kind counts ×');
+    rp.add(t.missions, 'repEscape', 0, 100, 1).name('Escape pod loses');
+    rp.add(t.missions, 'repRock', 0, 10, 0.5).name('Rep per rock');
+    for (const k of REP_KINDS) rp.add(this.game.rep.values, k, 0, 1000, 1).name(`Rep now: ${k}`).listen();
+    // Grant one: pick it, then press grant (it unlocks as if earned, with its pop-up).
+    const grant = { pick: ACHIEVEMENT_IDS[0], grant: () => this.game.achievements.unlock(grant.pick) };
+    rp.add(grant, 'pick', Object.fromEntries(ACHIEVEMENT_IDS.map((id) => [ACHIEVEMENTS[id].name, id]))).name('Achievement');
+    rp.add(grant, 'grant').name('Grant that achievement');
+    rp.add({ reset: () => this.game.achievements.devReset() }, 'reset').name('Forget all achievements');
+    rp.add({ show: () => this.game.achievements.unlocked.push(...ACHIEVEMENT_IDS) }, 'show').name('Show every pop-up');
 
     const an = this.gui.addFolder('Scan targets').close();
     an.add(t.anomalies, 'blackholePull', 0, 200, 1).name('Black hole pull @1200');

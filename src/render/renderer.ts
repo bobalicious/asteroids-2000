@@ -14,6 +14,7 @@ import type { StrokeRole } from '../sim/stationParts';
 import type { Anomaly } from '../sim/anomalies';
 import type { Cargo } from '../sim/cargo';
 import { tuning } from '../sim/tuning';
+import { REPS, REP_KINDS } from '../data/reputation';
 
 export const PALETTE: Record<ColorRole, string> & Record<string, string> = {
   hull: '#39f6ff',
@@ -411,9 +412,11 @@ export class Renderer {
       const p = this.toScreen(game, b.pos);
       if (!this.onScreen(p, 0)) continue;
       const rapid = b.kind === 'rapid';
-      const tail = add(p, scale(b.vel, (rapid ? -0.012 : -0.018) * this.zoom));
-      this.stroke(ctx, [p, tail], false, '#ffffff', rapid ? 1.5 : 2.2);
-      this.stroke(ctx, [p, tail], false, rapid ? '#46ff9a' : PALETTE.hull, rapid ? 3 : 4, 0.35);
+      // Near the end of its range it dims and shortens, then fizzles out (Game.fizzle).
+      const end = Math.min(1, b.life / 0.18);
+      const tail = add(p, scale(b.vel, (rapid ? -0.012 : -0.018) * this.zoom * (0.3 + 0.7 * end)));
+      this.stroke(ctx, [p, tail], false, '#ffffff', rapid ? 1.5 : 2.2, 0.35 + 0.65 * end);
+      this.stroke(ctx, [p, tail], false, rapid ? '#46ff9a' : PALETTE.hull, rapid ? 3 : 4, 0.35 * end);
     }
 
     this.drawAnomalies(game);
@@ -540,6 +543,9 @@ export class Renderer {
     // Guide lights that run towards each docking port. The port in use shows whether you're slow enough; the others idle.
     const ship = game.ship;
     const ready = docked || autoDocking || (here && len(ship.vel) < tuning.station.dockSpeed);
+    // Coming in too fast (the collision warning): every landing light pulses bright red, all together.
+    const danger = here ? game.approachWarning : 0;
+    const redPulse = 0.5 + 0.5 * Math.sin(game.time * 9);
     st.layout.ports.forEach((port, pi) => {
       const live = here && pi === st.port;
       const light = !live ? '#ffb020' : docked || autoDocking ? '#39f6ff' : ready ? '#40ff70' : '#ffb020';
@@ -548,10 +554,18 @@ export class Renderer {
         const on = live ? docked || Math.floor(game.time * 6) % 4 === 3 - k : Math.floor(game.time * 2) % 4 === 3 - k;
         for (const y of [-24, 24]) {
           const p = Q(30 + k * 28, y);
-          ctx.globalAlpha = on ? (live ? 1 : 0.5) : live ? 0.25 : 0.12;
-          ctx.fillStyle = light;
           const sz = 3 * this.dpr;
+          ctx.globalAlpha = (on ? (live ? 1 : 0.5) : live ? 0.25 : 0.12) * (1 - danger);
+          ctx.fillStyle = light;
           ctx.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz);
+          if (danger > 0.01) {
+            const rs = sz * (1.6 + 0.8 * redPulse);
+            ctx.globalAlpha = danger * (0.35 + 0.65 * redPulse);
+            ctx.fillStyle = '#ff2a3a';
+            ctx.fillRect(p.x - rs / 2, p.y - rs / 2, rs, rs);
+            ctx.globalAlpha = danger * 0.25 * redPulse;
+            ctx.fillRect(p.x - rs * 1.5, p.y - rs * 1.5, rs * 3, rs * 3);
+          }
         }
       }
     });
@@ -1148,40 +1162,75 @@ export class Renderer {
 
   /**
    * "Approach slowly": heading for the station's shield too fast to get through. Same ethos as the
-   * alerts: a big, faint, pulsing emblem behind the play field, no text. Chevrons stacked in a line
-   * point away from the station (back off), lighting in sequence, and taper as they go.
+   * alerts: faint behind the play field, fading in and out with the danger. One justified block, every
+   * line exactly the same width (by the letters' own edges): a band of hazard stripes running sideways,
+   * DANGER, STATION COLLISION WARNING, another band. No outlines. The whole thing pulses.
    */
   private drawApproachWarning(game: Game): void {
     const k = game.approachWarning;
     if (k <= 0.01 || !game.ship.alive) return;
-    const { ctx, W, H } = this;
-    const away = game.space.delta(game.station.pos, game.ship.pos);
-    const ang = Math.atan2(away.y, away.x);
-    const R = Math.min(W, H) * 0.42;
-    const color = '#ff4fd0';
-    const n = 5;
-    const sweep = (game.time * 2.5) % 1; // lights run outward, away from the station
+    const { ctx, W, H, dpr } = this;
+    const color = '#ff2a3a';
+    const pulse = 0.5 + 0.5 * Math.sin(game.time * 9);
+    const a = k * (0.1 + 0.08 * pulse);
+    // A line of text sized so its letters span exactly `width`: its font size, and its ink's left edge, top and bottom.
+    const fit = (text: string, width: number) => {
+      ctx.font = `bold 100px ${FONT}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic'; // as drawn (ascent and descent are measured from the baseline)
+      const m = ctx.measureText(text);
+      const f = width / Math.max(1, m.actualBoundingBoxLeft + m.actualBoundingBoxRight);
+      return { size: 100 * f, left: m.actualBoundingBoxLeft * f, up: m.actualBoundingBoxAscent * f, down: m.actualBoundingBoxDescent * f };
+    };
+    // About 40% of the screen across (narrower if DANGER would be too tall).
+    let w = W * 0.4;
+    const tall = fit('DANGER', w);
+    if (tall.up + tall.down > H * 0.13) w *= (H * 0.13) / (tall.up + tall.down);
+    const big = fit('DANGER', w);
+    const small = fit('STATION COLLISION WARNING', w);
+    const bigH = big.up + big.down;
+    const smallH = small.up + small.down;
+    const bandH = Math.max(8 * dpr, bigH * 0.16);
+    const gap = bigH * 0.22;
+    const total = bandH + gap + bigH + gap * 1.6 + smallH + gap + bandH;
+    let y = -total / 2;
+    const top = y;
+    const bigTop = (y += bandH + gap);
+    const smallTop = (y += bigH + gap * 1.6);
+    const bottom = (y += smallH + gap);
+
     ctx.save();
     ctx.translate(W / 2, H / 2);
-    ctx.rotate(ang);
-    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
     ctx.shadowColor = color;
-    ctx.shadowBlur = 30 * this.dpr;
-    ctx.lineJoin = 'miter';
-    ctx.lineCap = 'butt';
-    for (let i = 0; i < n; i++) {
-      const f = 1 - i / n; // 1 nearest the station side, shrinking outwards
-      const x = -R * 0.75 + (R * 1.5 * i) / (n - 1);
-      const h = R * (0.22 + 0.3 * f);
-      const w = h * 0.55;
-      const lit = 1 - Math.min(1, Math.abs(((i / n - sweep + 1.5) % 1) - 0.5) * 4);
-      ctx.globalAlpha = k * (0.06 + 0.06 * Math.max(0, lit) + 0.04 * (0.5 + 0.5 * Math.sin(game.time * 14)));
-      ctx.lineWidth = R * 0.07 * (0.35 + 0.65 * f);
+    ctx.shadowBlur = 30 * dpr;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.globalAlpha = a;
+    ctx.font = `bold ${big.size}px ${FONT}`;
+    ctx.fillText('DANGER', -w / 2 + big.left, bigTop + big.up);
+    ctx.globalAlpha = a * 1.2;
+    ctx.font = `bold ${small.size}px ${FONT}`;
+    ctx.fillText('STATION COLLISION WARNING', -w / 2 + small.left, smallTop + small.up);
+    // Hazard stripes, clipped to the block's width.
+    const step = bandH * 1.6;
+    const run = (game.time * 3 * step) % (step * 2);
+    ctx.globalAlpha = a * 0.9;
+    for (const by of [top, bottom]) {
+      ctx.save();
       ctx.beginPath();
-      ctx.moveTo(x - w / 2, -h / 2);
-      ctx.lineTo(x + w / 2, 0);
-      ctx.lineTo(x - w / 2, h / 2);
-      ctx.stroke();
+      ctx.rect(-w / 2, by, w, bandH);
+      ctx.clip();
+      for (let x = -w / 2 - step * 2 + run; x < w / 2 + step; x += step * 2) {
+        ctx.beginPath();
+        ctx.moveTo(x, by + bandH);
+        ctx.lineTo(x + step, by + bandH);
+        ctx.lineTo(x + step + bandH, by);
+        ctx.lineTo(x + bandH, by);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
     }
     ctx.restore();
   }
@@ -1357,6 +1406,8 @@ export class Renderer {
     if (!ui.hideTitle) this.text('DELTA-V', pad, y, PALETTE.hud, 18);
     y += lh * 1.3;
     line(`CREDS  ${fmt(game.credits)}`, PALETTE.gold);
+    // Dev: the hidden reputation scores.
+    if (ui.devOpen) line(`REP    ${REP_KINDS.map((k) => `${REPS[k].short} ${Math.round(game.rep.of(k))}`).join('  ')}  (DEV)`, PALETTE.hudDim);
     // The job you hold: what, where to, how far, and its countdown if it has one.
     const ms = game.missions;
     const job = ms.active;
@@ -1488,6 +1539,7 @@ export class Renderer {
         'R           RELEASE GRAPPLE',
         ...(ui.dev ? ['`           DEV PANEL: TUNING'] : []),
         ...(ui.devOpen ? ['Z           ZERO MOTION (DEV)', 'T           TELEPORT TO STATION (DEV)', 'C           +100 CREDS (DEV)', 'X           DESTROY A RANDOM ENGINE (DEV)'] : []),
+        'ESC / P     PAUSE (ACHIEVEMENTS)',
         'H           HIDE HELP',
       ];
       help.forEach((h, i) => this.text(h, pad, hy - (help.length - i) * lh, PALETTE.hudDim, 12));

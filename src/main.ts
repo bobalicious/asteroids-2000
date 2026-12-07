@@ -4,6 +4,8 @@ import { Renderer, type UiState } from './render/renderer';
 import { Game } from './sim/game';
 import { tuning } from './sim/tuning';
 import { DockMenu } from './ui/dockMenu';
+import { AchievementToasts } from './ui/achievementToast';
+import { PauseMenu } from './ui/pauseMenu';
 
 const STEP = 1 / 120; // fixed simulation timestep
 
@@ -46,6 +48,14 @@ restart.addEventListener('click', () => {
 canvas.focus();
 
 const dockMenu = new DockMenu(game, () => canvas.focus());
+const toasts = new AchievementToasts(game);
+// ESC or P in flight: the game stops until you resume (not while docked: ESC is the station menu's).
+const pause = new PauseMenu(
+  game,
+  () => !game.docked && !game.gameOver,
+  () => input.clear(),
+  () => canvas.focus(),
+);
 const fade = document.getElementById('fade') as HTMLDivElement;
 
 let last = performance.now();
@@ -53,15 +63,18 @@ let acc = 0;
 function frame(now: number): void {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  acc += dt;
+  // Paused: nothing moves (drawn with no time passing).
+  acc = pause.open ? 0 : acc + dt;
   while (acc >= STEP) {
     game.step(STEP, input);
     input.endStep();
     acc -= STEP;
   }
   ui.devOpen = !!panel?.isOpen;
-  renderer.render(game, dt, ui);
+  game.devView = ui.devOpen;
+  renderer.render(game, pause.open ? 0 : dt, ui);
   dockMenu.update();
+  toasts.update(dt);
   fade.style.opacity = String(game.fade);
   if (game.gameOver && restart.hidden) {
     restart.hidden = false;

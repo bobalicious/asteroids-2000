@@ -6,6 +6,8 @@ import { Space } from '../core/space';
 import { type V, add, clamp, cross, dot, len, norm, rotate, scale, sub, vec } from '../core/vec';
 import { type Body, boundingRadius, worldVerts } from './body';
 import { updateFlight } from './flight';
+import { Reputation } from './reputation';
+import { Achievements } from './achievements';
 import { MINERALS, type MineralType, mineralShape } from '../data/minerals';
 import { HULLS, STARTER_HULL } from '../data/hulls';
 import { WEAPONS, type WeaponKind } from '../data/weapons';
@@ -149,6 +151,12 @@ function makeAsteroid(pos: V, size: RockSize, vel: V): Asteroid {
 export class Game {
   space: Space;
   ship = new Ship();
+  /** Hidden reputation scores (DESIGN §8.6): a new game starts again from nothing. */
+  rep = new Reputation();
+  /** Kept across games (in the browser). */
+  achievements = new Achievements(this);
+  /** Dev: the dev panel is open (reputation and job numbers shown). */
+  devView = false;
   asteroids: Asteroid[] = [];
   bullets: Bullet[] = [];
   particles: Particle[] = [];
@@ -268,6 +276,7 @@ export class Game {
     this.pickups = [];
     this.lossAlerts = [];
     this.credits = 0;
+    this.rep.reset();
     this.collected = [0, 0, 0];
     this.docked = false;
     this.dockGrace = 0;
@@ -535,7 +544,13 @@ export class Game {
       b.pos.x += b.vel.x * dt;
       b.pos.y += b.vel.y * dt;
       this.space.wrap(b.pos);
-      let hit = b.life <= 0 || this.projectileBlocked(before, b.pos) !== null;
+      if (b.life <= 0) {
+        // Out of range: it visibly ends, in a small fizzle of sparks carried on a little way.
+        this.fizzle(b);
+        bs.splice(i, 1);
+        continue;
+      }
+      let hit = this.projectileBlocked(before, b.pos) !== null;
       if (!hit) {
         for (const a of this.asteroids) {
           if (!this.pointInBody(a, b.pos)) continue;
@@ -579,6 +594,8 @@ export class Game {
   private destroyAsteroid(index: number, hitVel: V): void {
     const a = this.asteroids[index];
     this.asteroids.splice(index, 1);
+    this.rep.gain(tuning.missions.repRock);
+    this.achievements.rockDestroyed();
     this.explode(a.pos, a.vel, a.radius, a.size);
     if (Math.random() < tuning.fragments.dropChance) this.dropFragment(a.pos, a.vel);
     this.maybeRespawnRock();
@@ -1227,6 +1244,8 @@ export class Game {
     };
     this.podPuff(this.escape, 22);
     this.pushAlert('ESCAPE POD LAUNCHED', 'info', 2.4);
+    // Losing the ship costs you reputation, on a job or not.
+    this.rep.lose(tuning.missions.repEscape);
     // Nothing goes with you: the job is over.
     this.missions.shipLost();
   }
@@ -1337,6 +1356,24 @@ export class Game {
   }
 
   // ---------- particles ----------
+  /** A shot at the end of its range: a few slow sparks carried on along its way, fading fast. */
+  private fizzle(b: Bullet): void {
+    const color = b.kind === 'rapid' ? '#46ff9a' : '#ffffff';
+    for (let i = 0; i < 5; i++) {
+      const life = rand(0.15, 0.35);
+      this.particles.push({
+        pos: vec(b.pos.x, b.pos.y),
+        vel: add(scale(b.vel, rand(0.05, 0.2)), rotate(vec(rand(20, 70), 0), rand(0, Math.PI * 2))),
+        life,
+        maxLife: life,
+        color: i % 2 ? color : '#ffffff',
+        streak: 0,
+        size: rand(0.5, 0.9),
+        burn: false,
+      });
+    }
+  }
+
   burst(at: V, count: number, speed: number, colors: string[], size = 1, burn = false): void {
     count = Math.round(count * tuning.visual.explosionParticles);
     for (let i = 0; i < count; i++) {

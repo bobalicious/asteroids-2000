@@ -10,9 +10,10 @@
 //   Multiple stops: `stops` is already a list, delivered in order (the board only makes one-stop jobs for now).
 // You hold one job at a time.
 
-import { type V, add, fromAngle, len } from '../core/vec';
+import { type V, add, clamp, fromAngle, len } from '../core/vec';
 import { CAPTURE_KINDS, CARGO, type CargoType, type TowKind } from '../data/cargo';
 import { SCAN_KINDS, SCANS, type ScanKind } from '../data/anomalies';
+import { JOB_REP } from '../data/reputation';
 import type { Cargo } from './cargo';
 import type { Game } from './game';
 import type { Station } from './station';
@@ -68,6 +69,10 @@ export interface Job {
   pay: number;
   /** Total distance of the route (wu). */
   distance: number;
+  /** Reputation for doing it (general, and its kind's: JOB_REP); failing it loses a share (DESIGN §8.6). */
+  rep: number;
+  /** Reputation (of its kind) needed to be offered it. */
+  minRep: number;
   /** Job clock (Missions.clock) when it was accepted. */
   acceptedAt: number;
 }
@@ -268,19 +273,24 @@ export class Missions {
 
   refreshBoard(station: Station): void {
     const others = this.game.stations.filter((s) => s !== station);
-    const pick = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
     const jobs: Job[] = [];
-    for (let i = 0; i < m().boardSize && others.length; i++) {
-      const r = Math.random();
-      if (r < m().smallChance) jobs.push(this.makeJob('deliver', 'small', station, [pick(others)]));
-      else if (r < m().smallChance + m().heavyChance) jobs.push(this.makeJob('deliver', 'heavy', station, [pick(others)]));
-      else if (r < m().smallChance + m().heavyChance + m().scanChance) {
-        const kind = pickScan();
-        const gravity = kind === 'blackhole' || kind === 'antigrav';
-        jobs.push(this.makeJob('scan', 'data', station, [pick(this.game.stations)], this.pickupNear(station, gravity ? tuning.anomalies.gravityReach : 0), kind));
-      } else jobs.push(this.makeJob('capture', pick(CAPTURE_KINDS), station, [pick(this.game.stations)], this.pickupNear(station)));
-    }
+    // Jobs you haven't the reputation for are on the board too, locked (see blocker).
+    for (let i = 0; i < m().boardSize && others.length; i++) jobs.push(this.rollJob(station, others));
     this.boards.set(station.id, jobs);
+  }
+
+  /** A random job from `station` (any reputation). */
+  private rollJob(station: Station, others: Station[]): Job {
+    const pick = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
+    const r = Math.random();
+    if (r < m().smallChance) return this.makeJob('deliver', 'small', station, [pick(others)]);
+    if (r < m().smallChance + m().heavyChance) return this.makeJob('deliver', 'heavy', station, [pick(others)]);
+    if (r < m().smallChance + m().heavyChance + m().scanChance) {
+      const kind = pickScan();
+      const gravity = kind === 'blackhole' || kind === 'antigrav';
+      return this.makeJob('scan', 'data', station, [pick(this.game.stations)], this.pickupNear(station, gravity ? tuning.anomalies.gravityReach : 0), kind);
+    }
+    return this.makeJob('capture', pick(CAPTURE_KINDS), station, [pick(this.game.stations)], this.pickupNear(station));
   }
 
   /** Somewhere out in the field for a capture or scan: a fair way from the station, clear of every shield (by `reach` more, for gravity). */
@@ -314,7 +324,11 @@ export class Missions {
     const traits = given ?? rollTraits(kind, cargo, distance, grab, scan);
     const base = (m().payBase + (m().payPer1000 * distance) / 1000) * (1 + CARGO[cargo].mass * m().payPerMass) * CARGO[cargo].payFactor * (scan ? SCANS[scan].payFactor : 1);
     const pay = Math.round(traits.reduce((p, t) => p * rules(t).payFactor(t), base));
-    return { id: this.nextId++, kind, from: from.id, stops: stops.map((s) => s.id), next: 0, cargo, pickup, grappled: false, scan, scanned: false, bonus: false, traits, pay, distance, acceptedAt: 0 };
+    // Risk to life: the pay without what failing would cost you (any time limit counts the same).
+    const risk = traits.reduce((r, t) => r * (t.kind === 'timed' ? m().repTimed : rules(t).payFactor(t)), base);
+    const rep = Math.round(clamp(risk * m().repPerRisk, m().repMin, m().repMax));
+    const minRep = Math.round(Math.max(0, rep - m().repOpen) * m().repNeed);
+    return { id: this.nextId++, kind, from: from.id, stops: stops.map((s) => s.id), next: 0, cargo, pickup, grappled: false, scan, scanned: false, bonus: false, traits, pay, distance, rep, minRep, acceptedAt: 0 };
   }
 
   /** "SMALL PACKAGE → HALCYON", "CAPTURE SATELLITE → TALOS" */
@@ -394,6 +408,11 @@ export class Missions {
     return { pos: st.pos, name: st.name, cargo: false };
   }
 
+  /** Your standing for this job's kind of work (what its minimum reputation is checked against). */
+  standing(job: Job): number {
+    return this.game.rep.standing(JOB_REP[job.kind], m().repMatch);
+  }
+
   /** Why the player can't take this job right now, or null if they can. */
   blocker(job: Job): string | null {
     const lo = this.game.loadout;
@@ -403,6 +422,8 @@ export class Missions {
       const why = rules(t).canTake?.(t, job, this.game);
       if (why) return why;
     }
+    // Last, so what's missing from the ship shows first. (Reputation is hidden: no numbers.)
+    if (this.standing(job) < job.minRep) return 'NEEDS MORE REPUTATION';
     return null;
   }
 
@@ -439,6 +460,7 @@ export class Missions {
   onScanned(job: Job): void {
     if (this.active !== job || job.scanned) return;
     job.scanned = true;
+    this.game.achievements.scanned(job.scan!);
     const dest = this.destination()!.name;
     const a = this.game.anomalies.forJob(job.id);
     if (a?.kind === 'artifact' && Math.random() < m().artifactBonusChance) {
@@ -462,6 +484,7 @@ export class Missions {
       this.say(`${text}: BONUS LOST`, false);
       return;
     }
+    this.failed(this.active);
     this.endJob();
     this.say(`${text}: JOB FAILED`, false);
   }
@@ -470,8 +493,14 @@ export class Missions {
   shipLost(): void {
     if (!this.active) return;
     // A scan's event stays out there for now: the pod may yet fall into the black hole (gone on waking up).
+    this.failed(this.active);
     this.endJob(true);
     this.addNotice('SHIP DESTROYED: JOB FAILED', false, 10);
+  }
+
+  /** A job failed (or given up): it costs a share of the reputation it would have earned. */
+  private failed(job: Job): void {
+    this.game.rep.lose(Math.round(job.rep * m().repFail), JOB_REP[job.kind]);
   }
 
   /** Several can be up at once; the oldest goes if there are too many. */
@@ -520,6 +549,7 @@ export class Missions {
     const job = this.active;
     if (!job) return '';
     const notes = job.traits.map((t) => rules(t).abandon?.(t, job, this.game)).filter(Boolean);
+    this.failed(job);
     this.endJob();
     const text = ['JOB ABANDONED', ...notes].join(': ');
     this.say(text, false);
@@ -528,6 +558,7 @@ export class Missions {
 
   /** Docked at `station`: deliver if it's the held job's next stop (towed cargo must be on the grapple), then refresh the board. */
   onDock(station: Station): void {
+    this.game.achievements.visited(station.id);
     const job = this.active;
     if (job && job.stops[job.next] === station.id) {
       const c = this.game.cargo.towed;
@@ -552,6 +583,8 @@ export class Missions {
           notes.push(`ARTIFACT RECOVERED ×${m().artifactBonusPay}`);
         }
         this.game.credits += pay;
+        this.game.rep.gain(job.rep, JOB_REP[job.kind]);
+        this.game.achievements.delivered(job);
         this.endJob();
         this.say(`DELIVERED${notes.length ? ` (${notes.join(', ')})` : ''}: +${pay} CREDS`, true);
       }
@@ -569,6 +602,7 @@ export class Missions {
     for (const t of job.traits) {
       const end = rules(t).update?.(t, job, this.game);
       if (end) {
+        this.failed(job);
         this.endJob();
         this.say(end.text, false, end.headline);
         return;

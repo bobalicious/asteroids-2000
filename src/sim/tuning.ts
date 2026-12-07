@@ -69,6 +69,9 @@ export const tuning = {
       /** Targets can be picked inside this cone ahead of the nose (degrees, total) and range (wu). */
       coneDeg: 30,
       range: 1800,
+      /** The lock drops once its target is outside this wider cone (degrees, total) or further than this (wu). */
+      lockOffDeg: 60,
+      lockOffRange: 2200,
       ammoPack: 4,
       ammoPrice: 40,
     },
@@ -271,7 +274,7 @@ export const tuning = {
    */
   missions: {
     /** Jobs offered on a station's board. */
-    boardSize: 4,
+    boardSize: 6,
     payBase: 30,
     payPer1000: 10,
     /** Chance a job on the board is timed. */
@@ -310,6 +313,27 @@ export const tuning = {
     /** After scanning a strange artifact: the chance of a bonus for recovering it on the grapple, and what that multiplies the pay by. */
     artifactBonusChance: 1 / 3,
     artifactBonusPay: 2,
+    /**
+     * Reputation (DESIGN §8.6). A job's risk is its risk to life, on the creds scale: pay without what
+     * failing costs (a time limit counts the same whatever happens when it runs out, × repTimed).
+     * Reputation for doing it: risk × repPerRisk, from repMin to repMax. Failing it loses repFail of that.
+     */
+    repPerRisk: 0.03,
+    repMin: 5,
+    repMax: 50,
+    repTimed: 1.2,
+    repFail: 1 / 3,
+    /**
+     * Reputation needed to take a job: (its reputation − repOpen) × repNeed, 0 at least. Checked against all your
+     * reputation added together, with the job's own kind (courier for a delivery...) counted × repMatch.
+     */
+    repOpen: 10,
+    repNeed: 12,
+    repMatch: 3,
+    /** Reputation (general) lost when the escape pod launches (the ship is lost, job or no job). */
+    repEscape: 15,
+    /** Reputation (general) for each rock destroyed. */
+    repRock: 1,
   },
   anomalies: {
     /**

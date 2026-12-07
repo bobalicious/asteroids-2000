@@ -35,9 +35,13 @@
 - One for each mission type, e.g.
   - **Nee-naw Nee-naw** - rescue an astronaut that has a time limit on them
   - **Just in time** - deliver a package to a station with less than 5 seconds to go
-  - **We're going to need a bigger boat** - deliver a package that's at least twice your ships weight
-- Visit all the stations
-- Destroy 100 rocks
+  - **We're going to need a bigger boat** - deliver a package that's at least twice  your ships weight
+  - **Rock my World** - Destroy 100 rocks
+  - **Like a Rolling Stone** - Visit all the stations
+  - **Hail thee, Halley** - Capture and deliver a Comet
+  - **Gaze into the Abyss** - Scan a black hole
+  - **Set ad-rift** - Scan a rift
+  - **Old timer** - Live for 100 minutes
 
 ## Visual design
 

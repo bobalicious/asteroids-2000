@@ -51,7 +51,7 @@ export class Weapons {
   missiles: Missile[] = [];
   waves: Wave[] = [];
   blasts: Blast[] = [];
-  /** Homing lock: taken automatically (nearest in the cone), switched with LEFT SHIFT; holds until the target is destroyed. */
+  /** Homing lock: taken automatically (nearest in the cone), switched with LEFT SHIFT; holds until the target is destroyed or leaves the lock-off cone or range. */
   lock: Asteroid | null = null;
   /** Per-hardpoint refire timers. */
   cooldown: number[] = [];
@@ -140,6 +140,7 @@ export class Weapons {
     const kind = this.selectedKind();
     if (kind === 'homing') {
       // Homing selected: always locked on the nearest thing in the cone unless the player has switched.
+      this.checkLock();
       if (!this.lock) this.lock = this.coneTargets()[0] ?? null;
       if (input.pressed('cycleTarget')) this.cycleTarget();
     }
@@ -386,6 +387,33 @@ export class Weapons {
     return this.lock;
   }
 
+  /** Is `a` inside the cone (total degrees) ahead of `from`, pointing `angle`, and within `range`? */
+  private inCone(from: V, angle: number, a: Asteroid, coneDeg: number, range: number): boolean {
+    const d = this.game.space.delta(from, a.pos);
+    const dist = len(d);
+    return dist > 1e-6 && dist <= range && dot(d, rotate(vec(1, 0), angle)) / dist >= Math.cos((coneDeg / 2) * DEG);
+  }
+
+  /** The lock holds outside the targeting cone, but drops once the target leaves the wider lock-off cone or range. */
+  private checkLock(): void {
+    const t = tuning.weapons.homing;
+    const ship = this.game.ship;
+    if (this.lock && !this.inCone(ship.pos, ship.angle, this.lock, t.lockOffDeg, t.lockOffRange)) this.lock = null;
+  }
+
+  /** A homing missile whose target is gone takes the nearest rock ahead of it (in the lock-off cone and range). */
+  private retarget(m: Missile): Asteroid | null {
+    const t = tuning.weapons.homing;
+    let best: Asteroid | null = null;
+    let bestD = Infinity;
+    for (const a of this.game.asteroids) {
+      if (!this.inCone(m.pos, m.angle, a, t.lockOffDeg, t.lockOffRange)) continue;
+      const d = len(this.game.space.delta(m.pos, a.pos));
+      if (d < bestD) [best, bestD] = [a, d];
+    }
+    return best;
+  }
+
   // ---------- simulation (always runs) ----------
   update(dt: number): void {
     // The scan target is gone (the event ended, or the job did): nothing to come back to.
@@ -427,7 +455,8 @@ export class Weapons {
       const nose = rotate(vec(1, 0), m.angle);
       if (m.kind === 'homing') {
         const h = tuning.weapons.homing;
-        if (m.target && !game.asteroids.includes(m.target)) m.target = null;
+        // Its target destroyed, it goes for the next thing ahead of it (while it still has guidance).
+        if (m.target && !game.asteroids.includes(m.target)) m.target = m.age < h.lockTime ? this.retarget(m) : null;
         const guiding = m.target && m.age < h.lockTime;
         if (guiding && m.target) {
           // Steer like a ship: turn the nose to where it needs to accelerate, and burn when it's pointing there.

@@ -4,6 +4,7 @@
 // The Armoury and the Repair Bay put the ship in the middle with a box for each part pointing at it; the
 // Job Centre lists the board on the left with the selected job in full on the right; the Shipyard is a list.
 
+import { JOB_REP, REPS } from '../data/reputation';
 import { CARGO } from '../data/cargo';
 import { SCANS } from '../data/anomalies';
 import { HULLS, type HullDef } from '../data/hulls';
@@ -595,7 +596,8 @@ export class DockMenu {
     const p = ms.parts(job);
     const held = !!it.held;
     const to = job.stops.map((id) => g.stationById(id).name).join(' → ');
-    set('.jhead', `${held ? '<span class="tag gold">YOUR JOB</span>' : ''}${kindTag(p.type)}<span class="white big grow">${p.what} → ${to}</span><span class="gold big">${job.pay} CREDS</span>`);
+    const dev = g.devView ? `<span class="small mute" style="margin-right:16px">DEV: REP +${job.rep} · NEEDS ${job.minRep} (HAVE ${Math.round(ms.standing(job))}, ${REPS[JOB_REP[job.kind]].name} ×${tuning.missions.repMatch})</span>` : '';
+    set('.jhead', `${held ? '<span class="tag gold">YOUR JOB</span>' : ''}${kindTag(p.type)}<span class="white big grow">${p.what} → ${to}</span>${dev}<span class="gold big">${job.pay} CREDS</span>`);
     // Route: each step, ticked off once done (for the job you hold).
     const from = g.stationById(job.from);
     const steps: [string, boolean][] = [];
@@ -624,7 +626,10 @@ export class DockMenu {
       : `<div class="small mute">NO FINE.${p.time ? (p.lateFails ? ' OUT OF TIME: NO PAY.' : ` LATE: ${p.ifLate}.`) : ''}</div>`;
     const warns = p.warnings.length ? p.warnings.map((x) => `<div class="small amber" style="margin-bottom:5px">⚠ ${x.text}${x.detail ? `<span class="mute"> · ${x.detail}</span>` : ''}</div>`).join('') : '<span class="small mute">NONE</span>';
     const blocked = ms.blocker(job);
-    const needs = p.needs ? `<div class="small ${!held && blocked?.includes(p.needs) ? 'red' : 'green'}">${!held && blocked?.includes(p.needs) ? `✕ ${p.needs}: NOT FITTED` : `✓ ${p.needs} FITTED`}</div>` : '<span class="small mute">NOTHING SPECIAL</span>';
+    const kit = p.needs ? `<div class="small ${!held && blocked?.includes(p.needs) ? 'red' : 'green'}">${!held && blocked?.includes(p.needs) ? `✕ ${p.needs}: NOT FITTED` : `✓ ${p.needs} FITTED`}</div>` : '';
+    // Locked: not enough reputation for it yet (the amounts are hidden).
+    const rep = !held && ms.standing(job) < job.minRep ? '<div class="small red" style="margin-top:5px">✕ MORE REPUTATION</div>' : '';
+    const needs = kit || rep ? kit + rep : '<span class="small mute">NOTHING SPECIAL</span>';
     set('.jtime', `<div class="sec">TIME LIMIT</div>${time}`);
     set('.jcontract', `<div class="sec">CONTRACT</div>${contract}`);
     set('.jwarn', `<div class="sec">WARNINGS</div>${warns}`);

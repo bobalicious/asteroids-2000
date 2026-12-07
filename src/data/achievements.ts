@@ -1,0 +1,151 @@
+// Achievements (DESIGN §8.7). Ranked like Steam's, by how rare they are: Steam works that out from how many
+// players have each one; until the game is on Steam, each has a fixed rarity here.
+// Icons: vector lines in a box from -1 to 1 (y down), drawn in the rarity's colour inside a rounded square.
+
+export type Rarity = 'common' | 'uncommon' | 'rare' | 'veryRare' | 'ultraRare';
+
+export const RARITIES: Record<Rarity, { name: string; color: string }> = {
+  common: { name: 'COMMON', color: '#c8d0e0' },
+  uncommon: { name: 'UNCOMMON', color: '#46ff9a' },
+  rare: { name: 'RARE', color: '#4aa8ff' },
+  veryRare: { name: 'VERY RARE', color: '#c070ff' },
+  ultraRare: { name: 'ULTRA RARE', color: '#ffd25a' },
+};
+
+export interface IconLine {
+  closed: boolean;
+  pts: [number, number][];
+}
+
+export interface AchievementDef {
+  name: string;
+  /** How to get it. */
+  description: string;
+  rarity: Rarity;
+  icon: IconLine[];
+}
+
+/** Points round a circle (or an arc from a0 to a1, radians). */
+const arc = (cx: number, cy: number, r: number, a0 = 0, a1 = Math.PI * 2, n = 24): [number, number][] =>
+  Array.from({ length: n + 1 }, (_, i) => {
+    const a = a0 + ((a1 - a0) * i) / n;
+    return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+  });
+const ring = (cx: number, cy: number, r: number, n = 24): IconLine => ({ closed: true, pts: arc(cx, cy, r, 0, Math.PI * 2, n).slice(0, n) });
+const line = (...pts: [number, number][]): IconLine => ({ closed: false, pts });
+const shape = (...pts: [number, number][]): IconLine => ({ closed: true, pts });
+
+export const ACHIEVEMENTS = {
+  neeNaw: {
+    name: 'NEE-NAW NEE-NAW',
+    description: 'RESCUE AN ASTRONAUT AGAINST THE CLOCK',
+    rarity: 'uncommon',
+    icon: [
+      // A helmet, its visor, and the siren's waves either side.
+      ring(0, 0.15, 0.48),
+      shape([-0.3, 0.05], [0.3, 0.05], [0.3, 0.32], [-0.3, 0.32]),
+      { closed: false, pts: arc(0, 0.15, 0.75, -Math.PI * 0.85, -Math.PI * 0.6, 6) },
+      { closed: false, pts: arc(0, 0.15, 0.75, -Math.PI * 0.4, -Math.PI * 0.15, 6) },
+      { closed: false, pts: arc(0, 0.15, 0.95, -Math.PI * 0.85, -Math.PI * 0.6, 6) },
+      { closed: false, pts: arc(0, 0.15, 0.95, -Math.PI * 0.4, -Math.PI * 0.15, 6) },
+    ],
+  },
+  justInTime: {
+    name: 'JUST IN TIME',
+    description: 'DELIVER A PACKAGE WITH LESS THAN 5 SECONDS TO GO',
+    rarity: 'rare',
+    icon: [
+      // A stopwatch, its hand a moment from the top.
+      ring(0, 0.12, 0.68, 28),
+      line([-0.14, -0.72], [0.14, -0.72]),
+      line([0, -0.72], [0, -0.56]),
+      line([0, 0.12], [-0.12, -0.42]),
+      line([0, -0.46], [0, -0.38]),
+      line([0.6, 0.12], [0.52, 0.12]),
+      line([-0.6, 0.12], [-0.52, 0.12]),
+    ],
+  },
+  biggerBoat: {
+    name: "WE'RE GOING TO NEED A BIGGER BOAT",
+    description: 'DELIVER A PACKAGE AT LEAST TWICE YOUR SHIP\'S WEIGHT',
+    rarity: 'uncommon',
+    icon: [
+      // A little ship towing a great crate.
+      shape([-0.92, -0.12], [-0.56, 0], [-0.92, 0.12], [-0.84, 0]),
+      line([-0.56, 0], [-0.12, 0]),
+      shape([-0.12, -0.62], [0.88, -0.62], [0.88, 0.62], [-0.12, 0.62]),
+      line([-0.12, -0.62], [0.88, 0.62]),
+      line([0.88, -0.62], [-0.12, 0.62]),
+    ],
+  },
+  rockMyWorld: {
+    name: 'ROCK MY WORLD',
+    description: 'DESTROY 100 ROCKS',
+    rarity: 'common',
+    icon: [
+      // A rock, cracked through, with bits flying off.
+      shape([-0.5, -0.38], [-0.08, -0.6], [0.42, -0.42], [0.58, 0.06], [0.32, 0.5], [-0.2, 0.56], [-0.58, 0.2]),
+      line([-0.08, -0.6], [0.02, -0.18], [-0.22, 0.08], [-0.06, 0.32], [-0.2, 0.56]),
+      line([0.02, -0.18], [0.3, -0.02]),
+      line([0.72, -0.62], [0.86, -0.76]),
+      line([0.8, 0.4], [0.96, 0.48]),
+      line([-0.78, -0.66], [-0.9, -0.8]),
+    ],
+  },
+  rollingStone: {
+    name: 'LIKE A ROLLING STONE',
+    description: 'VISIT ALL THE STATIONS',
+    rarity: 'uncommon',
+    icon: [
+      // Five stations round a loop, joined by the route.
+      ...[0, 1, 2, 3, 4].map((i) => {
+        const a = -Math.PI / 2 + (i * Math.PI * 2) / 5;
+        return ring(Math.cos(a) * 0.66, Math.sin(a) * 0.66, 0.16, 12);
+      }),
+      { closed: false, pts: arc(0, 0, 0.66, -Math.PI / 2 + 0.26, -Math.PI / 2 + (Math.PI * 8) / 5 - 0.26, 30) },
+    ],
+  },
+  halley: {
+    name: 'HAIL THEE, HALLEY',
+    description: 'CAPTURE AND DELIVER A COMET',
+    rarity: 'rare',
+    icon: [
+      // A comet: its head, and its tails streaming back.
+      ring(0.42, -0.42, 0.22, 16),
+      line([0.26, -0.26], [-0.86, 0.86]),
+      line([0.2, -0.36], [-0.7, 0.42]),
+      line([0.36, -0.2], [-0.42, 0.7]),
+    ],
+  },
+  abyss: {
+    name: 'GAZE INTO THE ABYSS',
+    description: 'SCAN A BLACK HOLE',
+    rarity: 'veryRare',
+    icon: [
+      // A spiral falling into the core.
+      ring(0, 0, 0.14, 12),
+      {
+        closed: false,
+        pts: Array.from({ length: 49 }, (_, i) => {
+          const t = i / 48;
+          const a = t * Math.PI * 4;
+          const r = 0.86 - 0.66 * t;
+          return [Math.cos(a) * r, Math.sin(a) * r] as [number, number];
+        }),
+      },
+    ],
+  },
+  adRift: {
+    name: 'SET AD-RIFT',
+    description: 'SCAN A RIFT',
+    rarity: 'uncommon',
+    icon: [
+      // A jagged tear, with a bolt off it.
+      shape([0.1, -0.88], [-0.18, -0.36], [0.08, -0.18], [-0.24, 0.34], [-0.04, 0.42], [-0.16, 0.9], [0.2, 0.36], [0, 0.28], [0.3, -0.22], [0.04, -0.32]),
+      line([0.3, -0.22], [0.58, -0.36], [0.5, -0.06], [0.84, -0.18]),
+    ],
+  },
+} satisfies Record<string, AchievementDef>;
+
+export type AchievementId = keyof typeof ACHIEVEMENTS;
+export const ACHIEVEMENT_IDS = Object.keys(ACHIEVEMENTS) as AchievementId[];

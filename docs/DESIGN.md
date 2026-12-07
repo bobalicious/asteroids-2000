@@ -336,7 +336,7 @@ Five weapons, plus the tools (equipment): scanner, tractor beam and escape pod. 
 | **Cannon** (starter) | One shot per press. |
 | **Rapid cannon** | A weapon in its own right: hold to fire a stream of lighter shots. **Uses the same ammo as the cannon.** |
 | **Missiles** | Powered missiles with an **area effect**. The blast **can damage you** and **knocks rocks around**. Launching **kicks the ship back** (recoil). |
-| **Homing missiles** | Targets inside a **30° cone** ahead of the nose. While selected, it **always targets the first thing in the cone**; **LEFT SHIFT** switches to the next. The cone isn't drawn, only a box on the target. The **lock holds** once the target leaves the cone. **Can't fire with no target.** Weaker than plain missiles, with a **smaller explosion**. Guidance lasts a **limited time** before they lose the lock. They fly under the **same rules as the ship**: actually powered, visibly, turning and thrusting like a ship. Recoil as for missiles. |
+| **Homing missiles** | Targets inside a **30° cone** ahead of the nose. While selected, it **always targets the first thing in the cone**; **LEFT SHIFT** switches to the next. The cone isn't drawn, only a box on the target. The **lock holds** once the target leaves the cone, **until it leaves a second, wider cone or goes out of a slightly longer range** [DECIDED 2026-12-07]. **If a missile's target is destroyed, it goes for the next thing** [DECIDED 2026-12-07]. **Can't fire with no target.** Weaker than plain missiles, with a **smaller explosion**. Guidance lasts a **limited time** before they lose the lock. They fly under the **same rules as the ship**: actually powered, visibly, turning and thrusting like a ship. Recoil as for missiles. |
 | **Shockwave** | A cone-shaped wave that shoves everything ahead away and damages it up close, drawn as **rippling, wavy** fronts. Runs on an **energy bar**, not ammo: it drains while the shockwave is on; run it dry and there's a **cooldown**; the energy **fills back up once it's switched off**. |
 | **Scanner** (equipment) | Not a weapon. Point it at a scan target and hold FIRE, keeping the target in the cone, until the scan completes. **No need to hold still** (§8.4). |
 | **Escape pod** (equipment) | Not a weapon, 500 creds. If the ship is destroyed, you eject and wake up at the nearest station in the same ship, losing what was fitted and its ammo (§5.10). |
@@ -362,6 +362,8 @@ Five weapons, plus the tools (equipment): scanner, tractor beam and escape pod. 
   - Explosions and the shockwave don't cross the station's shield. They shove fragments but don't destroy them; a direct hit still does.
   - A point-blank missile blast took a Class 2 ship's shield from 100 to 38 in testing. Damage to the ship comes from the blast's jolt, like a collision (§5.10).
   - Homing: "first in the cone" means the nearest. With nothing in the cone, it locks on to the first thing that enters it.
+  - Homing lock-off: the lock drops once the target is outside a 60° cone or beyond 2,200 wu (placeholders, PROPOSED; dev panel Weapons → homing "lockOffDeg", "lockOffRange"). A missile whose target is destroyed, while it still has guidance, takes the nearest rock ahead of it inside that same cone and range; with none, it coasts.
+  - Shots end visibly at the end of their range [DECIDED 2026-12-07]: over their last moment they dim and shorten, then fizzle out in a few sparks carried on along their way.
   - Shockwave: it's on while FIRE is held, as a stream of waves. Each wave hits a rock once.
   - The HUD lists the fitted weapons, with > on the selected one, and the ammo (or the shockwave's energy bar, red with a countdown while locked out). Messages such as NO AMMO, NO TARGET and RECHARGING show below.
   - New weapons go into storage when bought. The ship starts with one cannon fitted and 100 cannon ammo.
@@ -451,7 +453,10 @@ To be designed. Starting ideas:
 - **Shield hits:** the whole shield **pulses**, and an **electrical effect** crackles over the shield near the collision point.
 - **The ship and the shield:** the ship passes through the shield only on a **slow approach**. Come in fast and it bounces off.
 - **Approach warning [DECIDED]:** when the ship is heading towards the station too fast to get through the shield, a warning shows, in the same style as the yellow/red alerts. It shows **only** while travelling towards the station too fast.
-  - Build notes: it's a run of magenta chevrons behind the play field, pointing away from the station and tapering, with lights running along them. There's no text. It appears once the shield is within about 3 s at the current closing speed (dev panel "Too-fast warning").
+  - **[DECIDED 2026-12-07]** It reads **DANGER** over **STATION COLLISION WARNING**, fading in and out with the danger (replacing the chevrons). The station's **landing lights pulse bright red** while it shows.
+  - Made smaller [2026-12-07]: about 40% of the screen across, with STATION COLLISION WARNING larger and a clear gap below DANGER.
+  - **One justified block [DECIDED 2026-12-07]:** the stripes and both lines of text are exactly the same width (flush left and right, by the letters' own edges), stacked as a rectangle, with no outlines.
+  - Build notes: faint red text behind the play field, between two bands of hazard stripes that run sideways, the whole thing pulsing. All the landing lights on that station pulse red together, bigger and brighter than usual. It appears once the shield is within about 3 s at the current closing speed (dev panel "Too-fast warning").
 - **Docking:** come in **slowly** towards the docking port and the **station takes control of the ship and guides it in** [DECIDED].
   - **[DECIDED]** It only takes control when the **ship's nose and the docking port are within a 60° arc** of each other, i.e. the nose points within 30° either side of the port (dev panel "Auto-dock nose arc").
   - **Redocking [DECIDED]:** after undocking there's a **5 second grace** before a station will take the ship in again.
@@ -571,7 +576,7 @@ Open questions for these are Q-M5 to Q-M8.
   - **The next thing to do [DECIDED]:** on a job with more than one step (grapple it then dock, scan it then dock), the **next** thing you have to go to is shown in **yellow (gold)**, with its edge arrow **flashing**: the cargo or scan target first, then the station. The same goes for a plain delivery's station arrow. The other markers keep their own colours (a destination that isn't next yet is pink, still marked DELIVER). The job line's distance and the radar mark follow the same rule.
 - **One job at a time [DECIDED].**
 - Build notes (all numbers on the dev panel under Missions):
-  - Each station's Job Centre offers 4 jobs to other stations, freshly generated each time you dock there. About half are timed, with one of the three outcomes at random.
+  - Each station's Job Centre offers 6 jobs (was 4) to other stations, freshly generated each time you dock there. About half are timed, with one of the three outcomes at random.
   - Pay = (30 + 10 per 1000 wu of route) × the package's factor (small 1) × the time-limit factor: ×1.3 late pays less, ×1.6 fails, ×1.9 fails + fine. Late delivery pays 50%; the fine is 50% of the job's pay (creds don't go below 0).
   - Time allowed = route length ÷ 300 wu/s + 30 s. The counter starts when you take the job and keeps running while you're docked. It **stops at game over** [DECIDED], so nothing expires after the ship is lost.
   - Delivered automatically when you dock at the destination; the pay is added and the message shows at the station and in flight.
@@ -609,9 +614,7 @@ Open questions for these are Q-M5 to Q-M8.
 
 ### 8.5 Mission Progression **[DECIDED direction; details OPEN]**
 
-- **Mission types open up as you go [DECIDED]:** you **start with nothing available**; after **destroying a certain number of rocks** you get **deliveries**, then **rescues**, then **scans**, and so on.
-- OPEN: the thresholds (how many rocks, then what unlocks each next type), whether reputation (§9.2) plays a part, and whether captures of things that aren't rescues (satellite, rare element) count as rescues.
-- Not built yet: today every job type is offered from the start.
+- **Reputation gates jobs by risk [DECIDED 2026-12-07]:** every job needs a minimum reputation, higher for riskier jobs (§9.2). Every job type is on offer from the start: **job types no longer open up in turn** [DECIDED 2026-12-07, replacing "start with nothing; rocks unlock deliveries, then rescues, then scans"].
 
 ---
 
@@ -649,12 +652,53 @@ Open questions for these are Q-E1 and Q-E4.
 - **Goes down:** crashing into the stations; fluffing missions.
 - **Goes up:** destroying rocks (a little); completing missions.
 - **How much a mission changes it** is based on the mission's **risk / reward**.
-- OPEN: what reputation is spent on or unlocks (mission types? better jobs? prices?), whether it's per station or one overall figure, and the amounts.
-- Not built yet.
+- **[DECIDED 2026-12-07, in the build]:**
+  - **Hidden.** The player never sees it; it shows only with the dev panel open (HUD line "REP ...", and on each job in the Job Centre).
+  - **Kinds:** **general**, and one for each kind of work: **courier** (deliveries), **researcher** (scans), **rescuer** (captures), **hunter** (pirates and aliens: nothing earns it yet). Built so more kinds can be added. General goes up and down with everything; a job also counts towards its own kind.
+  - **Rocks:** 1 point (general) for each rock destroyed.
+  - **Jobs:** 5 to 50 points for completing one, by its **risk**, on the same kind of scale as its pay.
+  - **Risk is risk to life**, not what failing costs you: the distance, how heavy and dangerous the thing to carry, grab or scan is, volatile cargo. What happens if you run out of time (pays less, fails, fined) doesn't count.
+  - **Minimum reputation:** each job needs a minimum reputation, worked out from its risk: riskier jobs need more. It's checked against **all your reputation added together, with the job's own kind counted ×3** (courier for a delivery, researcher for a scan, rescuer for a capture).
+  - **Locked jobs are shown** on the board: marked ✕, "✕ MORE REPUTATION" under NEEDS, with no numbers (the reputation stays hidden). Taking one says "CAN'T TAKE THIS JOB: NEEDS MORE REPUTATION".
+  - **Failing a job costs a third** of what it would have earned.
+  - **The escape pod costs reputation** (general), whether or not you were on a job: you can lose the ship any time. On a job, failing it costs as well.
+- PROPOSED (the user to confirm):
+  - A time limit counts as risk (rushing), the same whatever happens when it runs out: risk ×1.2.
+  - Giving a job up (abandoning it) counts as failing it. A late delivery that still pays counts as completed, for the full reputation.
+  - Reputation never goes below 0, so the easiest jobs are always on offer.
+  - A new game starts reputation again from nothing.
+- Build notes (numbers are placeholders, dev panel "Reputation & achievements"):
+  - Risk is the job's pay without the time-limit trait's pay factor, which is replaced by ×1.2 if it has a time limit. Reputation for it = risk × 0.03, held between 5 and 50. Minimum = (its reputation − 10) × 12, at least 0 (×12 so that doing only that kind of work, which counts ×3 plus general, gets there at about the same pace as before). The escape pod loses 15 general (placeholder).
+  - Sampling 4,000 jobs: half are worth about 6 or less and need nothing; the top 10% are worth 18 or more (needing about 24); black hole scans are worth 22–50, typically about 36, needing about 310 (8–10 scans if you only scan; other work and rocks help at a third of the rate). About two-thirds of all jobs are open from the start.
+- OPEN: the escape pod's amount; crashing into stations; what else general reputation unlocks (other pilots appear above some level).
+
+### 9.3 Achievements **[DECIDED 2026-12-07: the mechanism and the first set; rarities PROPOSED]**
+
+- **Ranked like Steam's**, ready to move onto Steam's achievements later. Steam ranks them by how rare they are (how many players have each one). Until then each has a fixed rarity: **Common**, **Uncommon**, **Rare**, **Very Rare**, **Ultra Rare** (the names the achievement-tracker sites use; Steam itself only marks the rare ones).
+- **When you get one:** a pop-up in the top right, over everything (the station menu too), with its badge: a **rounded square with a vector icon** in it, **coloured by its rarity**. "ACHIEVEMENT UNLOCKED · RARITY", its name and how you got it. It slides in, holds about 5 s, and fades; several stack.
+- **Kept for good**, across games (in the browser for now), as are the counts they need (rocks destroyed, stations visited).
+- The first set:
+
+  | Achievement | How | Rarity (PROPOSED) |
+  |---|---|---|
+  | Nee-naw Nee-naw | Rescue an astronaut that has a time limit on it | Uncommon |
+  | Just in time | Deliver a package with less than 5 seconds to go | Rare |
+  | We're going to need a bigger boat | Deliver a package at least twice your ship's weight | Uncommon |
+  | Rock my World | Destroy 100 rocks | Common |
+  | Like a Rolling Stone | Visit all the stations | Uncommon |
+  | Hail thee, Halley | Capture and deliver a comet | Rare |
+  | Gaze into the Abyss | Scan a black hole | Very Rare |
+  | Set ad-rift | Scan a rift | Uncommon |
+
+- Build notes: rarity colours are grey-white, green, blue, purple and gold. "Package" means a delivery job (small or heavy), not a capture. "Visit" means docking there (waking up there after the escape pod counts). The astronaut's time limit is the one to grapple it. Dev panel "Reputation & achievements": grant a chosen achievement (as if earned, with its pop-up), forget all achievements, and show every pop-up. While the dev panel is open, the pop-ups sit to its left.
+- **Seeing them all [DECIDED 2026-12-07]:** from the pause menu (§10). Each is shown with its badge, rarity, name and how to get it; ones you have are in their rarity's colour, the rest greyed out and marked LOCKED (still saying how to get them). Ordered **most common first, then alphabetically** [DECIDED 2026-12-07]. "3 / 8 UNLOCKED" at the top.
+- OPEN: one for each mission type (the scratchpad's aim).
 
 ---
 
 ## 10. HUD & UI
+
+- **Pause menu [DECIDED 2026-12-07]:** **ESC** (or **P**) in flight. The game stops underneath until you resume. Options: **RESUME** and **ACHIEVEMENTS** (§9.3), more to come. Keyboard-driven like the station menu (W/S or arrows, ENTER/SPACE, ESC back). Build notes: not while docked (ESC belongs to the station menu there) or after game over; listed in the help.
 
 - All HUD drawn in vector style: shield bar, credits, score, weapon/ammo, assist status.
 - **Velocity indicator:** a vector arrow from the ship showing the direction and size of drift. This is vital for flying with momentum. **[PROPOSED: always on, can be toggled]**
@@ -912,3 +956,8 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-06 | Escape pod: ESCAPE POD LAUNCHED message; "THE ESCAPE POD SAVED YOUR LIFE..." at the station; a pod that falls into a black hole is still game over. Black hole scan jobs rarer (weight 0.3, about 9% of scans) and pay ×5 (was ×2). Screen messages keep their line; job messages all listed (up to 4); busy moments overlapping is intended | See §5.10, §8.4 |
 | 2026-12-07 | Escape pod caught in an orbit round a black hole that misses the core: a time limit (8 s), then saved. Capture objects (and a recovered artifact) have a little spin and drift. New capture: the comet, flying straight with no spin, coma and tails, harder and pays ×2.5 | See §5.10, §8.3 |
 | 2026-12-07 | Comet effects turned down slightly, with particles coming off the tail. Reel: the escape pod shot cuts at black; the shockwave shot has rocks all round; one black hole shot, which collapses as the countdown reaches 2, then the title | See §8.3, HIGHLIGHTS-REEL.md |
+| 2026-12-07 | Station approach warning: DANGER / STATION COLLISION WARNING, fading in and out (replaces the chevrons); the station's landing lights pulse bright red. Shots end visibly at their range. Homing: the lock drops outside a wider cone or range; a missile whose target is destroyed takes the next. (The black hole's collapse already fails the job: "OUT OF TIME: BLACK HOLE COLLAPSED: JOB FAILED") | See §7.6, §6.1 |
+| 2026-12-07 | Reputation: hidden (dev panel only); general plus courier, researcher, rescuer, hunter, room for more; 1 per rock; jobs 5–50 by risk (risk to life, not what failing costs); each job needs a minimum reputation by its risk; failing costs a third | See §9.2 (some details PROPOSED) |
+| 2026-12-07 | Achievements: ranked like Steam's; a pop-up with a rounded-square badge, vector icon, coloured by rarity; the first eight from the scratchpad | See §9.3 |
+| 2026-12-07 | Locked jobs shown on the board (no numbers). Six jobs on a board (was 4). A job's minimum reputation is checked against all your reputation, with its own kind ×3. The escape pod costs reputation, job or not. Job types no longer open up in turn. Collision warning smaller, its second line bigger with more space | See §8.5, §9.2, §7.6 |
+| 2026-12-07 | Pause menu (ESC or P in flight): RESUME and ACHIEVEMENTS, which lists every achievement, locked ones greyed out | See §10, §9.3 |

@@ -65,6 +65,12 @@ export class Input {
     return this.pressedQueue.has(a);
   }
 
+  /** Forget every key (e.g. on pausing, so nothing held carries on when play resumes). */
+  clear(): void {
+    this.held.clear();
+    this.pressedQueue.clear();
+  }
+
   /** Call after each simulation step. */
   endStep(): void {
     this.pressedQueue.clear();
