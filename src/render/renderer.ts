@@ -12,6 +12,7 @@ import type { Ship } from '../sim/ship';
 import { type Station } from '../sim/station';
 import type { StrokeRole } from '../sim/stationParts';
 import type { Anomaly } from '../sim/anomalies';
+import type { Cargo } from '../sim/cargo';
 import { tuning } from '../sim/tuning';
 
 export const PALETTE: Record<ColorRole, string> & Record<string, string> = {
@@ -65,6 +66,12 @@ export class Renderer {
   private cam = vec();
   private camTravel = vec();
   private camInit = false;
+  /** Seconds since the last frame drawn. */
+  private frameDt = 0;
+  /** Each comet's tail direction (unit, pointing back), eased round as its path changes. */
+  private cometTails = new WeakMap<Cargo, V>();
+  /** Particles shed from comets' tails (world positions). */
+  private cometDust: { pos: V; vel: V; life: number; max: number; ice: boolean }[] = [];
   private shakeOff = vec();
   private stars: { x: number; y: number; b: number }[][] = [];
 
@@ -154,6 +161,7 @@ export class Renderer {
 
   // ---------- frame ----------
   render(game: Game, dt: number, ui: UiState): void {
+    this.frameDt = dt;
     // A cut (waking up at a station, a new game): jump there rather than pan across the map.
     if (game.cuts !== this.cuts) {
       this.cuts = game.cuts;
@@ -755,6 +763,102 @@ export class Renderer {
     }
   }
 
+  /**
+   * A comet's glowing coma and its two tails, streaming back from the way it's going: a straight, narrow blue
+   * ion tail and a broader, curving dust tail, with motes of dust drifting back along it, glinting.
+   */
+  private drawComet(game: Game, at: V, c: Cargo): void {
+    const ctx = this.sctx;
+    const z = this.zoom;
+    // The tails swing round to trail its path smoothly, rather than whipping about with every tug.
+    const sp = len(c.vel);
+    const want = sp > 5 ? scale(c.vel, -1 / sp) : rotate(vec(-1, 0), c.angle);
+    const was = this.cometTails.get(c) ?? want;
+    const k = Math.min(1, this.frameDt * 2.5);
+    const mixed = add(scale(was, 1 - k), scale(want, k));
+    const back = len(mixed) > 1e-3 ? scale(mixed, 1 / len(mixed)) : want;
+    this.cometTails.set(c, back);
+    const side = vec(-back.y, back.x);
+    // Particles come off the tail: shed along it, they fall behind and drift out to the side, fading.
+    for (let n = this.frameDt * 45 + Math.random(); n >= 1; n--) {
+      const u = Math.random();
+      const across = (Math.random() - 0.5) * c.radius * (1.5 + 5 * u);
+      const at0 = add(c.pos, add(scale(back, 520 * 0.85 * u), scale(side, 520 * 0.22 * u * u + across)));
+      const life = 1 + Math.random() * 1.4;
+      this.cometDust.push({
+        pos: at0,
+        vel: add(scale(c.vel, 0.8), add(scale(back, 20 + Math.random() * 40), scale(side, (Math.random() - 0.3) * 70))),
+        life,
+        max: life,
+        ice: Math.random() < 0.35,
+      });
+    }
+    const r = c.radius * z;
+    const L = 520 * z;
+    const flick = 0.85 + 0.15 * Math.sin(game.time * 9 + c.jobId);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const fillTail = (pts: V[], end: V, rgb: string, alpha: number) => {
+      const g = ctx.createLinearGradient(at.x, at.y, end.x, end.y);
+      g.addColorStop(0, `rgba(${rgb},${alpha})`);
+      g.addColorStop(1, `rgba(${rgb},0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+      ctx.closePath();
+      ctx.fill();
+    };
+    // The dust tail: broad, curving off to one side, gold-white.
+    const curve = (u: number) => add(at, add(scale(back, L * 0.85 * u), scale(side, L * 0.22 * u * u)));
+    const dust: V[] = [];
+    for (let i = 0; i <= 12; i++) dust.push(add(curve(i / 12), scale(side, r * (0.7 + 3.2 * (i / 12)))));
+    for (let i = 12; i >= 0; i--) dust.push(sub(curve(i / 12), scale(side, r * (0.7 + 2.2 * (i / 12)))));
+    fillTail(dust, curve(1), '255,225,160', 0.16 * flick);
+    // The ion tail: straight back, narrow, blue.
+    const ionEnd = add(at, scale(back, L));
+    fillTail([add(at, scale(side, r * 0.55)), add(ionEnd, scale(side, r * 1.1)), sub(ionEnd, scale(side, r * 1.1)), sub(at, scale(side, r * 0.55))], ionEnd, '120,190,255', 0.22 * flick);
+    // Motes of dust drifting back along the tail, glinting as they go.
+    for (let i = 0; i < 36; i++) {
+      const u = (i * 0.6180339 + game.time * 0.22) % 1;
+      const off = (((i * 7919) % 100) / 100 - 0.5) * (0.6 + 2.6 * u) * 2;
+      const p = add(curve(u), scale(side, r * off));
+      const glint = 0.5 + 0.5 * Math.sin(game.time * 13 + i * 2.3);
+      ctx.fillStyle = `rgba(255,${235 + Math.round(20 * glint)},${200 + Math.round(55 * glint)},${(1 - u) * (0.35 + 0.65 * glint)})`;
+      const sz = (1 + 1.5 * (1 - u)) * this.dpr;
+      ctx.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz);
+    }
+    // The coma: a soft glow round the nucleus.
+    const g = ctx.createRadialGradient(at.x, at.y, r * 0.3, at.x, at.y, r * 3.4);
+    g.addColorStop(0, `rgba(225,250,255,${0.26 * flick})`);
+    g.addColorStop(0.35, 'rgba(130,215,255,0.1)');
+    g.addColorStop(1, 'rgba(80,150,255,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(at.x, at.y, r * 3.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /** The particles shed from comets' tails: moved here (they're only for show), fading as they go. */
+  private drawCometDust(game: Game): void {
+    const ctx = this.sctx;
+    const dt = this.frameDt;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const d of this.cometDust) {
+      d.life -= dt;
+      d.pos = add(d.pos, scale(d.vel, dt));
+      const f = Math.max(0, d.life / d.max);
+      const p = this.toScreen(game, d.pos);
+      if (!this.onScreen(p, 4)) continue;
+      ctx.fillStyle = d.ice ? `rgba(170,215,255,${0.7 * f})` : `rgba(255,225,170,${0.7 * f})`;
+      const sz = (0.8 + 1.4 * f) * this.dpr;
+      ctx.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz);
+    }
+    ctx.restore();
+    this.cometDust = this.cometDust.filter((d) => d.life > 0);
+  }
+
   /** Job cargo: its outline (green: protected), the grapple's bar, knock flashes and volatile strain. */
   private drawCargo(game: Game): void {
     const ctx = this.sctx;
@@ -785,6 +889,7 @@ export class Renderer {
       const jit = c.volatile && c.strain > 0.5 ? (c.strain - 0.5) * 6 * this.dpr : 0;
       const at = add(s, vec((Math.random() - 0.5) * jit, (Math.random() - 0.5) * jit));
       const hurt = 1 - Math.max(0, c.hp) / def.hp;
+      if (c.type === 'comet') this.drawComet(game, at, c);
       const shapes = def.lines.map((l) => ({ closed: l.closed, pts: l.pts.map(([x, y]) => add(at, scale(rotate(vec(x, y), c.angle), z))) }));
       for (const l of shapes) {
         this.stroke(ctx, l.pts, l.closed, hurt > 0.66 && Math.floor(game.time * 6) % 2 === 0 ? '#ffb020' : GREEN, 1.6);
@@ -793,6 +898,7 @@ export class Renderer {
       if (c.volatile) this.drawStrain(game, at, c.radius, c.strain, shapes);
     }
     // A volatile small package in the hold: the strain crackles off the ship.
+    this.drawCometDust(game);
     const h = game.cargo.hold;
     if (h?.volatile && game.ship.alive) this.drawStrain(game, this.toScreen(game, game.ship.pos), game.ship.radius * 0.6, h.strain, []);
   }

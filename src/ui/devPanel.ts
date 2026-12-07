@@ -156,6 +156,11 @@ export class DevPanel {
     const cg = this.gui.addFolder('Cargo & grapple').close();
     cg.add(t.cargo, 'barGap', 0, 200, 5).name('Bar gap');
     cg.add(t.cargo, 'grabSlack', 0, 200, 5).name('Grab slack');
+    cg.add(t.cargo, 'driftMin', 0, 100, 1).name('Capture drift min (wu/s)');
+    cg.add(t.cargo, 'driftMax', 0, 100, 1).name('Capture drift max (wu/s)');
+    cg.add(t.cargo, 'spinMin', 0, 3, 0.05).name('Capture spin min (rad/s)');
+    cg.add(t.cargo, 'spinMax', 0, 3, 0.05).name('Capture spin max (rad/s)');
+    cg.add(t.cargo, 'cometSpeed', 0, 600, 10).name('Comet speed (wu/s)');
     cg.add(t.cargo, 'damageThreshold', 0, 200, 5).name('Knock threshold (wu/s)');
     cg.add(t.cargo, 'damageScale', 0, 2, 0.05).name('Knock damage scale');
     cg.add(t.cargo, 'gLimit', 20, 1000, 10).name('Volatile: g limit (wu/s²)');

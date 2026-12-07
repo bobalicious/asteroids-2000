@@ -200,7 +200,7 @@ export class Game {
    * it drifts away (a body like any other: it bounces off rocks and pushes them), the screen fades to black,
    * and you're docked at the station nearest the pod. `t` is the time since it ejected.
    */
-  escape: (Body & { t: number }) | null = null;
+  escape: (Body & { t: number; orbiting: number }) | null = null;
   /** Fading back in after an escape, 1 → 0. */
   private wake = 0;
   /** Bumped when the view should cut rather than pan (waking up at a station). */
@@ -1223,6 +1223,7 @@ export class Game {
       collider,
       radius,
       t: 0,
+      orbiting: 0,
     };
     this.podPuff(this.escape, 22);
     this.pushAlert('ESCAPE POD LAUNCHED', 'info', 2.4);
@@ -1286,8 +1287,12 @@ export class Game {
     if (this.wake > 0) this.wake = Math.max(0, this.wake - dt / p.fadeIn);
     const e = this.escape;
     if (!e) return;
-    // Still in a black hole's grip, it doesn't fade out yet: you watch until it gets away or falls in.
-    e.t = this.anomalies.holding(e) ? Math.min(e.t + dt, Math.max(p.puff, p.drift)) : e.t + dt;
+    // In a black hole's grip it doesn't fade out yet: you watch until it gets away or falls in. Caught in
+    // an orbit that misses the core, only for so long: then it counts as saved.
+    const grip = this.anomalies.holding(e);
+    if (grip === 'orbiting') e.orbiting += dt;
+    const held = grip === 'falling' || (grip === 'orbiting' && e.orbiting < p.orbitLimit);
+    e.t = held ? Math.min(e.t + dt, Math.max(p.puff, p.drift)) : e.t + dt;
     // The puff of the jet as it launches.
     if (e.t < p.puff && Math.random() < dt * 60) this.podPuff(e, 2);
     if (e.t >= p.drift + p.fadeOut) this.wakeUpDocked();
@@ -1323,6 +1328,8 @@ export class Game {
     this.dockGrace = 0;
     this.insideShield = true;
     this.docked = true;
+    // Any event left from the job the escape cost you is gone.
+    this.anomalies.items = this.anomalies.items.filter((a) => a.jobId === this.missions.active?.id);
     this.missions.onDock(st);
     this.missions.addNotice('THE ESCAPE POD SAVED YOUR LIFE...', true, 10);
     this.wake = 1;

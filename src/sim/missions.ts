@@ -312,7 +312,7 @@ export class Missions {
       at = s.pos;
     }
     const traits = given ?? rollTraits(kind, cargo, distance, grab, scan);
-    const base = (m().payBase + (m().payPer1000 * distance) / 1000) * (1 + CARGO[cargo].mass * m().payPerMass) * (scan ? SCANS[scan].payFactor : 1);
+    const base = (m().payBase + (m().payPer1000 * distance) / 1000) * (1 + CARGO[cargo].mass * m().payPerMass) * CARGO[cargo].payFactor * (scan ? SCANS[scan].payFactor : 1);
     const pay = Math.round(traits.reduce((p, t) => p * rules(t).payFactor(t), base));
     return { id: this.nextId++, kind, from: from.id, stops: stops.map((s) => s.id), next: 0, cargo, pickup, grappled: false, scan, scanned: false, bonus: false, traits, pay, distance, acceptedAt: 0 };
   }
@@ -417,7 +417,7 @@ export class Missions {
     this.active = job;
     const g = this.game;
     if (job.kind === 'scan') g.anomalies.spawn(job.scan!, job.pickup!, job.id);
-    else if (job.kind === 'capture') g.cargo.spawn(job.cargo as TowKind, job.pickup!, isVolatile(job), job.id);
+    else if (job.kind === 'capture') g.cargo.spawn(job.cargo as TowKind, job.pickup!, isVolatile(job), job.id, true);
     else if (CARGO[job.cargo].towed) {
       // A heavy package leaves the station already on the grapple.
       g.cargo.towed = g.cargo.spawn(job.cargo as TowKind, g.ship.pos, isVolatile(job), job.id);
@@ -442,9 +442,9 @@ export class Missions {
     const dest = this.destination()!.name;
     const a = this.game.anomalies.forJob(job.id);
     if (a?.kind === 'artifact' && Math.random() < m().artifactBonusChance) {
-      // Worth recovering: the artifact goes still and can be grappled, for extra pay on delivery.
+      // Worth recovering: the artifact stops its strange turning and drifts, and can be grappled, for extra pay on delivery.
       this.game.anomalies.remove(a);
-      this.game.cargo.spawn('artifact', a.pos, false, job.id);
+      this.game.cargo.spawn('artifact', a.pos, false, job.id, true);
       job.bonus = true;
       this.say(`SCAN COMPLETE: TAKE THE DATA TO ${dest}. BONUS: BRING THE ARTIFACT ON THE GRAPPLE FOR ×${m().artifactBonusPay} PAY`, true, 'SCAN COMPLETE');
       this.game.announce(`BONUS: ×${m().artifactBonusPay} FOR RECOVERY`, 'good', 3);
@@ -469,7 +469,8 @@ export class Missions {
   /** The ship was destroyed and you got away in the escape pod: the held job fails (no fine). */
   shipLost(): void {
     if (!this.active) return;
-    this.endJob();
+    // A scan's event stays out there for now: the pod may yet fall into the black hole (gone on waking up).
+    this.endJob(true);
     this.addNotice('SHIP DESTROYED: JOB FAILED', false, 10);
   }
 
@@ -480,7 +481,7 @@ export class Missions {
   }
 
   /** Clear the held job and anything of it still out in the world. */
-  private endJob(): void {
+  private endJob(keepEvent = false): void {
     const job = this.active;
     this.active = null;
     if (!job) return;
@@ -488,7 +489,7 @@ export class Missions {
     if (c) this.game.cargo.remove(c);
     if (this.game.cargo.hold?.jobId === job.id) this.game.cargo.hold = null;
     const a = this.game.anomalies.forJob(job.id);
-    if (a) this.game.anomalies.remove(a);
+    if (a && !keepEvent) this.game.anomalies.remove(a);
   }
 
   /**

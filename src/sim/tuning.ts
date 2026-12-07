@@ -113,6 +113,8 @@ export const tuning = {
       fadeIn: 1,
       /** After the escape: you always have at least one cannon and this much cannon ammo. */
       minCannonAmmo: 50,
+      /** Caught in an orbit round a black hole that misses the core: watched this long (s), then it counts as saved. */
+      orbitLimit: 8,
     },
     tractor: {
       price: 200,
@@ -338,6 +340,13 @@ export const tuning = {
   cargo: {
     /** Gap between the ship and towed cargo: the bar is ship radius + cargo radius + this (wu). */
     barGap: 30,
+    /** Capture objects (and a recovered artifact) drift this fast (wu/s) and turn this fast (rad/s), each picked at random between the two. */
+    driftMin: 6,
+    driftMax: 18,
+    spinMin: 0.1,
+    spinMax: 0.45,
+    /** A comet flies in a straight line at this speed (wu/s), without turning. */
+    cometSpeed: 150,
     /** The tractor locks an object on to the grapple once it's within this of the bar's length (wu). */
     grabSlack: 40,
     /** Towed cargo: knocks below this change in speed (wu/s) do no damage; above it, damage = excess × scale. */

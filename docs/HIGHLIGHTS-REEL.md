@@ -6,7 +6,7 @@ This is the script for a short highlights reel of the game. It's written so the 
 
 ## The reel
 
-- **Length [DECIDED]:** 60–90 seconds. This cut is about 85 seconds, 15 shots.
+- **Length [DECIDED]:** 60–90 seconds. This cut is about 83 seconds, 15 shots.
 - **In the game, not a showcase [DECIDED]:** we're not just showing the things, we're showing the things *in* the game. Every shot is the full game as a player sees it: the game's own camera and zoom, the HUD, the grid, the edge arrows and radar, and the live asteroid field all around, not an emptied stage.
 - **Never still [DECIDED]:** at almost no point is a ship entirely stationary. It's always firing a booster or thruster in some direction: strafing, braking, correcting, turning.
 - **Every which way [DECIDED]:** no two shots have the ship pointing and moving the same way, and never just sat pointing left to right: each shot has its own heading, real speed, and turns within it.
@@ -58,7 +58,7 @@ Sliding down past a bunch of rocks, nose swinging to keep on them, a missile lau
 *Stage:* a few rocks bunched together; the ship sliding past as it fires.
 
 **6. Shockwave (3.5 s)** · *Corvette* [DECIDED: at speed into a cluster]
-Moving fast, straight at a crowd of rocks: rippling wave fronts roll out ahead and shove them out of the way.
+Moving fast, straight at a crowd of rocks: rippling wave fronts roll out ahead and shove them out of the way. Other rocks fill the rest of the screen, off to the sides and behind the ship [DECIDED].
 
 ## Act 3: Stations
 
@@ -77,30 +77,30 @@ The ship undocks with a heavy package already on the grapple, a solid bar behind
 *Stage:* a heavy package job, a turn and burn just after undocking. (The board warns it's heavy for this ship.)
 
 **10. Rescue (3.5 s)** · *Corvette* [DECIDED: no "ASTRONAUT DEAD"]
-An astronaut floats ahead. The ship closes in, braking, and the tractor reels them in and locks them on: **GRAPPLE ATTACHED: ASTRONAUT**. The ship swings away with them.
+An astronaut floats ahead, drifting and turning slowly. The ship closes in, braking, and the tractor reels them in and locks them on: **GRAPPLE ATTACHED: ASTRONAUT**. The ship swings away with them.
 *Stage:* a capture grabbed in time, coming up the screen.
 
-**11. Handle with care (4 s)** · *Gunship*
+**11. Comet (4.5 s)** · *Dart* [DECIDED: a comet capture]
+A comet streaks up and to the right, its blue ion tail and curving gold dust tail streaming behind it. The Dart comes up from behind and below, matches its speed, and the tractor reaches out and pulls it on: **GRAPPLE ATTACHED: COMET**. Away together, the tails swinging round behind.
+*Stage:* a comet capture job, the comet placed just ahead and above, flying at its own speed; the Dart behind and below, a little faster, closing in on the jets with the tractor on.
+
+**12. Handle with care (4 s)** · *Gunship*
 A volatile package on the bar. The outline glows amber, then red, sparks crackle, "VOLATILE: EASE OFF"... and it goes up. The ship is caught in the blast.
 *Stage:* with the current numbers no ship can strain a towed heavy package past its g-limit by thrust, so the shot starts with the package already strained (glowing, sparking, "VOLATILE: EASE OFF") and a big rock knocks it to pieces: "HEAVY PACKAGE EXPLODED".
 
-**12. Ship destroyed (7.5 s)** · *Standard* [DECIDED: ship destruction and escape pod]
-Down and to the right, the shield gone and the hull on its last point (the red alert behind), the ship swings its nose about, firing. A big rock comes in from the side and hits it: the ship blows apart and **SHIP DESTROYED** grows out and flies at the camera. The escape pod pops out and drifts off, its beacon blinking; the screen fades to black and comes back up on the station menu, docked at the nearest station, with only a cannon fitted.
-*Stage:* an escape pod fitted to the last hardpoint and something in storage; shield at 0 and hull at 1; a large rock on a course to hit the ship from the side about 1.4 s in, from the side away from the pod so the pod drifts clear.
+**13. Ship destroyed (5.5 s)** · *Standard* [DECIDED: ship destruction and escape pod]
+Down and to the right, the shield gone and the hull on its last point (the red alert behind), the ship swings its nose about, firing. A big rock comes in from the side and hits it: the ship blows apart and **SHIP DESTROYED** grows out and flies at the camera, then **ESCAPE POD LAUNCHED**. The escape pod pops out and drifts off, its beacon blinking; the screen fades to black, and the shot cuts there, before the station menu comes up [DECIDED].
+*Stage:* an escape pod fitted to the last hardpoint and something in storage; shield at 0 and hull at 1; a large rock on a course to hit the ship from the side about 1.4 s in, from the side away from the pod so the pod drifts clear. Cut as soon as the screen is black.
 
 ## Act 5: The strange stuff
 
-**13. Space rift (4.5 s)** · *Corvette* [DECIDED: scanner on, from above and to the right]
+**14. Space rift (4.5 s)** · *Corvette* [DECIDED: scanner on, from above and to the right]
 A flickering tear. Above and to the right of it, the ship works back and forth across that corner on its jets, scanner on the rift, the violet fan sweeping; a lightning bolt strikes the ship and it jumps a short way: **RIFT JUMP**.
 *Stage:* the ship scanning the rift from within bolt reach until a bolt hits.
 
-**14. The black hole (8 s)** · *Standard* [DECIDED: the climax; rocks orbiting it]
-The centrepiece. The swirl and the black core, with rocks clearly in orbit round it, and others falling in, each going with a pulse of energy from the core [DECIDED]. The ship faces it, scanning, the violet fan sweeping, sliding round it on its jets. The engine flickers as the pilot feathers reverse thrust against the pull. The bar under the ship fills and the countdown grows out: **5... 4... 3... 2... 1... SCAN COMPLETE**. Then the ship turns and burns away from the edge.
-*Stage:* a black hole scan from about 700–900 wu, held by tapping reverse (it can be done: see DESIGN §8.4; the distances there are for the Standard). Rocks set on circular orbits for its pull, and a few on the far side drifting in, timed to fall in through the shot. The tension is the point: let it get close to the core before the scan lands.
-
-**15. Out of time, and sign-off (6 s)** · *Hulk* [DECIDED: the title over the collapse]
-Another event, left too long: as the ship slides round it on its jets against the pull, it spins up, collapses to a point as a ring rushes in, and flashes out: **BLACK HOLE COLLAPSED**. Then, as that message clears, **DELTA-V** grows out and flies past the camera one last time, alone and in the middle of the screen, the only DELTA-V on screen (the HUD's corner title is hidden for it) [DECIDED]. Fade out.
-*Stage:* a timed scan left to expire, the ship holding a safe distance on its thrusters; the title announced once "BLACK HOLE COLLAPSED" has cleared (the game stacks its messages, so it would otherwise start lower down and jump).
+**15. The black hole, and sign-off (12 s)** · *Standard* [DECIDED: the climax; one black hole shot; it collapses at 2]
+The centrepiece. The swirl and the black core, with rocks clearly in orbit round it, and others falling in, each going with a pulse of energy from the core [DECIDED]. The ship faces it, sliding round it on its jets, the engine flickering as the pilot feathers reverse thrust against the pull, then scanning, the violet fan sweeping. The bar under the ship fills and the countdown grows out: **5... 4... 3... 2...** and at 2 the black hole runs out of time: it spins up, collapses to a point as a ring rushes in, and flashes out: **BLACK HOLE COLLAPSED** [DECIDED]. Then, as that message clears, **DELTA-V** grows out and flies past the camera one last time, alone and in the middle of the screen, the only DELTA-V on screen (the HUD's corner title is hidden for it) [DECIDED]. Fade out.
+*Stage:* a timed black hole scan (fails if late) from about 700–900 wu, held by tapping reverse (it can be done: see DESIGN §8.4; the distances there are for the Standard). Rocks set on circular orbits for its pull, and a few on the far side drifting in, timed to fall in through the shot. The scan starts about 2.4 s in, after the first rock has fallen in; when the countdown calls 2, the job's clock is set to run out, so the game collapses it. The title is announced once "BLACK HOLE COLLAPSED" has cleared (the game stacks its messages, so it would otherwise start on the line below).
 
 ---
 
@@ -110,6 +110,7 @@ Another event, left too long: as the ship slides round it on its jets against th
 - The quiet drift-and-burn opening (replaced by undocking).
 - The diamond shot (the tritium pickup in shot 4 replaces it) [DECIDED].
 - The tractor beam on a rock [DECIDED].
+- A separate out-of-time shot (the black hole now collapses in the scanning shot) [DECIDED].
 - The station flyby [DECIDED].
 - "ASTRONAUT DEAD", the second take of the rescue [DECIDED].
 - The separate end card on black (the title now comes up over the collapse) [DECIDED].

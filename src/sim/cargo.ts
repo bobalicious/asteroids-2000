@@ -8,7 +8,7 @@
 // builds, faster the harder it's accelerated (with the square of how far over the limit it is); below the
 // limit it recovers. Full strain, or a volatile thing knocked to zero, and it explodes, damaging the ship.
 
-import { type V, add, len, rotate, scale, sub, vec } from '../core/vec';
+import { type V, add, fromAngle, len, rotate, scale, sub, vec } from '../core/vec';
 import { CARGO, type TowKind } from '../data/cargo';
 import type { Body } from './body';
 import type { Game } from './game';
@@ -65,17 +65,25 @@ export class CargoSystem {
     return this.game.ship.radius + c.radius + tuning.cargo.barGap;
   }
 
-  spawn(type: TowKind, pos: V, volatile: boolean, jobId: number): Cargo {
+  /**
+   * `adrift`: out in space (a capture, a recovered artifact): it drifts and turns slowly, each by a random
+   * amount, while a comet flies straight on without turning. Otherwise (a heavy package) it starts still.
+   */
+  spawn(type: TowKind, pos: V, volatile: boolean, jobId: number, adrift = false): Cargo {
     const def = CARGO[type];
     const r = def.radius;
+    const t = tuning.cargo;
+    const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
+    const heading = Math.random() * Math.PI * 2;
+    const comet = adrift && type === 'comet';
     const collider = Array.from({ length: 8 }, (_, i) => rotate(vec(r, 0), (i / 8) * Math.PI * 2));
     const c: Cargo = {
       type,
       jobId,
       pos: vec(pos.x, pos.y),
-      vel: vec(),
-      angle: Math.random() * Math.PI * 2,
-      angVel: (Math.random() - 0.5) * 0.6,
+      vel: !adrift ? vec() : fromAngle(heading, comet ? t.cometSpeed : rand(t.driftMin, t.driftMax)),
+      angle: comet ? heading : Math.random() * Math.PI * 2,
+      angVel: comet ? 0 : adrift ? rand(t.spinMin, t.spinMax) * (Math.random() < 0.5 ? -1 : 1) : (Math.random() - 0.5) * 0.6,
       mass: def.mass,
       inertia: def.mass * r * r * 0.5,
       collider,
@@ -184,6 +192,11 @@ export class CargoSystem {
     };
     for (const c of [...this.items]) {
       c.flash = Math.max(0, c.flash - dt * 3);
+      // A comet out on its own never turns: it keeps its nose along its path (even after a knock).
+      if (c.type === 'comet' && c !== this.towed) {
+        c.angVel = 0;
+        if (len(c.vel) > 1) c.angle = Math.atan2(c.vel.y, c.vel.x);
+      }
       const a = len(sub(c.vel, c.lastVel)) / dt;
       c.lastVel = vec(c.vel.x, c.vel.y);
       if (!c.volatile) continue;

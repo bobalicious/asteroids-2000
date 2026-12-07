@@ -246,6 +246,10 @@ export const SHOTS = [
         const th = 0.8, V = 260;
         const X = R.axes(p, th);
         for (let i = 0; i < 10; i++) R.rock(i % 2 ? 2 : 1, X.w(700 + (i % 4) * 75, (i - 4.5) * 55), { x: 0, y: 0 }, 0.3);
+        // And the rest of the field round it: rocks off to the sides and behind, drifting, clear of its path.
+        [[-650, -420, 1], [-480, 380, 0], [-260, -620, 2], [-120, 520, 1], [60, -380, 2], [220, 640, 2], [380, -560, 1], [520, 420, 2],
+         [-820, 80, 2], [-560, -150, 2], [760, -640, 0], [880, 560, 1], [-300, 260, 2], [1100, -380, 2]].forEach(([u, v, sz], i) =>
+          R.rock(sz, X.w(u, v), X.vec(((i * 37) % 30) - 15, ((i * 53) % 24) - 12), 0.25 * (i % 2 ? 1 : -1)));
         R.place(p, th, X.vec(V, 0));
         R.snap();
         let t = 0;
@@ -365,7 +369,7 @@ export const SHOTS = [
         // Up the screen to the astronaut, braking in, then away with them.
         const th = -1.95;
         c.pos = R.off(p, th, 720);
-        c.vel = { x: 0, y: 0 };
+        c.vel = { x: 10, y: -7 }; // drifting a little (and turning slowly, as it spawned)
         R.place(p, th, { x: 140 * Math.cos(th), y: 140 * Math.sin(th) });
         R.g.cargo.settle();
         R.snap();
@@ -388,6 +392,48 @@ export const SHOTS = [
   },
   {
     id: '11',
+    title: 'Comet: chasing it down, GRAPPLE ATTACHED: COMET (Dart)',
+    async run(page, film, pre) {
+      await ctl(page, () => {
+        R.reset(1, ['tractor']);
+        const p = R.openSpace(6000, 1400);
+        const j = R.findJob(R.g.station, (j) => j.cargo === 'comet' && !j.traits.length);
+        R.g.missions.accept(R.g.station, j);
+        const c = R.g.cargo.forJob(j.id);
+        // The comet streaks up and to the right, tails behind it; the Dart comes up from behind and below,
+        // matches its speed, and the tractor pulls it on. Then away together, the tails streaming.
+        const th = -0.5, V = R.tuning.cargo.cometSpeed;
+        const X = R.axes(p, th);
+        c.pos = X.w(250, -120);
+        c.vel = X.vec(V, 0);
+        c.angle = th;
+        R.place(X.w(-200, 160), th - 0.5, X.vec(V + 120, -40));
+        R.g.cargo.settle();
+        R.snap();
+        let t = 0;
+        window.__ctl = (dt) => {
+          t += dt;
+          const s = R.g.ship;
+          if (j.grappled) {
+            R.hold('Space', false);
+            R.aim(th - 0.35 + Math.sin(t * 1.8) * 0.2);
+            return R.translate(X.vec(V + 60, -30));
+          }
+          const d = R.d(s.pos, c.pos);
+          const dist = Math.hypot(d.x, d.y);
+          R.aim(Math.atan2(d.y, d.x));
+          const close = Math.max(-20, Math.min(110, (dist - 120) * 0.5));
+          R.translate({ x: c.vel.x + (d.x / dist) * close, y: c.vel.y + (d.y / dist) * close });
+          R.hold('Space', dist < 600);
+        };
+        window.__comet = j;
+      });
+      await film(4.5);
+      console.log('    comet:', await page.evaluate(() => (window.__comet.grappled ? 'grappled' : 'missed')));
+    },
+  },
+  {
+    id: '12',
     title: 'Handle with care: volatile (Gunship)',
     async run(page, film, pre) {
       // Staged: towing can't strain it past the limit with these numbers (see the script), so it starts strained
@@ -425,7 +471,7 @@ export const SHOTS = [
     },
   },
   {
-    id: '12',
+    id: '13',
     title: 'Ship destroyed: the escape pod, and waking up docked (Standard)',
     async run(page, film, pre) {
       await ctl(page, () => {
@@ -456,12 +502,14 @@ export const SHOTS = [
           }
         };
       });
-      await film(7.5);
+      // Cut once the screen has faded to black, before the station comes up.
+      await film(2);
+      for (let i = 0; i < 80 && (await page.evaluate(() => R.g.fade < 0.97 && !R.g.docked)); i++) await film(0.1);
       console.log('    pod:', await page.evaluate(() => (R.g.docked ? 'docked at ' + R.g.station.name : R.g.escape ? 'still escaping' : R.g.gameOver ? 'GAME OVER' : 'ship alive')));
     },
   },
   {
-    id: '13',
+    id: '14',
     title: 'Space rift: scanning from above and right, RIFT JUMP (Corvette)',
     async run(page, film, pre) {
       await ctl(page, () => {
@@ -497,14 +545,17 @@ export const SHOTS = [
     },
   },
   {
-    id: '14',
-    title: 'The black hole: feathering reverse, rocks in orbit and falling in (Standard)',
+    id: '15',
+    title: 'The black hole: scanning, rocks falling in; at 2 it collapses, then the title (Standard)',
     async run(page, film, pre) {
       await ctl(page, () => {
         R.reset(2, ['scanner']);
-        const j = R.findJob(R.g.station, (j) => j.kind === 'scan' && j.scan === 'blackhole' && !j.traits.length);
+        // A timed scan: the clock runs out as the countdown reaches 2.
+        const j = R.findJob(R.g.station, (j) => j.kind === 'scan' && j.scan === 'blackhole' && j.traits.length === 1 && j.traits[0].kind === 'timed' && j.traits[0].onExpire === 'fail');
         R.g.missions.accept(R.g.station, j);
+        const timer = j.traits[0];
         const a = R.g.anomalies.forJob(j.id);
+        window.__job = j;
         R.clearRocks(a.pos, 2400); // the field's rocks would fall in on it during the shot
         // Rocks in orbit round it: circular speed for its pull, strength * 1200² / d².
         const k = R.tuning.anomalies.blackholePull * 1200 * 1200;
@@ -535,9 +586,15 @@ export const SHOTS = [
           const u = { x: d.x / dist, y: d.y / dist };
           const vin = s.vel.x * u.x + s.vel.y * u.y;
           const vt = -s.vel.x * u.y + s.vel.y * u.x;
-          if (!j.scanned) {
+          if (R.g.weapons.scanCalled === 2 && !timer.expired) j.acceptedAt = R.g.missions.clock - timer.limit - 0.01;
+          if (timer.expired) {
+            // Collapsed: the scan's gone; hold off on the jets.
+            R.hold(['Space', 'KeyS', 'KeyE', 'KeyQ', 'KeyW'], false);
             R.aim(Math.atan2(d.y, d.x));
-            R.hold('Space', t > 0.5);
+            R.translate({ x: 0, y: 0 });
+          } else if (!j.scanned) {
+            R.aim(Math.atan2(d.y, d.x));
+            R.hold('Space', t > 2.4);
             // Feather reverse: creep in towards the core while the scan runs, then hold; drift sideways on the jets,
             // all under the scanner's 20 wu/s.
             const want = dist > 620 ? 11 : 0;
@@ -554,40 +611,19 @@ export const SHOTS = [
         };
       });
       await pre(0.1);
-      await film(8);
-      console.log('    swallowed at:', await page.evaluate(() => window.__flashes.map((t) => (t - window.__t0).toFixed(1)).join(' ')));
-      console.log('    black hole:', await page.evaluate(() => JSON.stringify({ scanned: R.g.missions.active?.scanned, alive: R.g.ship.alive, rocks: R.g.asteroids.length, log: window.__bh.filter((_, i) => i % 4 === 0) })));
-    },
-  },
-  {
-    id: '15',
-    title: 'Out of time: BLACK HOLE COLLAPSED, and the title over it (Hulk)',
-    async run(page, film, pre) {
-      await ctl(page, () => {
-        R.reset(5, ['scanner']);
-        const j = R.findJob(R.g.station, (j) => j.kind === 'scan' && j.scan === 'blackhole' && j.traits.some((t) => t.kind === 'timed' && t.onExpire === 'fail'));
-        R.g.missions.accept(R.g.station, j);
-        j.acceptedAt = R.g.missions.clock - j.traits[0].limit + 1.1;
-        const a = R.g.anomalies.forJob(j.id);
-        R.clearRocks(a.pos, 1300);
-        // Holding off to the left of it, sliding round on the jets against the pull.
-        const from = -2.9;
-        R.place(R.off(a.pos, from, 850), from + Math.PI, { x: 0, y: 0 });
-        R.snap();
-        window.__ctl = () => {
-          R.aim(R.angleTo(a.pos));
-          R.translate(R.orbitVel(a.pos, 850, 80, -1));
-        };
-      });
-      await pre(0.1);
-      await film(1.6); // the collapse lands at about 1 s
-      // The title comes up as BLACK HOLE COLLAPSED clears: alone, so it's in the middle (alerts stack below one another).
+      // Until the collapse has landed (about 1.4 s after the countdown's 2).
+      await film(4);
+      for (let i = 0; i < 100 && !(await page.evaluate(() => window.__job.traits[0].expired)); i++) await film(0.1);
+      await film(1.6);
+      // The title comes up as BLACK HOLE COLLAPSED clears: alone, so it's in the middle.
       for (let i = 0; i < 30 && (await page.evaluate(() => R.g.lossAlerts.some((a) => a.life / a.maxLife > 0.12))); i++) await film(0.1);
       await ctl(page, () => {
         R.ui.hideTitle = true; // the title flies past: not also in the HUD's corner
         R.say('DELTA-V', 'info', 3.4);
       });
       await film(4.2);
+      console.log('    swallowed at:', await page.evaluate(() => window.__flashes.map((t) => (t - window.__t0).toFixed(1)).join(' ')));
+      console.log('    black hole:', await page.evaluate(() => JSON.stringify({ scanned: R.g.missions.active?.scanned, alive: R.g.ship.alive, rocks: R.g.asteroids.length, log: window.__bh.filter((_, i) => i % 4 === 0) })));
     },
   },
 ];

@@ -2,7 +2,7 @@
 // on a solid bar. Capture jobs go out and grab their object with the tractor beam; heavy packages leave the
 // station already on the grapple. Names, weights, toughness and looks are placeholders.
 
-export type TowKind = 'heavy' | 'satellite' | 'stranded' | 'element' | 'astronaut' | 'artifact';
+export type TowKind = 'heavy' | 'satellite' | 'stranded' | 'element' | 'astronaut' | 'artifact' | 'comet';
 export type CargoType = 'small' | 'data' | TowKind;
 
 export interface CargoDef {
@@ -13,6 +13,8 @@ export interface CargoDef {
   capture: boolean;
   /** Weight on the bar (the starter ship is 7). */
   mass: number;
+  /** Pay multiplier for a job carrying it: the harder, the more it pays. */
+  payFactor: number;
   /** Knocks it can take before it's destroyed (towed things only). */
   hp: number;
   /** Size (wu). */
@@ -37,14 +39,15 @@ const ring = (r: number, n: number, x = 0, y = 0): [number, number][] =>
   Array.from({ length: n }, (_, i) => [x + Math.cos((i / n) * Math.PI * 2) * r, y + Math.sin((i / n) * Math.PI * 2) * r]);
 
 export const CARGO: Record<CargoType, CargoDef> = {
-  small: { name: 'SMALL PACKAGE', towed: false, capture: false, mass: 0, hp: 0, radius: 0, fate: '', dead: '', explodesOnFate: false, lines: [] },
+  small: { name: 'SMALL PACKAGE', towed: false, capture: false, mass: 0, payFactor: 1, hp: 0, radius: 0, fate: '', dead: '', explodesOnFate: false, lines: [] },
   /** A scan job's results. */
-  data: { name: 'SCAN DATA', towed: false, capture: false, mass: 0, hp: 0, radius: 0, fate: '', dead: '', explodesOnFate: false, lines: [] },
+  data: { name: 'SCAN DATA', towed: false, capture: false, mass: 0, payFactor: 1, hp: 0, radius: 0, fate: '', dead: '', explodesOnFate: false, lines: [] },
   heavy: {
     name: 'HEAVY PACKAGE',
     towed: true,
     capture: false,
     mass: 8,
+    payFactor: 1,
     hp: 60,
     radius: 16,
     fate: 'IT IS LOST',
@@ -62,6 +65,7 @@ export const CARGO: Record<CargoType, CargoDef> = {
     towed: true,
     capture: true,
     mass: 6,
+    payFactor: 1,
     hp: 40,
     radius: 22,
     fate: 'IT IS DESTROYED',
@@ -81,6 +85,7 @@ export const CARGO: Record<CargoType, CargoDef> = {
     towed: true,
     capture: true,
     mass: 12,
+    payFactor: 1,
     hp: 80,
     radius: 26,
     fate: 'IT EXPLODES',
@@ -99,6 +104,7 @@ export const CARGO: Record<CargoType, CargoDef> = {
     towed: true,
     capture: true,
     mass: 3,
+    payFactor: 1,
     hp: 30,
     radius: 10,
     fate: 'IT DISINTEGRATES',
@@ -115,6 +121,7 @@ export const CARGO: Record<CargoType, CargoDef> = {
     towed: true,
     capture: true,
     mass: 2,
+    payFactor: 1,
     hp: 20,
     radius: 9,
     fate: 'THEY DIE',
@@ -136,6 +143,7 @@ export const CARGO: Record<CargoType, CargoDef> = {
     towed: true,
     capture: false,
     mass: 4,
+    payFactor: 1,
     hp: 50,
     radius: 24,
     fate: 'IT IS LOST',
@@ -145,6 +153,25 @@ export const CARGO: Record<CargoType, CargoDef> = {
     lines: [
       { closed: true, pts: [[24, 0], [0, 24], [-24, 0], [0, -24]] },
       { closed: true, pts: ring(18, 3) },
+    ],
+  },
+  /** Flies in a straight line, without turning, trailing its coma and tails (drawn by the renderer): harder, so it pays more. */
+  comet: {
+    name: 'COMET',
+    towed: true,
+    capture: true,
+    mass: 8,
+    payFactor: 2.5,
+    hp: 60,
+    radius: 18,
+    fate: 'IT IS GONE',
+    dead: 'GONE',
+    explodesOnFate: false,
+    // A lumpy icy nucleus with a crater or two.
+    lines: [
+      { closed: true, pts: [[18, 2], [12, 13], [-2, 17], [-14, 11], [-18, -2], [-10, -14], [4, -16], [14, -10]] },
+      { closed: true, pts: ring(4, 7, 4, -5) },
+      { closed: false, pts: [[-9, 3], [-4, 8], [2, 7]] },
     ],
   },
 };

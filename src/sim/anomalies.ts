@@ -94,27 +94,31 @@ export class AnomalySystem {
   }
 
   /**
-   * Is `b` on its way into a black hole? Inside its reach, on a path (its orbit, near enough) that takes it
-   * into the core, and not already climbing out for good. (The escape pod: the fade to the station waits
-   * until it's fallen in. Passing by, or caught in an orbit that misses the core, it got away.)
+   * Has a black hole got `b`? 'falling': inside its reach on a path (its orbit, near enough) into the core.
+   * 'orbiting': it misses the core but can't climb out of the reach. null: it's getting away (or no hole).
+   * (The escape pod: the fade to the station waits for these; see Game.updateEscape.)
    */
-  holding(b: Body): boolean {
+  holding(b: Body): 'falling' | 'orbiting' | null {
     const t = tuning.anomalies;
     const mu = t.blackholePull * 1200 * 1200;
-    return this.items.some((a) => {
-      if (a.kind !== 'blackhole') return false;
+    let held: 'falling' | 'orbiting' | null = null;
+    for (const a of this.items) {
+      if (a.kind !== 'blackhole') continue;
       const d = this.game.space.delta(a.pos, b.pos);
       const r = len(d);
-      if (r >= t.gravityReach) return false;
-      if (r <= a.radius) return true;
+      if (r >= t.gravityReach) continue;
+      if (r <= a.radius) return 'falling';
       const v = b.vel;
       const energy = dot(v, v) / 2 - mu / r;
-      if (dot(v, d) > 0 && energy + mu / t.gravityReach >= 0) return false; // heading out, fast enough to leave
+      const escaping = energy + mu / t.gravityReach >= 0;
+      if (dot(v, d) > 0 && escaping) continue; // heading out, fast enough to leave
       const h = d.x * v.y - d.y * v.x;
       const ecc = Math.sqrt(Math.max(0, 1 + (2 * energy * h * h) / (mu * mu)));
       const periapsis = (h * h) / mu / (1 + ecc);
-      return periapsis < a.radius;
-    });
+      if (periapsis < a.radius) return 'falling';
+      if (!escaping) held = 'orbiting';
+    }
+    return held;
   }
 
   /** A rift's bolt jumps something other than the ship a short way. */
