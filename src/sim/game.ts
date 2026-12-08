@@ -335,6 +335,7 @@ export class Game {
       updateFlight(ship, input, dt);
       this.weapons.updateControls(input, dt);
       if (input.pressed('release') && this.cargo.towed) {
+        this.achievements.cargoFlung(this.cargo.towed);
         this.cargo.release();
         this.announce('GRAPPLE RELEASED', 'info');
       }
@@ -854,6 +855,7 @@ export class Game {
     if (this.credits < price) return false;
     this.credits -= price;
     this.loadout.add(kind);
+    this.achievements.bought(kind);
     return true;
   }
 
@@ -872,6 +874,7 @@ export class Game {
     if (!def || def === this.ship.hullDef || this.credits < def.price) return false;
     this.credits -= def.price;
     this.ship.setHull(def);
+    this.achievements.unlock('forecourt');
     this.loadout.setHardpointCount(this.ship.hardpoints.length);
     this.ship.shield = tuning.shield.max;
     if (this.docked) this.ship.pos = add(this.station.portMouth, scale(this.station.portDir, this.ship.noseDist));
@@ -1175,6 +1178,7 @@ export class Game {
     });
     if (best < 0) return false;
     let partAt: V;
+    this.achievements.partLost();
     if (bestHp) {
       ship.hardpointAlive[best] = false;
       const kind = this.loadout.kindOn(best);
@@ -1332,6 +1336,7 @@ export class Game {
   private wakeUpDocked(): void {
     const e = this.escape!;
     this.escape = null;
+    this.achievements.unlock('dieAnotherDay');
     const ship = this.ship;
     const st = this.nearestStation(e.pos);
     this.loadout.loseFitted(tuning.weapons.pod.minCannonAmmo);

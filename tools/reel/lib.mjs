@@ -30,6 +30,7 @@ export async function open(url = 'http://localhost:5173/?reel') {
     window.__ctl = null;
     window.__tick = (ms) => {
       if (window.__ctl) window.__ctl(ms / 1000);
+      if (window.__pump) window.__pump();
       now += ms;
       const cbs = q;
       q = [];
@@ -56,10 +57,14 @@ export async function preroll(page, seconds) {
 export async function film(page, dir, seconds, state) {
   const n = Math.round(seconds * FPS);
   for (let i = 0; i < n; i++) {
-    await page.evaluate((sub) => {
+    const zoom = await page.evaluate((sub) => {
       for (let k = 0; k < sub; k++) window.__tick(1000 / (30 * sub));
+      return window.reelRenderer.zoom;
     }, SUB);
-    await page.screenshot({ path: `${dir}/${String(state.frame++).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 92 });
+    state.zooms = state.zooms ?? new Set();
+    state.zooms.add(Math.round(zoom * 1000) / 1000);
+    if (process.env.DRY) state.frame++;
+    else await page.screenshot({ path: `${dir}/${String(state.frame++).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 92 });
   }
 }
 
@@ -85,14 +90,65 @@ async function installLib() {
       else dst[k] = src[k];
     }
   };
+  // No achievements in the reel: nothing unlocks, so no pop-ups.
+  g.achievements.unlock = () => {};
   const DEG = Math.PI / 180;
   const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const held = new Set();
-  const key = (code, down) => {
+  const press = (code, down) => {
     if (down === held.has(code)) return;
     if (down) held.add(code);
     else held.delete(code);
     window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }));
+  };
+  // ---- The human pilot ----
+  // The controllers ask for keys up or down every tick; a person can't. Here each change only happens after a
+  // reaction time, and once a key goes down (or up) it stays that way for a moment, so control comes in taps
+  // and overshoots a little. Its own random numbers, so the game's (rocks, jobs) play out as staged.
+  const H = { on: 1, rng: () => 0.5, phase: [] };
+  const seedHuman = (n) => {
+    let x = (n * 2654435761) >>> 0 || 1;
+    H.rng = () => {
+      x ^= x << 13;
+      x ^= x >>> 17;
+      x ^= x << 5;
+      return (x >>> 0) / 4294967296;
+    };
+    H.phase = Array.from({ length: 12 }, () => H.rng() * Math.PI * 2);
+  };
+  seedHuman(1);
+  const hr = (lo, hi) => lo + (hi - lo) * H.rng();
+  const TURN = new Set(['KeyA', 'KeyD']);
+  /** Per key: what the pilot wants, since when, and what they've actually got and since when. */
+  const ks = new Map();
+  const ksOf = (code) => {
+    if (!ks.has(code)) ks.set(code, { want: false, wantAt: 0, react: 0, at: -1, hold: 0 });
+    return ks.get(code);
+  };
+  const key = (code, down) => {
+    if (!H.on) return press(code, down);
+    const k = ksOf(code);
+    if (k.want !== down) {
+      k.want = down;
+      k.wantAt = g.time;
+      k.react = H.on * (TURN.has(code) ? hr(0.05, 0.12) : hr(0.08, 0.2));
+    }
+  };
+  window.__pump = () => {
+    for (const [code, k] of ks) {
+      if (k.want === held.has(code)) continue;
+      if (g.time - k.wantAt < k.react || g.time - k.at < k.hold) continue;
+      press(code, k.want);
+      k.at = g.time;
+      // Turning is done in quick taps; the thrusters in longer burns.
+      k.hold = H.on * (TURN.has(code) ? (k.want ? hr(0.035, 0.08) : hr(0.03, 0.08)) : k.want ? hr(0.07, 0.18) : hr(0.05, 0.14));
+    }
+  };
+  /** A slow, smooth wander (about -1..1), different for each `ch`annel: where a person's aim drifts. */
+  const wander = (ch) => {
+    const t = g.time;
+    const p = H.phase;
+    return (Math.sin(t * 0.9 + p[ch * 3]) + Math.sin(t * 1.7 + p[ch * 3 + 1]) * 0.6 + Math.sin(t * 3.1 + p[ch * 3 + 2]) * 0.3) / 1.9;
   };
   const R = {
     g,
@@ -104,7 +160,16 @@ async function installLib() {
       window.dispatchEvent(new KeyboardEvent('keyup', { code }));
     },
     release() {
-      for (const c of [...held]) key(c, false);
+      for (const c of [...held]) press(c, false);
+      ks.clear();
+    },
+    /** A different human take (their own random numbers: reaction times, taps, wander). */
+    humanSeed(n) {
+      seedHuman(n);
+    },
+    /** How human the pilot is: 1 (default) to 0 (exact, as the computer flies). */
+    human(h) {
+      H.on = h;
     },
     d(a, b) {
       return g.space.delta(a, b);
@@ -122,6 +187,8 @@ async function installLib() {
       window.__seed(seed);
       window.__ctl = null;
       R.release();
+      seedHuman(seed);
+      H.on = Number(window.__human ?? 1);
       restore(tuning, defaults);
       g.resetWorld();
       document.getElementById('restart').hidden = true;
@@ -129,8 +196,7 @@ async function installLib() {
       rr.sctx.clearRect(0, 0, rr.W, rr.H); // no afterglow carried over from the last shot
       Object.assign(ui, { hideHud: false, hideWorld: false, hideTitle: false });
       g.credits = 0;
-      // A seasoned pilot: reputation enough for any job, so what a ship can take is down to the ship. And no
-      // achievement pop-ups carried in from the shots before (no stats building up across the reel).
+      // A seasoned pilot: reputation enough for any job, so what a ship can take is down to the ship.
       for (const k of Object.keys(g.rep.values)) g.rep.values[k] = 1000;
       g.achievements.devReset();
       if (g.ship.hullDef.id !== hullId) {
@@ -228,10 +294,10 @@ async function installLib() {
     /** One control step: turn the nose towards `target` angle with the rotation keys (braking in time). */
     aim(target) {
       const s = g.ship;
-      const da = wrapA(target - s.angle);
+      const da = wrapA(target + H.on * 0.06 * wander(0) - s.angle);
       const alpha = s.hullDef.accel.turn * DEG * 0.7;
       const want = Math.sign(da) * Math.min(Math.sqrt(2 * alpha * Math.abs(da)), 6);
-      const tol = 0.08;
+      const tol = 0.08 + H.on * 0.08;
       key('KeyD', s.angVel < want - tol);
       key('KeyA', s.angVel > want + tol);
       return Math.abs(da);
@@ -242,8 +308,9 @@ async function installLib() {
      */
     translate(v, band = 5) {
       const s = g.ship;
-      const ex = v.x - s.vel.x;
-      const ey = v.y - s.vel.y;
+      band += H.on * 7;
+      const ex = v.x + H.on * 14 * wander(1) - s.vel.x;
+      const ey = v.y + H.on * 14 * wander(2) - s.vel.y;
       const f = { x: Math.cos(s.angle), y: Math.sin(s.angle) };
       const ef = ex * f.x + ey * f.y;
       const er = -ex * f.y + ey * f.x;
@@ -315,6 +382,27 @@ async function installLib() {
         return along < 0 || along > 1800 || Math.abs(-d.x * u.y + d.y * u.x) - a.radius > 140;
       });
       return best;
+    },
+    /**
+     * Staging: rocks (other than `except`) on course to hit the ship in the next `horizon` s are eased off it,
+     * a little each step (`dt`), so the change of course doesn't show.
+     */
+    deflect(dt, except = [], horizon = 1.6, margin = 50) {
+      const s = g.ship;
+      for (const a of g.asteroids) {
+        if (except.includes(a)) continue;
+        const d = g.space.delta(s.pos, a.pos);
+        const rv = { x: a.vel.x - s.vel.x, y: a.vel.y - s.vel.y };
+        const v2 = rv.x * rv.x + rv.y * rv.y;
+        if (v2 < 1) continue;
+        const tc = Math.max(0, Math.min(horizon, -(d.x * rv.x + d.y * rv.y) / v2));
+        const cx = d.x + rv.x * tc, cy = d.y + rv.y * tc;
+        const miss = Math.hypot(cx, cy);
+        if (miss > a.radius + s.radius + margin) continue;
+        const n = miss > 1e-3 ? { x: cx / miss, y: cy / miss } : { x: -rv.y / Math.sqrt(v2), y: rv.x / Math.sqrt(v2) };
+        a.vel.x += n.x * 400 * dt;
+        a.vel.y += n.y * 400 * dt;
+      }
     },
     /** Hold or let go of keys by name. */
     hold(codes, on = true) {

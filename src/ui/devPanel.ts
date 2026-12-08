@@ -160,6 +160,8 @@ export class DevPanel {
     rp.add(at, 'redStrain', 0.1, 1, 0.05).name('Safe Hands: red strain');
     rp.add(at, 'sparkStrain', 0.1, 1, 0.05).name('Trust Me: sparking strain');
     rp.add(at, 'needleSpeed', 0, 500, 10).name('Needle: min speed');
+    rp.add(at, 'bigDogCreds', 1000, 50000, 500).name('Big Dog: creds');
+    rp.add(at, 'catapultTime', 0.5, 10, 0.5).name('Catapult: seconds');
     // Grant one: pick it, then press grant (it unlocks as if earned, with its pop-up).
     const grant = { pick: ACHIEVEMENT_IDS[0], grant: () => this.game.achievements.unlock(grant.pick) };
     rp.add(grant, 'pick', Object.fromEntries(ACHIEVEMENT_IDS.map((id) => [ACHIEVEMENTS[id].name, id]))).name('Achievement');

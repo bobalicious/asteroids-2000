@@ -4,10 +4,13 @@
 // Each unlock is queued in `unlocked` for the pop-up (ui/achievementToast.ts) to show.
 // When the game moves to Steam: unlock() becomes a call to Steam's achievements.
 
-import { type V, dot, len, rotate, scale, sub } from '../core/vec';
+import { type V, add, cross, dot, len, rotate, scale, sub } from '../core/vec';
+import { insideConvex } from '../core/geom';
 import { ACHIEVEMENTS, ACHIEVEMENT_IDS, type AchievementId } from '../data/achievements';
 import type { ScanKind } from '../data/anomalies';
 import { CARGO } from '../data/cargo';
+import { WEAPONS, type WeaponKind } from '../data/weapons';
+import type { Cargo } from './cargo';
 import type { Game } from './game';
 import type { Job } from './missions';
 import { tuning } from './tuning';
@@ -22,6 +25,9 @@ interface Saved {
 const boardType = (job: Job) => (job.kind === 'deliver' && CARGO[job.cargo].towed ? 'heavy' : job.kind);
 const BOARD_TYPES = 4;
 const DIAMOND = 2;
+const DART = 1;
+/** Every weapon (equipment, such as the tractor beam, isn't one). */
+const WEAPON_KINDS = (Object.keys(WEAPONS) as WeaponKind[]).filter((k) => WEAPONS[k].weapon);
 
 const t = () => tuning.achievements;
 
@@ -63,6 +69,12 @@ export class Achievements {
   private peakStrain = 0;
   private dockStrain = 0;
   private wasAutoDocking = false;
+  /** Capture targets, and when the tractor beam or the grapple last let go of them (game time). */
+  private flung = new Map<Cargo, number>();
+  /** The held job, if a part of the ship was destroyed while you had it. */
+  private woundedJob = -1;
+  /** Moonwalker: the station you undocked from, while you haven't used forward thrust since (-1: no). */
+  private moonFrom = -1;
 
   constructor(private game: Game) {
     this.load();
@@ -92,6 +104,8 @@ export class Achievements {
     this.strainJob = -1;
     this.peakStrain = this.dockStrain = 0;
     this.wasAutoDocking = false;
+    this.flung.clear();
+    this.woundedJob = this.moonFrom = -1;
   }
 
   /** Each step (not after game over): time alive, speed, the volatile cargo, threading the needle. */
@@ -104,6 +118,10 @@ export class Achievements {
     const flying = ship.alive && !g.docked;
     this.fast = flying && len(ship.vel) > t().rocketSpeed ? this.fast + dt : 0;
     if (this.fast >= t().rocketTime) this.unlock('rocketMan');
+
+    if (g.credits >= t().bigDogCreds) this.unlock('bigDog');
+    // Moonwalker: any forward thrust of your own (not the station's docking) spoils it; so does losing the ship.
+    if (!ship.alive || (flying && !g.autoDocking && ship.cmd.fwd > 0)) this.moonFrom = -1;
 
     this.trackStrain();
     if (flying && !g.autoDocking && len(ship.vel) >= t().needleSpeed) this.checkNeedle();
@@ -131,39 +149,29 @@ export class Achievements {
   }
 
   /**
-   * Thread the Needle: the ship between two rocks (on the line between them, inside the gap), clear of both
-   * but with less than its own width to spare on each side.
+   * Thread the Needle: flying between two rocks (one each side of the way you're heading, both alongside you),
+   * clear of both, with less than the ship's width to spare on each side. Gaps are measured between the
+   * outlines (not the rocks' bounding circles, which reach well past their jagged edges).
    */
   private checkNeedle(): void {
     const g = this.game;
     const ship = g.ship;
-    const pts = ship.collider.map((p) => rotate(p, ship.angle));
     const ys = ship.collider.map((p) => p.y);
     const width = Math.max(...ys) - Math.min(...ys);
-    const near = g.asteroids
-      .map((a) => ({ a, d: g.space.delta(ship.pos, a.pos) }))
-      .filter(({ a, d }) => len(d) < ship.radius + a.radius + width + 40);
-    for (let i = 0; i < near.length; i++) {
-      for (let j = i + 1; j < near.length; j++) {
-        const A = near[i];
-        const B = near[j];
-        const ab = sub(B.d, A.d);
-        const L = len(ab);
-        if (L < 1e-6) continue;
-        const u = scale(ab, 1 / L);
-        const rel: V = scale(A.d, -1); // the ship, from rock A's centre
-        const along = dot(rel, u);
-        const off = Math.abs(rel.x * u.y - rel.y * u.x);
-        if (off > width / 2) continue; // not on the line between them
-        const ext = pts.map((p) => dot(p, u));
-        const clearA = along + Math.min(...ext) - A.a.radius;
-        const clearB = L - B.a.radius - (along + Math.max(...ext));
-        if (clearA > 0 && clearB > 0 && clearA < width && clearB < width) {
-          this.unlock('threadNeedle');
-          return;
-        }
-      }
+    const heading = scale(ship.vel, 1 / len(ship.vel));
+    const shipPts = ship.collider.map((p) => rotate(p, ship.angle));
+    let left = false;
+    let right = false;
+    for (const a of g.asteroids) {
+      const d = g.space.delta(ship.pos, a.pos);
+      if (len(d) > ship.radius + a.radius + width) continue;
+      if (Math.abs(dot(d, heading)) > a.radius) continue; // not alongside
+      const gap = polyGap(shipPts, a.collider.map((p) => add(d, rotate(p, a.angle))));
+      if (gap <= 0 || gap >= width) continue;
+      if (cross(heading, d) > 0) left = true;
+      else right = true;
     }
+    if (left && right) this.unlock('threadNeedle');
   }
 
   /** A rock destroyed. */
@@ -191,6 +199,8 @@ export class Achievements {
 
   /** Docked at a station (flown in, or waking up there after the escape pod). */
   visited(stationId: number): void {
+    if (this.moonFrom >= 0 && this.moonFrom !== stationId) this.unlock('moonwalker');
+    this.moonFrom = -1;
     this.boardSeen = this.tookJob = false;
     if (this.visitedIds.has(stationId)) return;
     this.visitedIds.add(stationId);
@@ -211,6 +221,32 @@ export class Achievements {
     if (this.boardSeen && !this.tookJob && ++this.boardsLeft >= 5) this.unlock('understudy');
     this.boardSeen = this.tookJob = false;
     this.dockStrain = 0;
+    this.moonFrom = this.game.station.id;
+  }
+
+  /** Bought at the Armoury. */
+  bought(kind: WeaponKind): void {
+    if (!WEAPONS[kind].weapon) return;
+    this.unlock('pimpMyRide');
+    if (WEAPON_KINDS.every((k) => this.game.loadout.owned(k) > 0)) this.unlock('justWhatYouSee');
+  }
+
+  /** A part of the ship (an engine or a hardpoint) destroyed. */
+  partLost(): void {
+    const job = this.game.missions.active;
+    if (job) this.woundedJob = job.id;
+  }
+
+  /** A capture target let go by the grapple, or pulled by the tractor beam. */
+  cargoFlung(c: Cargo): void {
+    if (this.game.missions.active?.id === c.jobId && this.game.missions.active.kind === 'capture') this.flung.set(c, this.game.time);
+  }
+
+  /** Cargo knocked to nothing. */
+  cargoSmashed(c: Cargo): void {
+    const at = this.flung.get(c);
+    if (at !== undefined && this.game.time - at <= t().catapultTime) this.unlock('catapult');
+    this.flung.delete(c);
   }
 
   /** The scanner finished a scan. */
@@ -234,7 +270,8 @@ export class Achievements {
     if (job.kind === 'deliver') {
       const left = timed && !timed.expired ? timed.limit - (g.missions.clock - job.acceptedAt) : Infinity;
       if (left < 5) this.unlock('justInTime');
-      if (timed && left > timed.limit / 2) this.unlock('speedDemon');
+      if (timed && !timed.expired && left > timed.limit / 2) this.unlock('speedDemon');
+      if (timed?.expired && timed.onExpire === 'late') this.unlock('lateNever');
       if (CARGO[job.cargo].mass >= 2 * g.ship.mass) this.unlock('biggerBoat');
       if (volatile && this.strainJob === job.id) {
         if (this.peakStrain < t().redStrain) this.unlock('safeHands');
@@ -242,6 +279,10 @@ export class Achievements {
       }
     }
     if (bonus) this.unlock('brucey');
+    if (this.woundedJob === job.id) this.unlock('fleshWound');
+    if (job.kind === 'capture' && g.ship.hullDef.id === DART && g.loadout.items.every((it) => it.kind === 'tractor' || !g.loadout.fitted.includes(it.id))) {
+      if (g.loadout.fitted.some((id) => id !== null && g.loadout.item(id)?.kind === 'tractor')) this.unlock('lightweight');
+    }
 
     this.jobs++;
     if (job.kind === 'capture') this.captures++;
@@ -301,4 +342,25 @@ export class Achievements {
       // Unreadable: start again.
     }
   }
+}
+
+/** Distance between two convex outlines that don't overlap (0 if they touch or overlap). */
+function polyGap(A: V[], B: V[]): number {
+  if (A.some((p) => insideConvex(B, p)) || B.some((p) => insideConvex(A, p))) return 0;
+  let best = Infinity;
+  const edges = (P: V[], Q: V[]) => {
+    for (const p of P) {
+      for (let i = 0; i < Q.length; i++) best = Math.min(best, segDist(p, Q[i], Q[(i + 1) % Q.length]));
+    }
+  };
+  edges(A, B);
+  edges(B, A);
+  return best;
+}
+
+function segDist(p: V, a: V, b: V): number {
+  const ab = sub(b, a);
+  const L2 = dot(ab, ab);
+  const t = L2 > 1e-9 ? Math.max(0, Math.min(1, dot(sub(p, a), ab) / L2)) : 0;
+  return len(sub(p, add(a, scale(ab, t))));
 }

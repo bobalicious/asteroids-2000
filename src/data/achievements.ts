@@ -1,6 +1,6 @@
 // Achievements (DESIGN §9.3). Ranked like Steam's, by how rare they are: Steam works that out from how many
 // players have each one; until the game is on Steam, each has a fixed rarity here.
-// Hidden ones (hidden: true) show only their icon until you have them.
+// Hidden ones (hidden: true) show their icon and name, but not how to get them, until you have them.
 // Icons: vector lines in a box from -1 to 1 (y down), drawn in the rarity's colour inside a rounded square.
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'veryRare' | 'ultraRare';
@@ -24,7 +24,7 @@ export interface AchievementDef {
   description: string;
   rarity: Rarity;
   icon: IconLine[];
-  /** Hidden: until you have it, the list shows its icon but not its name or how to get it. */
+  /** Hidden: until you have it, the list shows its icon and name but not how to get it. */
   hidden?: boolean;
 }
 
@@ -454,6 +454,160 @@ export const ACHIEVEMENTS = {
       line([-0.9, 0], [-0.62, 0]),
       line([-0.5, 0], [-0.3, 0]),
       line([0.5, 0], [0.9, 0]),
+    ],
+  },
+  lateNever: {
+    name: 'BETTER LATE THAN NEVER',
+    description: 'DELIVER A PACKAGE LATE',
+    rarity: 'common',
+    icon: [
+      // A package, and a clock past its time.
+      shape([-0.9, -0.1], [0.1, -0.1], [0.1, 0.8], [-0.9, 0.8]),
+      line([-0.9, 0.25], [0.1, 0.25]),
+      ring(0.42, -0.4, 0.45),
+      line([0.42, -0.4], [0.42, -0.72]),
+      line([0.42, -0.4], [0.66, -0.22]),
+    ],
+  },
+  pimpMyRide: {
+    name: 'PIMP MY RIDE!',
+    description: 'BUY YOUR FIRST WEAPON',
+    rarity: 'common',
+    icon: [
+      // A ship with a new gun, and a sparkle.
+      shape([0.5, 0.2], [-0.7, -0.35], [-0.45, 0.2], [-0.7, 0.75]),
+      line([-0.1, 0.2], [0.85, 0.2]),
+      line([0.85, 0.05], [0.85, 0.35]),
+      line([0.2, -0.85], [0.2, -0.35]),
+      line([-0.05, -0.6], [0.45, -0.6]),
+    ],
+  },
+  forecourt: {
+    name: 'FRESH OFF THE FORECOURT',
+    description: 'BUY A NEW HULL',
+    rarity: 'common',
+    icon: [
+      // A new hull with its price tag.
+      shape([0.7, 0.15], [-0.75, -0.55], [-0.45, 0.15], [-0.75, 0.85]),
+      line([0.15, -0.12], [0.45, -0.7]),
+      shape([0.3, -0.7], [0.6, -0.7], [0.9, -0.95], [0.9, -0.45], [0.6, -0.45], [0.3, -0.45]),
+    ],
+  },
+  justWhatYouSee: {
+    name: 'JUST WHAT YOU SEE PAL...',
+    description: 'OWN EVERY WEAPON',
+    rarity: 'rare',
+    icon: [
+      // The rack: five weapons side by side.
+      line([-0.8, 0.8], [0.8, 0.8]),
+      line([-0.7, 0.8], [-0.7, -0.4]),
+      line([-0.35, 0.8], [-0.35, -0.7]),
+      shape([-0.1, 0.8], [0.1, 0.8], [0.1, -0.3], [0, -0.55], [-0.1, -0.3]),
+      line([0.35, 0.8], [0.35, -0.5]),
+      { closed: false, pts: arc(0.7, -0.1, 0.25, -Math.PI * 0.75, -Math.PI * 0.25, 6) },
+      line([0.7, 0.8], [0.7, -0.1]),
+    ],
+  },
+  lightweight: {
+    name: 'LIGHTWEIGHT!',
+    description: 'FLY THE DART WITH NOTHING BUT A TRACTOR BEAM AND FINISH A RETRIEVAL JOB',
+    rarity: 'rare',
+    hidden: true,
+    icon: [
+      // A small dart, its beam reaching out to a satellite.
+      shape([-0.3, 0], [-0.9, -0.3], [-0.75, 0], [-0.9, 0.3]),
+      line([-0.25, -0.08], [0.45, -0.35]),
+      line([-0.25, 0.08], [0.45, 0.35]),
+      shape([0.5, -0.15], [0.8, -0.15], [0.8, 0.15], [0.5, 0.15]),
+      line([0.65, -0.15], [0.65, -0.5]),
+    ],
+  },
+  bigDog: {
+    name: 'BIG DOG',
+    description: 'HAVE 10,000 CREDS AT ONCE',
+    rarity: 'uncommon',
+    icon: [
+      // A stack of coins.
+      ring(0, -0.55, 0.32),
+      shape([-0.75, 0.05], [0.75, 0.05], [0.75, 0.3], [-0.75, 0.3]),
+      shape([-0.75, 0.3], [0.75, 0.3], [0.75, 0.55], [-0.75, 0.55]),
+      shape([-0.75, 0.55], [0.75, 0.55], [0.75, 0.8], [-0.75, 0.8]),
+    ],
+  },
+  indecisive: {
+    name: 'I USED TO BE INDECISIVE',
+    description: 'DESTROY A TARGET WITH A HOMING MISSILE THAT CHANGED TARGET',
+    rarity: 'uncommon',
+    icon: [
+      // A missile's path, swerving from one rock to another.
+      line([-0.9, 0.7], [-0.3, 0.1], [0.05, -0.45]),
+      line([-0.3, 0.1], [0.45, 0.35]),
+      ring(0.25, -0.65, 0.22, 7),
+      star(6, 0.3, 0.13, 0),
+    ].map((l, i) => (i === 3 ? { ...l, pts: l.pts.map(([x, y]) => [x + 0.62, y + 0.42] as [number, number]) } : l)),
+  },
+  catapult: {
+    name: 'CATAPULT',
+    description: 'DESTROY A CAPTURE TARGET BY FLINGING IT WITH THE TRACTOR BEAM',
+    rarity: 'rare',
+    icon: [
+      // Flung on an arc, smashing into a rock.
+      { closed: false, pts: arc(0, 0.75, 0.85, -Math.PI, -Math.PI * 0.3, 10) },
+      shape([-0.95, 0.55], [-0.65, 0.55], [-0.65, 0.85], [-0.95, 0.85]),
+      shape([0.4, -0.15], [0.85, -0.05], [0.95, 0.4], [0.55, 0.7], [0.25, 0.35]),
+      line([0.15, -0.35], [0.0, -0.55]),
+      line([0.3, -0.45], [0.35, -0.7]),
+    ],
+  },
+  blueOnBlue: {
+    name: 'BLUE ON BLUE!',
+    description: 'KILL YOURSELF WITH YOUR OWN MISSILE BLAST',
+    rarity: 'common',
+    icon: [
+      // A missile turning back on its ship.
+      shape([-0.2, 0.45], [-0.85, 0.15], [-0.7, 0.45], [-0.85, 0.75]),
+      { closed: false, pts: arc(0.1, -0.05, 0.55, Math.PI * 0.6, Math.PI * 2.1, 14) },
+      star(8, 0.32, 0.14),
+    ].map((l, i) => (i === 2 ? { ...l, pts: l.pts.map(([x, y]) => [x - 0.25, y + 0.42] as [number, number]) } : l)),
+  },
+  dieAnotherDay: {
+    name: 'DIE ANOTHER DAY',
+    description: 'LAUNCH THE ESCAPE POD AND SURVIVE',
+    rarity: 'common',
+    icon: [
+      // The pod, flying clear of the wreck.
+      shape([-0.1, -0.35], [0.5, -0.35], [0.8, -0.1], [0.5, 0.15], [-0.1, 0.15]),
+      line([0.15, -0.35], [0.15, 0.15]),
+      line([-0.25, -0.1], [-0.55, -0.1]),
+      line([-0.8, 0.45], [-0.55, 0.7]),
+      line([-0.45, 0.4], [-0.35, 0.75]),
+      line([-0.95, 0.75], [-0.7, 0.9]),
+    ],
+  },
+  fleshWound: {
+    name: "IT'S JUST A FLESH WOUND!",
+    description: 'LOSE A PART TO DAMAGE AND FINISH THE JOB ANYWAY',
+    rarity: 'uncommon',
+    icon: [
+      // A ship missing a wing, and a tick.
+      shape([0.4, 0], [-0.7, -0.55], [-0.45, 0], [-0.1, 0.18]),
+      line([-0.35, 0.35], [-0.6, 0.6]),
+      line([-0.15, 0.45], [-0.2, 0.75]),
+      line([0.2, 0.55], [0.45, 0.8], [0.9, 0.25]),
+    ],
+  },
+  moonwalker: {
+    name: 'MOONWALKER',
+    description: 'FLY BACKWARDS ALL THE WAY BETWEEN TWO STATIONS (NO FORWARD THRUST)',
+    rarity: 'veryRare',
+    hidden: true,
+    icon: [
+      // A ship heading right, tail first, between two stations.
+      ring(-0.75, 0, 0.18, 8),
+      ring(0.75, 0, 0.18, 8),
+      shape([-0.3, 0], [0.25, -0.28], [0.12, 0], [0.25, 0.28]),
+      line([0.3, -0.5], [0.55, -0.5]),
+      line([0.45, -0.6], [0.55, -0.5], [0.45, -0.4]),
     ],
   },
 } satisfies Record<string, AchievementDef>;

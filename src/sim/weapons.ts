@@ -20,6 +20,8 @@ export interface Missile {
   angVel: number;
   age: number;
   target: Asteroid | null;
+  /** It lost its first target and went for another (I Used to Be Indecisive). */
+  retargeted?: boolean;
   /** Engine firing this step (for the flame). */
   thrusting: boolean;
 }
@@ -99,6 +101,7 @@ export class Weapons {
     this.tractorStrength = 0;
     this.scanOn = false;
     this.scanProgress = 0;
+    this.scanCalled = 0;
     this.scanWhy = '';
     this.scanTarget = null;
     this.msg = '';
@@ -303,6 +306,7 @@ export class Weapons {
       game.cargo.attach(target);
       return;
     }
+    if ('jobId' in target) game.achievements.cargoFlung(target);
     if ('hp' in target) {
       const force = t.force * k;
       target.vel = add(target.vel, scale(toShip, (force / target.mass) * dt));
@@ -456,7 +460,10 @@ export class Weapons {
       if (m.kind === 'homing') {
         const h = tuning.weapons.homing;
         // Its target destroyed, it goes for the next thing ahead of it (while it still has guidance).
-        if (m.target && !game.asteroids.includes(m.target)) m.target = m.age < h.lockTime ? this.retarget(m) : null;
+        if (m.target && !game.asteroids.includes(m.target)) {
+          m.target = m.age < h.lockTime ? this.retarget(m) : null;
+          if (m.target) m.retargeted = true;
+        }
         const guiding = m.target && m.age < h.lockTime;
         if (guiding && m.target) {
           // Steer like a ship: turn the nose to where it needs to accelerate, and burn when it's pointing there.
@@ -521,7 +528,10 @@ export class Weapons {
       if (!hit && m.age > 0.5 && game.ship.alive && !game.docked && game.pointInBody(game.ship, m.pos, 4)) hit = true;
       if (hit) {
         ms.splice(i, 1);
+        const shipWasAlive = game.ship.alive;
         this.explode(stop ?? m.pos, t.blastRadius, t.blastDamage, t.blastImpulse, m.kind === 'homing' ? '#ff6ad5' : '#ffb020');
+        if (shipWasAlive && !game.ship.alive) game.achievements.unlock('blueOnBlue');
+        if (m.retargeted && m.target && !game.asteroids.includes(m.target)) game.achievements.unlock('indecisive');
       }
     }
   }

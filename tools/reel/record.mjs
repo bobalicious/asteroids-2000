@@ -17,13 +17,13 @@ for (const shot of SHOTS) {
   const state = { frame: 0 };
   const t0 = Date.now();
   await shot.run(page, (s) => film(page, dir, s, state), (s) => preroll(page, s));
-  encode(dir, `${OUT}${shot.id}.mp4`);
-  console.log(`${shot.id}  ${state.frame} frames  ${((Date.now() - t0) / 1000).toFixed(0)}s  ${shot.title}`);
+  if (!process.env.DRY) encode(dir, `${OUT}${shot.id}.mp4`);
+  console.log(`${shot.id}  zoom ${[...(state.zooms ?? [])].length > 3 ? 'varies' : [...(state.zooms ?? [])].join(',')}  ${state.frame} frames  ${((Date.now() - t0) / 1000).toFixed(0)}s  ${shot.title}`);
 }
 await browser.close();
 if (errs.length) console.log('page errors:', errs);
 
-if (!only.length || join) {
+if (!process.env.DRY && (!only.length || join)) {
   // Join, with a fade up from black at the start and a fade out at the end.
   const list = SHOTS.map((s) => `file '${OUT}${s.id}.mp4'`).join('\n');
   writeFileSync(`${OUT}list.txt`, list);

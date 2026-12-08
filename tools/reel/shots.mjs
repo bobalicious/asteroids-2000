@@ -68,6 +68,8 @@ export const SHOTS = [
             return;
           }
           // Knocked about: kill the spin and the drift, nose round on to the rock, then shoot it to pieces.
+          // (Staging: none of the other rocks hit it again meanwhile.)
+          R.deflect(dt, [rock]);
           R.hold('KeyS', false);
           const alive = R.g.asteroids.includes(rock);
           if (!alive && state.rockGone === null) state.rockGone = t;
@@ -103,6 +105,7 @@ export const SHOTS = [
     async run(page, film, pre) {
       await ctl(page, () => {
         R.reset(1, ['pea']);
+        R.human(0.6); // threading rocks at speed: concentrating, steadier than usual
         const p = R.openSpace(8000, 1400);
         // The line: up and to the left, in an S. Rocks sit just off it on the inside of each bend, and a few cross
         // it just behind the ship. Laid out on axes along the run (u along, v across).
@@ -403,6 +406,7 @@ export const SHOTS = [
     async run(page, film, pre) {
       await ctl(page, () => {
         R.reset(3, ['tractor']);
+        R.human(0.8); // a careful approach to the astronaut
         const p = R.openSpace(6000, 900);
         const j = R.findJob(R.g.station, (j) => j.cargo === 'astronaut' && !j.traits.length);
         R.g.missions.accept(R.g.station, j);

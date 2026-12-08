@@ -1,6 +1,6 @@
 # Achievement ideas (for review)
 
-A long list of possible achievements, for you to pick from, name, and vary. Nothing here is decided. (Since this was written, the ones named in the scratchpad have been built: DESIGN §9.3 has the current set. The table below is the first eight.)
+A long list of possible achievements, for you to pick from, name, and vary. Nothing here is decided. (Since this was written, every one named in the scratchpad has been built: DESIGN §9.3 has the current set. The table below is the first eight.)
 
 - **Name:** left blank for you. A few rows carry a working note in the trigger to make the idea clear.
 - **Tiers:** suggested steps, where it could become a series (e.g. 10 / 50 / 250). Each step would be its own achievement.

@@ -1,12 +1,14 @@
 # Plan of action
 
+## Highlights reel changes
+- 'More human' doesn't mean oscillating from turning one way to the other back and forth - in general - it means over compensating and then reacting.  On the black hole scan, the switching back and forth works well - but in general it doesn't.  Just a few extra bursts here and there are needed - turning slightly too far, then turning back.  Not having split second perfect reaction time and perfect alignment every time.
+- I really like the escape pod bouncing around
+- When the black hole collapses, we don't get a 'mission failed' in the video
+
 ## Minor fixes
 
-- Don't like the 'slow down' warning effect when approaching a station
-- Shots should visibly 'end' when they reach their range
-- When the black hole collapses, we don't get a 'mission failed'
-- Homing missile targetting should disable when the target is outside of a second cone, or more than a slightly larger distance
-- When a homing missile is fired, if its target is destroyed, then the missile should target the next available thing.
+- When the escape pod is released, if it hits something it should try to stop itself from spinning.
+- Speed demon is detecting its success criteria wrong - I had it when I delivered late.
 
 ## World
 
@@ -67,17 +69,19 @@ All achievements are within a single life.  Once earned they stay, but counters 
   - **Understudy Constantine?** - Leave 5 job boards in a row without taking a job - U (hidden)
   - **Thread the Needle** - Fly between two rocks with less than a ship's width either side - VR
 
-Buy your first part
-Buy a new hull
-Own every weapon
-Fly the Dart with nothing but a tractor beam and finish a job - R (hidden)
-Have 10,000 creds at once
-Destroy a target with a homing missile that changed target
-Destroy a capture target by flinging it with the tractor beam
-Kill yourself with your own missile blast
-Launch the escape pod
-Lose a part to damage and finish the job anyway
-Fly backwards all the way between two stations (don't use forward thrust)
+New ones:
+  - **Better late than never** - Deliver a package later
+  - **Pimp my ride!** - Buy your first weapon
+  - **Fresh off the Forecourt** - Buy a new hull
+  - **Just what you see pal** - Own every weapon
+  - **Lightweight!** - Fly the Dart with nothing but a tractor beam and finish a retrieval job - R (hidden)
+  - **Big Dog** - Have 10,000 creds at once
+  - **I used to be indecisive** - Destroy a target with a homing missile that changed target
+  - **Cataplut ** - Destroy a capture target by flinging it with the tractor beam
+  - **Blue on Blue! ** - Kill yourself with your own missile blast
+  - **** - Launch the escape pod
+  - **I never quite** - Lose a part to damage and finish the job anyway
+  - **Moonwalker** - Fly backwards all the way between two stations (don't use forward thrust)
 
 ## Visual design
 

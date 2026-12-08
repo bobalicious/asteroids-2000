@@ -403,6 +403,10 @@ export const tuning = {
     sparkStrain: 0.6,
     /** Thread the Needle: only counts when flying at least this fast (wu/s). */
     needleSpeed: 100,
+    /** Big Dog: this many creds at once. */
+    bigDogCreds: 10000,
+    /** Catapult: the capture target destroyed within this many seconds of the tractor beam or grapple letting it go. */
+    catapultTime: 3,
   },
 };
 

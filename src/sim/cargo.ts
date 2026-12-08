@@ -171,7 +171,10 @@ export class CargoSystem {
     if (dmg <= 0 || !this.items.includes(c)) return;
     c.hp -= dmg;
     c.flash = 1;
-    if (c.hp <= 0) this.destroy(c, c.volatile ? 'EXPLODED' : 'DESTROYED');
+    if (c.hp <= 0) {
+      this.game.achievements.cargoSmashed(c);
+      this.destroy(c, c.volatile ? 'EXPLODED' : 'DESTROYED');
+    }
     else if (dmg >= 3) this.game.announce(`${CARGO[c.type].name} HIT: ${Math.round((100 * c.hp) / CARGO[c.type].hp)}%`, 'warn', 1.6);
   }
 

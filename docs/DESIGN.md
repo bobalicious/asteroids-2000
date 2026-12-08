@@ -712,9 +712,21 @@ Open questions for these are Q-E1 and Q-E4.
   | Easy Come, Easy Go | Shoot a fragment to pieces | Common |
   | Understudy Constantine? ✱ | Leave 5 job boards in a row without taking a job | Uncommon |
   | Thread the Needle | Fly between two rocks with less than a ship's width either side | Very Rare |
+  | Better Late than Never | Deliver a package late | Common (PROPOSED) |
+  | Pimp my Ride! | Buy your first weapon | Common (PROPOSED) |
+  | Fresh off the Forecourt | Buy a new hull | Common (PROPOSED) |
+  | Just What You See Pal... | Own every weapon | Rare (PROPOSED) |
+  | Lightweight! ✱ | Fly the Dart with nothing but a tractor beam and finish a retrieval job | Rare |
+  | Big Dog | Have 10,000 creds at once | Uncommon (PROPOSED) |
+  | I used to be indecisive | Destroy a target with a homing missile that changed target | Uncommon (PROPOSED) |
+  | Catapult | Destroy a capture target by flinging it with the tractor beam | Rare (PROPOSED) |
+  | Blue on Blue! | Kill yourself with your own missile blast | Common (PROPOSED) |
+  | Die Another Day | Launch the escape pod and survive | Common (PROPOSED) |
+  | It's Just a Flesh Wound! | Lose a part to damage and finish the job anyway | Uncommon (PROPOSED) |
+  | Moonwalker ✱ | Fly backwards all the way between two stations (don't use forward thrust) | Very Rare (PROPOSED) |
 
 - Build notes (how each is read; PROPOSED where the design didn't say, change freely):
-  - "Package" means a delivery job (small or heavy), not a capture; so Just in Time, Speed Demon, Safe Hands, Trust Me and Santa's Little Helper are delivery jobs only (Speed Demon: a delivery job's time limit).
+  - "Package" means a delivery job (small or heavy), not a capture; so Just in Time, Speed Demon, Safe Hands, Trust Me and Santa's Little Helper are delivery jobs only (Speed Demon: a delivery job's time limit, delivered before it ran out [fixed 2026-12-08: it was also given for late deliveries]).
   - "Visit" means docking there (waking up there after the escape pod counts). Nee-naw: the astronaut's time limit is the one to grapple it.
   - Old Timer: game time since the game started, docked or flying (not while paused).
   - Rocket Man: over 750 wu/s (the cap is 900) for 3 s in flight. Described as "TRAVEL AT NEAR TOP SPEED FOR 3 SECONDS".
@@ -728,14 +740,22 @@ Open questions for these are Q-E1 and Q-E4.
   - My Precious: a diamond fragment that fades away, is shot or falls into a black hole breaks the run.
   - Easy Come, Easy Go: any fragment shot or blown up.
   - Understudy Constantine?: a visit counts when you opened the Job Centre with no job held, and undocked without taking one; taking a job starts the count again.
-  - Thread the Needle: on the line between two rocks, inside the gap, clear of both but with less than the hull's width to spare each side (rock sizes are their outer radius), flying at 100 wu/s or more.
+  - Thread the Needle: a rock on each side of the way you're heading, both alongside the ship, each clear of it by less than the hull's width (measured between their outlines: the first version used the rocks' outer radius, which reaches well past their jagged edges, so tight gaps never counted), flying at 100 wu/s or more.
+  - Better Late than Never: a delivery job whose time ran out, on one that pays less when late (the others fail).
+  - Pimp my Ride!, Just What You See Pal...: weapons are the cannon, rapid cannon, missile launcher, homing missiles and shockwave; equipment (tractor beam, scanner, escape pod) doesn't count. The starting cannon counts towards owning every weapon.
+  - Lightweight!: a capture job ("retrieval") delivered in the Dart, with a tractor beam fitted and nothing else fitted.
+  - Big Dog: checked all the time, docked or flying.
+  - I used to be indecisive: a homing missile whose target was destroyed, which took another, and destroyed (or broke up) that one.
+  - Catapult: the capture job's target is knocked to nothing within 3 s of the tractor beam pulling it or the grapple letting it go.
+  - Blue on Blue!: your ship destroyed by the blast of your own missile (launcher or homing).
+  - Die Another Day: the escape pod gets you to a station (not into a black hole).
+  - It's Just a Flesh Wound!: an engine or hardpoint destroyed while you held the job, and then it's delivered.
+  - Moonwalker: undock, then dock at a different station without using forward thrust on the way (the station's own docking doesn't count; losing the ship spoils it). Reverse thrust, the side jets and turning are all fine.
   - The numbers are in the dev panel's tuning (`tuning.achievements`).
-- Not built yet (no names): buy your first part, buy a new hull, own every weapon, fly the Dart with nothing but a tractor beam and finish a job (hidden, Rare), have 10,000 creds at once, destroy a target with a homing missile that changed target, destroy a capture target by flinging it with the tractor beam, kill yourself with your own missile blast, launch the escape pod, lose a part to damage and finish the job anyway, fly backwards all the way between two stations.
 - Build notes: rarity colours are grey-white, green, blue, purple and gold. Dev panel "Reputation & achievements": grant a chosen achievement (as if earned, with its pop-up), forget all achievements, and show every pop-up. While the dev panel is open, the pop-ups sit to its left.
-- **Seeing them all [DECIDED 2026-12-07]:** from the pause menu (§10). Each is shown with its badge, rarity, name and how to get it; ones you have are in their rarity's colour, the rest greyed out and marked LOCKED (still saying how to get them). Ordered **most common first, then alphabetically** [DECIDED 2026-12-07]. "3 / 8 UNLOCKED" at the top.
-- **Hidden achievements [DECIDED 2026-12-07]:** an achievement can be hidden: until you have it, you can see its icon but not what it's for. PROPOSED: the list shows its badge (greyed, like any locked one) and rarity, with HIDDEN ACHIEVEMENT for its name and "??? KEEP PLAYING TO FIND IT" for how to get it; it sorts by that name, so its place doesn't give it away. Once you have it, it shows like any other. Build note: `hidden: true` on its entry in `src/data/achievements.ts`. Hidden now: We're going to need a bigger boat, Gaze into the Abyss, Trust me it's fine, Understudy Constantine?.
+- **Seeing them all [DECIDED 2026-12-07]:** from the pause menu (§10). Each is shown with its badge, rarity, name and how to get it; ones you have are in their rarity's colour, the rest greyed out and marked LOCKED (still saying how to get them). Ordered **most common first, then alphabetically** [DECIDED 2026-12-07], with the hidden ones at the end of each rarity [DECIDED 2026-12-08]. "3 / 8 UNLOCKED" at the top.
+- **Hidden achievements [DECIDED 2026-12-07]:** an achievement can be hidden: until you have it, you can see its icon and name but not what you need to do [name shown: DECIDED 2026-12-08]. The list shows its badge (greyed, like any locked one), rarity and name, with "??? KEEP PLAYING TO FIND IT" (PROPOSED wording) for how to get it. Once you have it, it shows like any other. Build note: `hidden: true` on its entry in `src/data/achievements.ts`. Hidden now: We're going to need a bigger boat, Gaze into the Abyss, Trust me it's fine, Understudy Constantine?, Lightweight!, Moonwalker.
 - Ideas for more: `docs/achievement-ideas.md` (a long list for review, nothing decided).
-- OPEN: names for the unnamed ones above.
 
 ---
 
@@ -1006,3 +1026,4 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-07 | Pause menu (ESC or P in flight): RESUME and ACHIEVEMENTS, which lists every achievement, locked ones greyed out | See §10, §9.3 |
 | 2026-12-07 | Hidden achievements: the icon shows, but not what it's for, until you have it. A list of achievement ideas for review | See §9.3, achievement-ideas.md |
 | 2026-12-08 | 23 more achievements from the scratchpad (31 in all); four hidden; achievement counts are for one game | See §9.3 |
+| 2026-12-08 | 12 more achievements (43 in all); Lightweight! and Moonwalker hidden. Hidden ones show their name (only how to get them is hidden), and are listed last in each rarity. Speed Demon no longer given for late deliveries; Thread the Needle measures the gaps between the rocks' outlines | See §9.3 |
