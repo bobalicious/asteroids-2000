@@ -28,29 +28,29 @@ const wingTruss = (len: number, wing: PartSpec, mid = false): PartSpec =>
 
 export const STATIONS: StationDef[] = [
   {
-    // The original layout: a node with a docking capsule forward, a lab aft with radiators, and a truss of solar wings across.
+    // The original layout: a node with a docking capsule forward, a lab aft with radiators and a second port, and a truss of solar wings across.
     id: 0,
     name: 'KESTREL',
     at: [0.5, 0.55],
     turnDeg: 90,
     design: hub({
-      fwd: mod(88, { end: dock() }),
-      aft: mod(80, { left: radiator(), right: radiator() }, 40),
-      left: wingTruss(208, solar()),
-      right: wingTruss(208, solar()),
+      fwd: mod(100, { end: dock() }),
+      aft: mod(110, { left: radiator(), right: radiator(), end: dock() }, 40),
+      left: wingTruss(240, solar()),
+      right: wingTruss(240, solar()),
     }),
   },
   {
-    // Large: a long truss with two pairs of wings each side, and a forward node with two side ports.
+    // The largest: a long truss with two pairs of wings each side; a forward node with three ports, and an aft node with three more.
     id: 1,
     name: 'HALCYON',
     at: [0.64, 0.45],
     turnDeg: 200,
     design: hub({
-      fwd: mod(170, { end: hub({ left: dock(), right: dock(), fwd: radiator(56) }, 48) }),
-      aft: mod(96, { end: mod(70, { left: radiator(), right: radiator() }) }, 44),
-      left: wingTruss(300, solar(120, 80), true),
-      right: wingTruss(300, solar(120, 80), true),
+      fwd: mod(200, { end: hub({ left: dock(), right: dock(), fwd: mod(50, { end: dock() }) }, 48) }),
+      aft: mod(110, { end: mod(130, { left: radiator(), right: radiator(), end: hub({ left: dock(), right: dock(), fwd: mod(50, { end: dock() }) }, 48) }) }, 44),
+      left: wingTruss(340, solar(120, 80), true),
+      right: wingTruss(340, solar(120, 80), true),
     }, 64),
   },
   {
@@ -67,29 +67,29 @@ export const STATIONS: StationDef[] = [
     }, 44),
   },
   {
-    // A long spine: a forward node with radiators and a port, a truss aft carrying four wings and a module at its tail.
+    // A long spine: a forward node with radiators and a port, a truss aft carrying four wings and a module at its tail with a second port.
     id: 3,
     name: 'TALOS',
     at: [0.88, 0.86],
     turnDeg: 300,
     design: hub({
       fwd: mod(60, { end: hub({ fwd: dock(), left: radiator(), right: radiator() }, 40) }),
-      aft: truss(280, { midL: solar(), midR: solar(), endL: solar(), endR: solar(), end: mod(60) }),
-      left: mod(50),
-      right: mod(50),
+      aft: truss(300, { midL: solar(), midR: solar(), endL: solar(), endR: solar(), end: mod(70, { end: dock() }) }),
+      left: mod(60),
+      right: mod(60),
     }),
   },
   {
-    // A cross with three ports: modules forward and to each side, each ending in a port, and a wing truss aft.
+    // A cross with five ports: a forward node with three, modules to each side ending in a port, and a wing truss aft.
     id: 4,
     name: 'VESPER',
     at: [0.1, 0.7],
     turnDeg: 140,
     design: hub({
-      fwd: mod(80, { end: dock() }),
-      left: mod(70, { end: dock() }),
-      right: mod(70, { end: dock() }),
-      aft: truss(150, { endL: solar(), endR: solar(), end: mod(50, { left: radiator(), right: radiator() }) }),
+      fwd: mod(110, { end: hub({ fwd: dock(), left: dock(), right: dock() }, 40) }),
+      left: mod(90, { end: dock() }),
+      right: mod(90, { end: dock() }),
+      aft: truss(190, { endL: solar(), endR: solar(), end: mod(60, { left: radiator(), right: radiator() }) }),
     }),
   },
 ];

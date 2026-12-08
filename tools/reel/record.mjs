@@ -10,14 +10,36 @@ const args = process.argv.slice(2);
 const join = args.includes('join'); // re-record the shots named, then join everything
 const only = args.filter((a) => a !== 'join');
 const { browser, page, errs } = await open();
+// The pilot must never fly left-right-left-right (HIGHLIGHTS-REEL.md, "Never oscillate"): every turn key press is
+// logged, and any run of 4 or more alternating presses (each within 0.6 s of the last) is reported for the shot.
+await page.evaluate(() => {
+  window.__turns = [];
+  addEventListener('keydown', (e) => (e.code === 'KeyA' || e.code === 'KeyD') && window.__turns.push([window.game.time, e.code]));
+});
+const oscillation = () =>
+  page.evaluate(() => {
+    const k = window.__turns;
+    const runs = [];
+    let start = 0;
+    for (let i = 1; i <= k.length; i++) {
+      if (i < k.length && k[i][1] !== k[i - 1][1] && k[i][0] - k[i - 1][0] < 0.6) continue;
+      if (i - start >= 4) runs.push(`${i - start} presses over ${(k[i - 1][0] - k[start][0]).toFixed(1)} s`);
+      start = i;
+    }
+    window.__turns = [];
+    return runs;
+  });
 for (const shot of SHOTS) {
   if (only.length && !only.includes(shot.id)) continue;
+  await oscillation(); // (clear the log)
   const dir = `${OUT}frames-${shot.id}`;
   freshDir(dir);
   const state = { frame: 0 };
   const t0 = Date.now();
   await shot.run(page, (s) => film(page, dir, s, state), (s) => preroll(page, s));
   if (!process.env.DRY) encode(dir, `${OUT}${shot.id}.mp4`);
+  const osc = await oscillation();
+  if (osc.length) console.log(`    WARNING: oscillating (left-right-left-right): ${osc.join('; ')}`);
   console.log(`${shot.id}  zoom ${[...(state.zooms ?? [])].length > 3 ? 'varies' : [...(state.zooms ?? [])].join(',')}  ${state.frame} frames  ${((Date.now() - t0) / 1000).toFixed(0)}s  ${shot.title}`);
 }
 await browser.close();

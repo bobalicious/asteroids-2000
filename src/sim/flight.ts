@@ -20,9 +20,16 @@ export function updateFlight(ship: Ship, input: Input, dt: number): void {
   updateNozzles(ship, cmd, dt);
 }
 
+/** Flies the ship by a command (another pilot's controls). */
+export function flyCmd(ship: Ship, cmd: Cmd, dt: number): void {
+  ship.syncTuning();
+  applyThrust(ship, cmd, dt);
+  updateNozzles(ship, cmd, dt);
+}
+
 function applyThrust(ship: Ship, cmd: Cmd, dt: number): void {
   ship.cmd = cmd;
-  const t = tuning.ship;
+  const t = ship.handling;
   // Destroyed engines take their share of a channel's thrust with them.
   const fl = cmd.fwd * t.thrustForward * ship.channelPower('fwd') - cmd.rev * t.thrustReverse * ship.channelPower('rev');
   const fs = cmd.strafe * t.thrustStrafe * ship.channelPower(cmd.strafe > 0 ? 'strafeR' : 'strafeL');

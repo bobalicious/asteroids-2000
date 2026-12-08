@@ -12,6 +12,27 @@ export interface Cmd {
 }
 export const zeroCmd = (): Cmd => ({ fwd: 0, rev: 0, strafe: 0, rot: 0 });
 
+/** How a hull handles: its mass and what its engines can do. */
+export interface Handling {
+  mass: number;
+  inertiaK: number;
+  thrustForward: number;
+  thrustReverse: number;
+  thrustStrafe: number;
+  turnTorque: number;
+}
+
+export function hullHandling(def: HullDef): Handling {
+  return {
+    mass: def.mass,
+    inertiaK: def.inertiaK,
+    thrustForward: def.accel.fwd * def.mass,
+    thrustReverse: def.accel.rev * def.mass,
+    thrustStrafe: def.accel.strafe * def.mass,
+    turnTorque: ((def.accel.turn * Math.PI) / 180) * def.mass * def.inertiaK,
+  };
+}
+
 export interface Nozzle {
   at: V;
   dir: V;
@@ -78,8 +99,17 @@ export class Ship implements Body {
   cmd: Cmd = zeroCmd();
   nozzleLevels: number[] = [];
 
-  constructor() {
+  /** How it handles. The player's ship takes this from the live tuning (so the dev panel can change it); other pilots' ships from their hull. */
+  handling: Handling = hullHandling(STARTER_HULL);
+
+  /** `npc`: another pilot's ship (its handling is its own, not the live tuning's). */
+  constructor(readonly npc = false) {
     this.setHull(STARTER_HULL);
+  }
+
+  /** Full hull strength. */
+  get hullMax(): number {
+    return this.npc ? this.hullDef.hullMax : tuning.hull.max;
   }
 
   /** Fly a different hull: new shape, engines and handling, fully repaired. */
@@ -96,15 +126,12 @@ export class Ship implements Body {
     this.length = this.noseDist - Math.min(...g.collider.map((p) => p.x));
     this.engineAlive = g.nozzles.map(() => true);
     this.nozzleLevels = g.nozzles.map(() => 0);
-    // The hull's handling becomes the live tuning (so the dev panel tunes the hull you're flying).
-    const s = tuning.ship;
-    s.mass = def.mass;
-    s.inertiaK = def.inertiaK;
-    s.thrustForward = def.accel.fwd * def.mass;
-    s.thrustReverse = def.accel.rev * def.mass;
-    s.thrustStrafe = def.accel.strafe * def.mass;
-    s.turnTorque = ((def.accel.turn * Math.PI) / 180) * def.mass * def.inertiaK;
-    tuning.hull.max = def.hullMax;
+    this.handling = hullHandling(def);
+    if (!this.npc) {
+      // The hull's handling becomes the live tuning (so the dev panel tunes the hull you're flying).
+      Object.assign(tuning.ship, this.handling);
+      tuning.hull.max = def.hullMax;
+    }
     this.hull = def.hullMax;
     this.syncTuning();
   }
@@ -124,16 +151,17 @@ export class Ship implements Body {
   /** Back to a fresh ship: full shield and hull, all engines working. */
   repair(): void {
     this.shield = tuning.shield.max;
-    this.hull = tuning.hull.max;
+    this.hull = this.hullMax;
     this.alive = true;
     this.damageCooldown = 0;
     this.engineAlive = this.nozzles.map(() => true);
     this.hardpointAlive = this.hardpoints.map(() => true);
   }
 
-  /** Pull mass/inertia from tuning; call each step so panel changes apply live. */
+  /** The player's ship: pull its handling from tuning; call each step so panel changes apply live. */
   syncTuning(): void {
-    this.mass = tuning.ship.mass;
-    this.inertia = this.mass * tuning.ship.inertiaK;
+    if (!this.npc) this.handling = { ...tuning.ship };
+    this.mass = this.handling.mass;
+    this.inertia = this.mass * this.handling.inertiaK;
   }
 }

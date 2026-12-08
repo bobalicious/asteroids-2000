@@ -18,6 +18,7 @@ import { AnomalySystem } from './anomalies';
 import { CARGO } from '../data/cargo';
 import { Missions } from './missions';
 import { Ship, zeroCmd } from './ship';
+import { Pilots } from './pilots';
 import { SHIP_SCALE } from '../data/shipDef';
 import { Weapons } from './weapons';
 import { Station } from './station';
@@ -40,6 +41,10 @@ export interface Bullet {
   life: number;
   damage: number;
   kind: 'pea' | 'rapid';
+  /** Another pilot's ship that fired it (none: you). */
+  owner?: Ship;
+  /** Ships it has already flown close past (each counts once as being shot at). */
+  passed?: Set<Ship>;
 }
 
 export interface Particle {
@@ -155,6 +160,12 @@ export class Game {
   rep = new Reputation();
   /** Kept across games (in the browser). */
   achievements = new Achievements(this);
+  /** Other pilots (DESIGN §7.7). */
+  pilots = new Pilots(this);
+  /** When you last touched each thing (shot it, shoved it, hit it): what it then hits counts as you (§7.7). */
+  private blame = new WeakMap<object, number>();
+  /** When "PORT BUSY" was last shown. */
+  private portBusyAt = -99;
   /** Dev: the dev panel is open (reputation and job numbers shown). */
   devView = false;
   asteroids: Asteroid[] = [];
@@ -194,8 +205,8 @@ export class Game {
   }
   /** "Approach slowly" warning strength, 0..1: heading for the station's shield too fast to pass through. */
   approachWarning = 0;
-  /** Whether the ship is inside the station's shield (it can always leave; entering needs a slow approach). */
-  private insideShield = false;
+  /** Whether the ship is inside the station's shield (it can always leave; entering needs a slow approach). No weapons in there. */
+  insideShield = false;
   time = 0;
   /** Camera shake energy, consumed by the renderer. */
   shake = 0;
@@ -290,6 +301,7 @@ export class Game {
     this.anomalies.reset();
     this.missions.reset();
     this.spawnField();
+    this.pilots.reset();
   }
 
   /** A mixed field of all three sizes, kept clear of the ship. */
@@ -326,8 +338,46 @@ export class Game {
     this.spawnRock(size, tuning.camera.viewHeight * 1.6);
   }
 
+  /**
+   * Thin out clusters: rocks bunch up over time (DESIGN §4). A few rocks in a crowd, out of sight, are taken away and
+   * put back somewhere else out of sight, the same size. Rocks are bucketed into a grid so this stays cheap.
+   */
+  private thinClusters(): void {
+    const t = tuning.asteroids;
+    const r = t.clusterReach;
+    const w = this.space.w;
+    const n = Math.max(1, Math.floor(w / r));
+    const cell = w / n;
+    const key = (p: V) => (Math.floor(p.x / cell) % n) * n + (Math.floor(p.y / cell) % n);
+    const grid = new Map<number, Asteroid[]>();
+    for (const a of this.asteroids) {
+      const k = key(a.pos);
+      let b = grid.get(k);
+      if (!b) grid.set(k, (b = []));
+      b.push(a);
+    }
+    const sight = tuning.camera.viewHeight * 1.6;
+    const crowded: Asteroid[] = [];
+    for (const a of this.asteroids) {
+      if (len(this.space.delta(this.ship.pos, a.pos)) < sight) continue;
+      const cx = Math.floor(a.pos.x / cell), cy = Math.floor(a.pos.y / cell);
+      let c = 0;
+      for (let dx = -1; dx <= 1; dx++)
+        for (let dy = -1; dy <= 1; dy++)
+          for (const b of grid.get((((cx + dx) % n) + n) % n * n + ((((cy + dy) % n) + n) % n)) ?? [])
+            if (b !== a && len(this.space.delta(a.pos, b.pos)) < r) c++;
+      if (c > t.clusterMax) crowded.push(a);
+    }
+    for (let i = 0; i < t.clusterMoves && crowded.length; i++) {
+      const a = crowded.splice(Math.floor(Math.random() * crowded.length), 1)[0];
+      this.asteroids.splice(this.asteroids.indexOf(a), 1);
+      this.spawnRock(a.size, sight);
+    }
+  }
+
   step(dt: number, input: Input): void {
     this.time += dt;
+    if (Math.floor(this.time / tuning.asteroids.clusterEvery) !== Math.floor((this.time - dt) / tuning.asteroids.clusterEvery)) this.thinClusters();
     this.updateEscape(dt);
     const ship = this.ship;
     const free = ship.alive && !this.docked;
@@ -340,6 +390,7 @@ export class Game {
         this.announce('GRAPPLE RELEASED', 'info');
       }
     } else if (free) this.autopilot(dt);
+    this.pilots.control(dt);
     if (!ship.alive && this.cargo.towed) this.cargo.release();
     this.anomalies.update(dt, free && !this.autoDock);
 
@@ -349,6 +400,7 @@ export class Game {
     const bodies: Body[] = [
       ...(free && !this.autoDock ? [ship] : []),
       ...(this.escape ? [this.escape] : []),
+      ...this.pilots.flyingShips(),
       ...this.asteroids,
       ...this.fragments,
       ...this.cargo.items.filter((c) => !(towHeld && c === towed)),
@@ -369,8 +421,8 @@ export class Game {
       this.space.wrap(b.pos);
     }
     this.forEachNearPair(bodies, (a, b) => {
-      // The ship collects fragments rather than bouncing off them (handled in updateFragments).
-      if ((a === ship && frags.has(b)) || (b === ship && frags.has(a))) return;
+      // Ships collect fragments rather than bouncing off them (yours in updateFragments, others' in Pilots).
+      if ((a instanceof Ship && frags.has(b)) || (b instanceof Ship && frags.has(a))) return;
       // The bar keeps the ship and what it's towing apart.
       if ((a === ship && b === towed) || (b === ship && a === towed)) return;
       this.collide(a, b);
@@ -393,6 +445,7 @@ export class Game {
     // The grapple's bar (the station holds the ship still against it while docking).
     if (free) this.cargo.constrain(this.autoDock > 0);
     this.updateStation(dt, free);
+    this.pilots.afterMove(dt);
     if (this.docked) this.cargo.holdAtPort();
     this.cargo.update(dt, this.docked || this.autoDock > 0);
     this.missions.update(dt);
@@ -554,18 +607,43 @@ export class Game {
         continue;
       }
       let hit = this.projectileBlocked(before, b.pos) !== null;
+      const yours = !b.owner;
+      const by = b.owner ?? this.ship;
       if (!hit) {
         for (const a of this.asteroids) {
           if (!this.pointInBody(a, b.pos)) continue;
-          this.hitAsteroid(a, b.damage, b.vel, b.pos);
+          this.hitAsteroid(a, b.damage, b.vel, b.pos, yours);
           hit = true;
           break;
         }
       }
       if (!hit) {
+        // Other pilots' ships (not the one that fired it): hit, or a near miss (it saw the shot go by).
+        for (const s of this.pilots.flyingShips()) {
+          if (s === b.owner) continue;
+          const d = len(this.space.delta(s.pos, b.pos));
+          if (this.pointInBody(s, b.pos)) {
+            this.pilots.damage(this.pilots.pilotOf(s)!, b.damage * tuning.pilots.shotDamage, rotate(this.space.delta(s.pos, b.pos), -s.angle), true, by);
+            this.burst(b.pos, 12, 200, ['#ffffff', '#4a8cff'], 1, false);
+            hit = true;
+            break;
+          }
+          if (d < s.radius + tuning.pilots.nearMiss && !b.passed?.has(s)) {
+            (b.passed ??= new Set()).add(s);
+            this.pilots.shotAt(this.pilots.pilotOf(s)!, by);
+          }
+        }
+      }
+      // Another pilot's shot can hit you.
+      if (!hit && b.owner && this.ship.alive && !this.docked && this.pointInBody(this.ship, b.pos)) {
+        this.damageShip(b.damage * tuning.pilots.shotDamage, rotate(this.space.delta(this.ship.pos, b.pos), -this.ship.angle), true);
+        this.burst(b.pos, 12, 200, ['#ffffff', '#4a8cff'], 1, false);
+        hit = true;
+      }
+      if (!hit) {
         for (const f of this.fragments) {
           if (len(this.space.delta(f.pos, b.pos)) > f.radius) continue;
-          this.breakFragment(f);
+          this.breakFragment(f, yours);
           hit = true;
           break;
         }
@@ -574,12 +652,23 @@ export class Game {
     }
   }
 
+  /** You touched `b` (shot it, shoved it, hit it): for a while, what it hits counts as you (DESIGN §7.7). */
+  blameOn(b: object): void {
+    this.blame.set(b, this.time);
+  }
+
+  /** Was this you, or something you set moving? */
+  byPlayer(b: object): boolean {
+    return b === this.ship || this.time - (this.blame.get(b) ?? -1e9) < tuning.pilots.blameTime;
+  }
+
   /** Damage a rock: it splits / is destroyed once its hit points run out, otherwise it flashes and sparks. */
-  hitAsteroid(a: Asteroid, damage: number, hitVel: V, at: V): void {
+  hitAsteroid(a: Asteroid, damage: number, hitVel: V, at: V, yours = true): void {
     const i = this.asteroids.indexOf(a);
     if (i < 0 || damage <= 0) return;
+    if (yours) this.blameOn(a);
     a.hp -= damage;
-    if (a.hp <= 1e-6) this.destroyAsteroid(i, hitVel);
+    if (a.hp <= 1e-6) this.destroyAsteroid(i, hitVel, yours);
     else {
       a.hitFlash = 1;
       this.burst(at, 16, 220, ['#ffffff', '#fff4b0', '#ffd25a'], 1, false);
@@ -587,19 +676,22 @@ export class Game {
   }
 
   /** A fragment shot or blown up directly: it's destroyed (no creds). */
-  breakFragment(f: Fragment): void {
+  breakFragment(f: Fragment, yours = true): void {
     const i = this.fragments.indexOf(f);
     if (i < 0) return;
     this.fragments.splice(i, 1);
-    this.achievements.fragmentLost(f.type, true);
+    this.achievements.fragmentLost(f.type, yours);
     this.explode(f.pos, f.vel, f.radius, 2);
   }
 
-  private destroyAsteroid(index: number, hitVel: V): void {
+  /** `yours`: you destroyed it (reputation, achievements); otherwise another pilot did. */
+  private destroyAsteroid(index: number, hitVel: V, yours = true): void {
     const a = this.asteroids[index];
     this.asteroids.splice(index, 1);
-    this.rep.gain(tuning.missions.repRock);
-    this.achievements.rockDestroyed();
+    if (yours) {
+      this.rep.gain(tuning.missions.repRock);
+      this.achievements.rockDestroyed();
+    }
     this.explode(a.pos, a.vel, a.radius, a.size);
     if (Math.random() < tuning.fragments.dropChance) this.dropFragment(a.pos, a.vel);
     this.maybeRespawnRock();
@@ -612,7 +704,9 @@ export class Game {
       const kick = scale(rotate(side, rand(-0.5, 0.5)), sign * tuning.asteroids.splitKick * rand(0.7, 1.3));
       const pos = add(a.pos, scale(side, sign * a.radius * 0.35));
       this.space.wrap(pos);
-      this.asteroids.push(makeAsteroid(pos, next, add(add(a.vel, push), kick)));
+      const piece = makeAsteroid(pos, next, add(add(a.vel, push), kick));
+      if (this.byPlayer(a)) this.blameOn(piece);
+      this.asteroids.push(piece);
     }
   }
 
@@ -721,7 +815,13 @@ export class Game {
       // ...and only with the nose pointing at the port, within the capture arc.
       const nose = vec(Math.cos(ship.angle), Math.sin(ship.angle));
       const facing = portDist > 1e-6 && -dot(fromPort, nose) / portDist >= Math.cos(((tuning.station.captureArc / 2) * Math.PI) / 180);
-      if (!this.docked && !this.autoDock && this.dockGrace <= 0 && this.insideShield && portDist < cap && inFront && facing && len(ship.vel) < tuning.station.dockSpeed) {
+      const ready = !this.docked && !this.autoDock && this.dockGrace <= 0 && this.insideShield && portDist < cap && inFront && facing && len(ship.vel) < tuning.station.dockSpeed;
+      const busy = ready && this.pilots.portBusy(st, st.port, ship);
+      if (busy && this.time - this.portBusyAt > 3) {
+        this.portBusyAt = this.time;
+        this.announce('PORT BUSY', 'warn', 2);
+      }
+      if (ready && !busy) {
         this.autoDock = 1;
         this.autoDockTime = 0;
         ship.cmd = { fwd: 0, rev: 0, strafe: 0, rot: 0 };
@@ -1057,6 +1157,8 @@ export class Game {
     const bPos = add(A.pos, d); // B's position in A's frame (handles the wrap seam)
     const c = satCollide(worldVerts(A, A.pos), worldVerts(B, bPos));
     if (!c) return;
+    if (A instanceof Ship && A.npc) this.pilots.touch(A, B);
+    if (B instanceof Ship && B.npc) this.pilots.touch(B, A);
     const ship = this.ship;
     if (A === ship || B === ship) {
       const other = A === ship ? B : A;
@@ -1112,6 +1214,12 @@ export class Game {
       if (isCargo(A)) this.cargo.hit(A, j * invA);
       if (isCargo(B)) this.cargo.hit(B, j * invB);
       this.onImpact(A, B, c.point, -vn, jolt, shipLocal);
+      // Other pilots' ships take the knock by the same rules as yours.
+      if (A instanceof Ship && A.npc) this.pilots.impact(A, B, j * invA, rotate(ra, -A.angle));
+      if (B instanceof Ship && B.npc) this.pilots.impact(B, A, j * invB, rotate(rb, -B.angle));
+      // Whatever you hit is now moving because of you.
+      if (A === ship) this.blameOn(B);
+      if (B === ship) this.blameOn(A);
     }
 
     // Push apart so bodies never sink into each other.
@@ -1206,8 +1314,17 @@ export class Game {
     ship.nozzleLevels.fill(0);
     ship.shieldFlash = 0;
     ship.shieldStorm = 0;
-    this.burst(ship.pos, 160, 600, ['#ffffff', '#aef6ff', '#39f6ff', '#fff4b0'], 1.6, false);
-    this.burst(ship.pos, 120, 450, ['#ff9a2e'], 2.2, true);
+    this.shipExplosion(ship);
+    this.shake = 1.5;
+    this.pushAlert('SHIP DESTROYED', 'warn', 3);
+    if (podHp !== undefined) this.eject(podHp);
+  }
+
+  /** A ship blowing up: bursts, and pieces of it flying off. `k`: how big (other pilots' are smaller on screen). */
+  shipExplosion(ship: Ship, k = 1): void {
+    ship.nozzleLevels.fill(0);
+    this.burst(ship.pos, Math.round(160 * k), 600, ['#ffffff', '#aef6ff', '#39f6ff', '#fff4b0'], 1.6, false);
+    this.burst(ship.pos, Math.round(120 * k), 450, ['#ff9a2e'], 2.2, true);
     for (let i = 0; i < 10; i++) {
       const r = ship.radius * rand(0.2, 0.4);
       const n = 4 + Math.floor(Math.random() * 3);
@@ -1224,9 +1341,6 @@ export class Game {
         maxLife: life,
       });
     }
-    this.shake = 1.5;
-    this.pushAlert('SHIP DESTROYED', 'warn', 3);
-    if (podHp !== undefined) this.eject(podHp);
   }
 
   /** The escape pod leaves from its hardpoint, in the clearest direction it can find, with a puff of its jet. */

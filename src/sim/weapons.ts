@@ -7,6 +7,10 @@ import { SHIP_SCALE } from '../data/shipDef';
 import type { Input } from '../core/input';
 import { type V, add, clamp, dot, len, rotate, scale, sub, vec } from '../core/vec';
 import type { Asteroid, Fragment, Game } from './game';
+import { Ship } from './ship';
+
+/** What a homing missile can lock on to: a rock, or another pilot's ship (DESIGN §7.7). */
+export type HomingTarget = Asteroid | Ship;
 import type { Cargo } from './cargo';
 import type { Anomaly } from './anomalies';
 import { SCANS } from '../data/anomalies';
@@ -19,7 +23,7 @@ export interface Missile {
   angle: number;
   angVel: number;
   age: number;
-  target: Asteroid | null;
+  target: HomingTarget | null;
   /** It lost its first target and went for another (I Used to Be Indecisive). */
   retargeted?: boolean;
   /** Engine firing this step (for the flame). */
@@ -54,7 +58,7 @@ export class Weapons {
   waves: Wave[] = [];
   blasts: Blast[] = [];
   /** Homing lock: taken automatically (nearest in the cone), switched with LEFT SHIFT; holds until the target is destroyed or leaves the lock-off cone or range. */
-  lock: Asteroid | null = null;
+  lock: HomingTarget | null = null;
   /** Per-hardpoint refire timers. */
   cooldown: number[] = [];
   /** Shockwave energy (0..energyMax): drains while held, refills once it's switched off. */
@@ -164,6 +168,11 @@ export class Weapons {
       if (tap) this.say('HARDPOINT DESTROYED');
       return;
     }
+    // No weapons inside a station's shield (the tractor beam and scanner still work).
+    if (WEAPONS[kind].weapon && game.insideShield) {
+      if (tap) this.say('WEAPONS OFFLINE INSIDE THE SHIELD');
+      return;
+    }
     switch (kind) {
       case 'pea':
         if (tap) this.firePea(hp);
@@ -202,7 +211,7 @@ export class Weapons {
   private firePea(hp: number): void {
     const g = tuning.gun;
     const ship = this.game.ship;
-    const inFlight = this.game.bullets.filter((b) => b.kind === 'pea').length;
+    const inFlight = this.game.bullets.filter((b) => b.kind === 'pea' && !b.owner).length;
     if (inFlight >= g.maxBullets || !this.useAmmo('pea')) return;
     const { pos, dir } = this.muzzle(hp);
     const vel = add(scale(dir, g.bulletSpeed), g.inheritShipVelocity ? ship.vel : vec());
@@ -307,6 +316,7 @@ export class Weapons {
       return;
     }
     if ('jobId' in target) game.achievements.cargoFlung(target);
+    game.blameOn(target);
     if ('hp' in target) {
       const force = t.force * k;
       target.vel = add(target.vel, scale(toShip, (force / target.mass) * dt));
@@ -362,13 +372,13 @@ export class Weapons {
 
   // ---------- homing targets ----------
   /** Rocks inside the targeting cone and range, nearest first. */
-  coneTargets(): Asteroid[] {
+  coneTargets(): HomingTarget[] {
     const game = this.game;
     const ship = game.ship;
     const t = tuning.weapons.homing;
     const nose = rotate(vec(1, 0), ship.angle);
     const cos = Math.cos((t.coneDeg / 2) * DEG);
-    return game.asteroids
+    return [...game.asteroids, ...game.pilots.flyingShips()]
       .map((a) => ({ a, d: game.space.delta(ship.pos, a.pos) }))
       .filter(({ d }) => {
         const dist = len(d);
@@ -386,13 +396,18 @@ export class Weapons {
   }
 
   /** The locked target, if it still exists. */
-  homingTarget(): Asteroid | null {
-    if (this.lock && !this.game.asteroids.includes(this.lock)) this.lock = null;
+  homingTarget(): HomingTarget | null {
+    if (this.lock && !this.exists(this.lock)) this.lock = null;
     return this.lock;
   }
 
+  /** Is a homing target still there (a rock not destroyed; a ship still out flying)? */
+  exists(x: HomingTarget): boolean {
+    return x instanceof Ship ? x.alive && this.game.pilots.flyingShips().includes(x) : this.game.asteroids.includes(x);
+  }
+
   /** Is `a` inside the cone (total degrees) ahead of `from`, pointing `angle`, and within `range`? */
-  private inCone(from: V, angle: number, a: Asteroid, coneDeg: number, range: number): boolean {
+  private inCone(from: V, angle: number, a: HomingTarget, coneDeg: number, range: number): boolean {
     const d = this.game.space.delta(from, a.pos);
     const dist = len(d);
     return dist > 1e-6 && dist <= range && dot(d, rotate(vec(1, 0), angle)) / dist >= Math.cos((coneDeg / 2) * DEG);
@@ -406,9 +421,9 @@ export class Weapons {
   }
 
   /** A homing missile whose target is gone takes the nearest rock ahead of it (in the lock-off cone and range). */
-  private retarget(m: Missile): Asteroid | null {
+  private retarget(m: Missile): HomingTarget | null {
     const t = tuning.weapons.homing;
-    let best: Asteroid | null = null;
+    let best: HomingTarget | null = null;
     let bestD = Infinity;
     for (const a of this.game.asteroids) {
       if (!this.inCone(m.pos, m.angle, a, t.lockOffDeg, t.lockOffRange)) continue;
@@ -442,7 +457,7 @@ export class Weapons {
     }
     this.shockOn = false; // set again by updateControls each step it's held
     this.msgLife = Math.max(0, this.msgLife - dt * 0.8);
-    if (this.lock && !this.game.asteroids.includes(this.lock)) this.lock = null;
+    if (this.lock && !this.exists(this.lock)) this.lock = null;
     this.updateMissiles(dt);
     this.updateWaves(dt);
     for (const b of this.blasts) b.life -= dt;
@@ -460,7 +475,7 @@ export class Weapons {
       if (m.kind === 'homing') {
         const h = tuning.weapons.homing;
         // Its target destroyed, it goes for the next thing ahead of it (while it still has guidance).
-        if (m.target && !game.asteroids.includes(m.target)) {
+        if (m.target && !this.exists(m.target)) {
           m.target = m.age < h.lockTime ? this.retarget(m) : null;
           if (m.target) m.retargeted = true;
         }
@@ -525,13 +540,14 @@ export class Weapons {
           break;
         }
       }
+      if (!hit && game.pilots.flyingShips().some((s) => game.pointInBody(s, m.pos, 4))) hit = true;
       if (!hit && m.age > 0.5 && game.ship.alive && !game.docked && game.pointInBody(game.ship, m.pos, 4)) hit = true;
       if (hit) {
         ms.splice(i, 1);
         const shipWasAlive = game.ship.alive;
         this.explode(stop ?? m.pos, t.blastRadius, t.blastDamage, t.blastImpulse, m.kind === 'homing' ? '#ff6ad5' : '#ffb020');
         if (shipWasAlive && !game.ship.alive) game.achievements.unlock('blueOnBlue');
-        if (m.retargeted && m.target && !game.asteroids.includes(m.target)) game.achievements.unlock('indecisive');
+        if (m.retargeted && m.target && !this.exists(m.target)) game.achievements.unlock('indecisive');
       }
     }
   }
@@ -559,13 +575,24 @@ export class Weapons {
     }
     for (const f of game.fragments) {
       const r = reach(f);
-      if (r) f.vel = add(f.vel, scale(r.dir, (impulse * r.f) / f.mass));
+      if (!r) continue;
+      f.vel = add(f.vel, scale(r.dir, (impulse * r.f) / f.mass));
+      game.blameOn(f);
+    }
+    // Other pilots' ships: jolted and damaged as yours is (your missiles and your cargo's blasts are yours).
+    for (const s of game.pilots.flyingShips()) {
+      const r = reach(s);
+      if (!r) continue;
+      const jolt = (impulse * r.f) / s.mass;
+      s.vel = add(s.vel, scale(r.dir, jolt));
+      game.pilots.damage(game.pilots.pilotOf(s)!, jolt * tuning.shield.damageScale, rotate(scale(r.dir, -s.radius), -s.angle), true, game.ship);
     }
     for (const c of [...game.cargo.items]) {
       const r = reach(c);
       if (!r) continue;
       const jolt = (impulse * r.f) / c.mass;
       c.vel = add(c.vel, scale(r.dir, jolt));
+      game.blameOn(c);
       game.cargo.hit(c, jolt);
     }
     const ship = game.ship;
@@ -609,7 +636,12 @@ export class Weapons {
           game.hitAsteroid(a, s.damage * f, scale(dir, 300), at);
         }
       }
-      for (const fr of game.fragments) touch(fr);
+      for (const fr of game.fragments) if (touch(fr) > 0) game.blameOn(fr);
+      // Other pilots' ships: shoved, and jolted by it as by anything else.
+      for (const sh of game.pilots.flyingShips()) {
+        const f = touch(sh);
+        if (f > 0) game.pilots.damage(game.pilots.pilotOf(sh)!, ((s.impulse * f) / sh.mass) * tuning.shield.damageScale, vec(sh.radius, 0), true, game.ship);
+      }
     }
     this.waves = this.waves.filter((w) => w.r < s.range);
   }

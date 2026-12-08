@@ -68,19 +68,17 @@ All achievements are within a single life.  Once earned they stay, but counters 
   - **Easy Come, Easy Go** - Shoot a fragment to pieces by accident - C
   - **Understudy Constantine?** - Leave 5 job boards in a row without taking a job - U (hidden)
   - **Thread the Needle** - Fly between two rocks with less than a ship's width either side - VR
-
-New ones:
-  - **Better late than never** - Deliver a package later
-  - **Pimp my ride!** - Buy your first weapon
+  - **Better Late than Never** - Deliver a package late
+  - **Pimp my Ride!** - Buy your first weapon
   - **Fresh off the Forecourt** - Buy a new hull
-  - **Just what you see pal** - Own every weapon
+  - **Just What You See Pal...** - Own every weapon
   - **Lightweight!** - Fly the Dart with nothing but a tractor beam and finish a retrieval job - R (hidden)
   - **Big Dog** - Have 10,000 creds at once
   - **I used to be indecisive** - Destroy a target with a homing missile that changed target
   - **Cataplut ** - Destroy a capture target by flinging it with the tractor beam
   - **Blue on Blue! ** - Kill yourself with your own missile blast
-  - **** - Launch the escape pod
-  - **I never quite** - Lose a part to damage and finish the job anyway
+  - **Die Another Day** - Launch the escape pod and survive
+  - **It's Just a Flesh Wound!** - Lose a part to damage and finish the job anyway
   - **Moonwalker** - Fly backwards all the way between two stations (don't use forward thrust)
 
 ## Visual design

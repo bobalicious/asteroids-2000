@@ -155,6 +155,15 @@ export const tuning = {
     /** Size mix of respawned rocks (the rest are small). 60/20/20 keeps the total amount of rock steady at a 1 in 5 chance. */
     respawnLarge: 0.6,
     respawnMedium: 0.2,
+    /**
+     * Clusters: over time rocks bunch up. A rock with more than `clusterMax` others within `clusterReach` wu is in a
+     * cluster; every `clusterEvery` s up to `clusterMoves` such rocks out of sight are taken away and put back
+     * somewhere else (out of sight). Placeholders.
+     */
+    clusterReach: 500,
+    clusterMax: 6,
+    clusterEvery: 2,
+    clusterMoves: 6,
   },
   fragments: {
     /** Chance an asteroid destruction (split or final) drops a mineral fragment. */
@@ -254,7 +263,7 @@ export const tuning = {
   visual: {
     /** Phosphor afterglow, 0 = off. */
     persistence: 0.65,
-    bloom: 0.35,
+    bloom: 0.25,
     grid: true,
     stars: true,
     velocityArrow: false,
@@ -389,6 +398,78 @@ export const tuning = {
     blastImpulse: 2500,
   },
   /** Achievement triggers (DESIGN §9.3). Numbers the design hasn't set are placeholders. */
+  /** Other pilots (DESIGN §7.7). All placeholders. */
+  pilots: {
+    /** How many ships there are (OPEN: to decide by trying it). Replacements turn up as ships are lost. */
+    count: 20,
+    /** Cruising speed (wu/s; each pilot flies at 0.8–1.2 of it). */
+    cruise: 240,
+    /** Seconds docked, from min to max (random). */
+    dockMin: 10,
+    dockMax: 30,
+    /** Seconds before a lost ship is replaced, min to max. */
+    respawnMin: 20,
+    respawnMax: 60,
+    /** Steering: how far ahead it looks (s), and the room it leaves round things (wu). */
+    lookAhead: 2.5,
+    margin: 60,
+    /** Lining up on a port for longer than this (s), it gives up and waits (so a stuck ship doesn't hold the port). */
+    approachMax: 45,
+    /** Room it gives a black hole or an anomaly (wu). */
+    wellBerth: 1800,
+    /** Damage to a ship per unit of a shot's damage to a rock (a cannon shot does 1). */
+    shotDamage: 15,
+    /** Reputation lost for destroying a whole ship (shield and hull), in proportion to the damage done. */
+    repPerShip: 100,
+    /** Something you set moving (a rock you shot or shoved) counts as you for this long (s). */
+    blameTime: 3,
+    /** On the radar within this many screens (widths) of you. */
+    radarScreens: 1.5,
+    /** Off a station: chance it mines nearby, or goes to mine somewhere else (the rest travel on). Only if it has a gun. */
+    mineHere: 0.3,
+    mineAway: 0.25,
+    /** Mining: about how long it stays (s; the chance it moves on grows the longer it's been). */
+    mineTime: 60,
+    /** Mining: rocks it'll go for within (wu), fragments it'll fetch within (wu), and how far it keeps off a rock. */
+    rockReach: 1400,
+    fragReach: 900,
+    standoff: 250,
+    /** Its guns: lined up within this many degrees to fire; seconds between cannon shots. */
+    aimDeg: 5,
+    fireEvery: 0.45,
+    /** Hit by a rock: turns and shoots it unless more than this many rocks are within this reach (wu). */
+    crowdRocks: 4,
+    crowdReach: 700,
+    /** A shot passing this close (wu, beyond its hull) counts as being shot at, with this weight (a hit is 1). */
+    nearMiss: 120,
+    nearMissWeight: 0.35,
+    /** Each hit (or near miss) adds to its alarm; the chance it responds is 1 − e^(−react × alarm). The alarm fades over this many seconds. */
+    react: 0.5,
+    alarmFade: 30,
+    /** Mining, it's slower to respond (× this); between ships, a much smaller chance (× this). */
+    miningCalm: 0.4,
+    shipsFight: 0.25,
+    /** Attacking: the tentative style's distance and strafing speed; the fast style's speed (× cruise). */
+    standOffAttack: 550,
+    strafeSpeed: 110,
+    runSpeed: 1.6,
+    /** It stops following beyond this (wu); once the target is getting away and not attacking, the chance per second it gives up grows by this each second. */
+    followMax: 4000,
+    giveUp: 0.05,
+    /** Escape: far enough (wu). Defensive: left alone this long (s) before it may go back to work. */
+    escapeDist: 2500,
+    calmDown: 8,
+    /** Reflexes: once it's decided to do something about being hit or shot at, it takes this long to react (s). */
+    reflexMin: 0.4,
+    reflexMax: 0.9,
+    /** Pressed against a station's structure this long (s): pushed out. */
+    wedgeTime: 1.5,
+    /** Sat still (below this speed, wu/s) this long (s), not docked, waiting for a port or firing: it moves on. */
+    stillSpeed: 5,
+    stillTime: 3,
+    /** Crowding: this many others within this reach (wu) and one moves on. */
+    clusterReach: 400,
+  },
   achievements: {
     /** Old Timer: minutes in one game. */
     oldTimerMin: 100,

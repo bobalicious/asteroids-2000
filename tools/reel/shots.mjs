@@ -76,7 +76,9 @@ export const SHOTS = [
           const near = R.g.asteroids.filter((a) => R.dist(a.pos, s.pos) < 650).sort((a, b) => R.dist(s.pos, a.pos) - R.dist(s.pos, b.pos));
           const target = alive ? rock : state.rockGone !== null && t - state.rockGone < 0.9 ? near[0] : null;
           if (target) {
-            const off = R.aim(R.angleTo(target.pos));
+            // Leading it: where it'll be when the shot gets there (cannon shots at 750 wu/s on top of the ship's own speed).
+            const tt = R.dist(target.pos, s.pos) / 750;
+            const off = R.aim(R.angleTo({ x: target.pos.x + (target.vel.x - s.vel.x) * tt, y: target.pos.y + (target.vel.y - s.vel.y) * tt }));
             R.translate({ x: 0, y: 0 });
             if (t - hit > 0.9 && off < 0.15 && Math.abs(s.angVel) < 1 && t > nextShot) {
               R.tap('Space');
@@ -204,16 +206,15 @@ export const SHOTS = [
         window.__ctl = (dt) => {
           t += dt;
           const s = R.g.ship;
+          R.deflect(dt); // staging: rocks eased off a collision course with the ship
           const f = t > 1.8 && R.g.fragments.filter((x) => R.dist(x.pos, s.pos) < 900).sort((a, b) => R.dist(a.pos, s.pos) - R.dist(b.pos, s.pos))[0];
           if (f) {
-            // Fly through it: aim a little ahead of where it's drifting, closing at a steady speed.
-            const lead = { x: f.pos.x + f.vel.x * 0.5, y: f.pos.y + f.vel.y * 0.5 };
-            const off = R.aim(R.angleTo(lead));
+            // Fly through it: close on where it's drifting at a speed that falls off as it gets near (so it doesn't
+            // overshoot and have to come round again).
             const d = R.d(s.pos, f.pos);
-            const dd = Math.hypot(d.x, d.y);
-            const closing = ((s.vel.x - f.vel.x) * d.x + (s.vel.y - f.vel.y) * d.y) / dd;
-            R.hold(['KeyS', 'KeyQ', 'KeyE'], false);
-            return R.hold('KeyW', off < 0.3 && closing < 260);
+            const dd = Math.hypot(d.x, d.y) || 1;
+            const sp = Math.min(240, 60 + dd * 0.8);
+            return R.chase({ x: f.vel.x + (d.x / dd) * sp, y: f.vel.y + (d.y / dd) * sp });
           }
           R.translate(t < 3 ? strafe : { x: -40, y: 110 });
           const live = R.g.asteroids.filter((a) => R.dist(a.pos, c) < 450 && R.dist(a.pos, s.pos) < 900);
@@ -228,6 +229,9 @@ export const SHOTS = [
       });
       await pre(0.2);
       await film(6);
+      // Held until it's picked up (and a beat after).
+      for (let i = 0; i < 15 && (await page.evaluate(() => R.g.collected[0] === window.__frag0)); i++) await film(0.1);
+      await film(0.4);
       console.log('    tritium collected:', await page.evaluate(() => R.g.collected[0] - window.__frag0));
     },
   },
@@ -291,6 +295,69 @@ export const SHOTS = [
     },
   },
   {
+    id: '06b',
+    title: 'Dogfight: a miner shot at turns on you, and the two strafe round the rocks firing (Corvette and a Standard)',
+    async run(page, film, pre) {
+      await ctl(page, () => {
+        R.reset(3, ['rapid']);
+        const p = R.openSpace(7000, 1600);
+        // Up and to the right, among a scatter of rocks: another pilot (a Standard) working a rock with its
+        // cannon. The Corvette slides in from the left, opens fire; the miner turns on it and holds off, strafing,
+        // and the two trade fire round the rocks between them.
+        const th = -0.6;
+        const X = R.axes(p, th);
+        const ore = R.rock(1, X.w(1000, -120), X.vec(-8, 6), 0.3);
+        [[420, -260, 0], [620, 260, 1], [780, -520, 2], [880, 330, 0], [1150, 180, 2], [1250, -380, 1], [300, 300, 2], [1450, 0, 1], [560, -40, 2], [150, -420, 1]].forEach(([u, v, sz], i) =>
+          R.rock(sz, X.w(u, v), X.vec(((i * 37) % 24) - 12, ((i * 53) % 20) - 10), 0.3 * (i % 2 ? 1 : -1)));
+        // And some in the ring the two will circle in, so they strafe round rocks and shots break on them.
+        [[520, 330, 1], [470, -150, 2], [1050, 330, 2], [880, -300, 1]].forEach(([u, v, sz], i) => R.rock(sz, X.w(u, v), X.vec(i % 2 ? 8 : -8, 6), 0.4));
+        const miner = R.pilot(2, ['pea'], 0.85).mining(X.w(760, 60), th + 0.2, X.w(1000, -120));
+        miner.p.rock = ore;
+        // Staged: whether it reacts at all, and whether it fights or flees, are rolls in the game; here it always
+        // reacts and always fights (holding off, strafing). It still takes its own reflex time to do it.
+        R.tuning.pilots.react = 50;
+        R.g.pilots.respond = function (p) {
+          this.remember(p);
+          p.rock = p.reflexRock = null;
+          this.startAttack(p);
+          p.style = 'tentative';
+        };
+        R.place(X.w(0, 120), th, X.vec(120, -40));
+        R.snap();
+        const s = R.g.ship;
+        const m = miner.p;
+        let t = 0, dir = 1, flip = 3, turned = false;
+        window.__fight = { shotAt: null, turnedAt: null, hp0: s.hull + s.shield };
+        window.__ctl = (dt) => {
+          t += dt;
+          R.deflect(dt, [], 1.2, 40); // staging: no rock blindsides the Corvette while it's busy
+          if (!m.ship.alive) return R.release();
+          if (!turned && m.mode === 'attack') {
+            turned = true;
+            window.__fight.turnedAt = t;
+          }
+          if (m.threat === s && window.__fight.shotAt === null) window.__fight.shotAt = t;
+          const d = R.d(s.pos, m.ship.pos);
+          const dist = Math.hypot(d.x, d.y);
+          // Lead the target (rapid cannon shots at 900 wu/s, on top of the ship's own speed).
+          const tt = dist / 900;
+          const lead = { x: m.ship.pos.x + (m.ship.vel.x - s.vel.x) * tt, y: m.ship.pos.y + (m.ship.vel.y - s.vel.y) * tt };
+          const off = R.aim(R.angleTo(lead));
+          if (t > flip) {
+            dir = -dir;
+            flip = t + 2.2 + ((t * 7) % 1);
+          }
+          // In to about 560 wu, then circling it on the jets, nose on it, changing direction now and then.
+          R.translate(t < 1.6 ? X.vec(120, -40) : R.orbitVel(m.ship.pos, 560, 130, dir, m.ship.vel));
+          R.hold('Space', t > 1.4 && off < 0.07); // a moment to see it at work on its rock first
+        };
+      });
+      await pre(0.1);
+      await film(8);
+      console.log('    fight:', await page.evaluate(() => JSON.stringify({ ...window.__fight, mode: R.g.pilots.list[0]?.mode, pilotHp: Math.round(R.g.pilots.list[0].ship.hull + R.g.pilots.list[0].ship.shield), alive: R.g.pilots.list[0].ship.alive, youLost: Math.round(window.__fight.hp0 - R.g.ship.hull - R.g.ship.shield) })));
+    },
+  },
+  {
     id: '07-08',
     title: 'Docking: sliding in sideways on the jets, then the Armoury (buy and fit a missile launcher) and the Job Centre (Hulk)',
     async run(page, film, pre) {
@@ -310,6 +377,10 @@ export const SHOTS = [
         const turnIn = (dist) => out + Math.PI + 0.55 * Math.min(1, Math.max(0, (dist - 80) / 420));
         R.place(start, turnIn(1e9), { x: -side.x * 100, y: -side.y * 100 });
         R.g.credits = 2400;
+        // Traffic: another pilot docked at the next port along, staying put; a third undocking from the port
+        // beside it and heading off.
+        R.pilot(4, ['pea', 'missile']).dockedAt(st, 1, 60);
+        R.pilot(2, ['pea']).dockedAt(st, 2, 0.6);
         R.snap();
         const s = R.g.ship;
         window.__ctl = () => {
@@ -382,6 +453,10 @@ export const SHOTS = [
         R.dockAt(st);
         const j = R.findJob(st, (j) => j.cargo === 'heavy' && !j.traits.length);
         R.g.missions.accept(st, j);
+        // Traffic: another pilot coming in through the shield, off to the side, for the station's other port.
+        const side = { x: -st.portDir.y, y: st.portDir.x };
+        const at = { x: st.pos.x + side.x * (st.shieldRadius + 260), y: st.pos.y + side.y * (st.shieldRadius + 260) };
+        R.pilot(3, ['rapid']).travelTo(st, at, Math.atan2(-side.y, -side.x), { x: -side.x * 70, y: -side.y * 70 });
         R.snap();
       });
       await pre(0.3);
@@ -422,6 +497,9 @@ export const SHOTS = [
         [[-450, -420, 1], [-300, 460, 2], [-100, -620, 2], [80, 380, 1], [250, -420, 2], [420, 560, 0], [600, -380, 2], [760, 300, 2],
          [900, -620, 1], [-620, 120, 2], [-200, 760, 2], [1050, 80, 2], [300, -800, 1], [-700, -700, 2]].forEach(([u, v, sz], i) =>
           R.rock(sz, X.w(u, v), X.vec(((i * 37) % 30) - 15, ((i * 53) % 24) - 12), 0.25 * (i % 2 ? 1 : -1)));
+        // Off to the side, another pilot mining, firing away from the line in.
+        R.rock(1, X.w(250, 880), X.vec(-6, 4), 0.3);
+        R.pilot(1, ['pea']).mining(X.w(230, 560), th + Math.PI / 2, X.w(250, 880));
         R.g.cargo.settle();
         R.snap();
         let t = 0;
@@ -621,6 +699,8 @@ export const SHOTS = [
         const timer = j.traits[0];
         const a = R.g.anomalies.forJob(j.id);
         window.__job = j;
+        window.__goneAt = undefined;
+        window.__outHeading = undefined;
         R.clearRocks(a.pos, 2400); // the field's rocks would fall in on it during the shot
         // Rocks in orbit round it: circular speed for its pull, strength * 1200² / d².
         const k = R.tuning.anomalies.blackholePull * 1200 * 1200;
@@ -662,10 +742,18 @@ export const SHOTS = [
             window.__collapse = +(R.g.time - window.__t0).toFixed(1);
           }
           if (timer.expired) {
-            // Collapsed: the scan's gone; hold off on the jets.
-            R.hold(['Space', 'KeyS', 'KeyE', 'KeyQ', 'KeyW'], false);
-            R.aim(Math.atan2(d.y, d.x));
-            R.translate({ x: 0, y: 0 });
+            // Collapsed: the scan's gone. Hands off for a moment, drifting where the collapse left it; then it
+            // turns away from where the black hole was and flies off.
+            if (window.__goneAt === undefined) window.__goneAt = t;
+            R.hold(['Space', 'KeyS', 'KeyE', 'KeyQ'], false);
+            if (t - window.__goneAt < 0.4) R.hold(['KeyW', 'KeyA', 'KeyD'], false);
+            else {
+              // The clearest way out, roughly away from it; up to a brisk 350 wu/s (staging: rocks eased off its course).
+              if (window.__outHeading === undefined) window.__outHeading = R.clearHeading(Math.atan2(-d.y, -d.x) + 0.4, 0.8);
+              R.deflect(dt);
+              const off = R.aim(window.__outHeading);
+              R.hold('KeyW', off < 0.5 && Math.hypot(s.vel.x, s.vel.y) < 350);
+            }
           } else if (!j.scanned) {
             R.aim(Math.atan2(d.y, d.x));
             R.hold('Space', t > 2.2);
@@ -689,7 +777,12 @@ export const SHOTS = [
       await film(4);
       for (let i = 0; i < 100 && !(await page.evaluate(() => window.__job.traits[0].expired)); i++) await film(0.1);
       await film(1.6);
-      // The title comes up as BLACK HOLE COLLAPSED clears: alone, so it's in the middle.
+      // The game's big text names the event (BLACK HOLE COLLAPSED) and puts JOB FAILED on the HUD (DESIGN §8.3):
+      // in the reel, JOB FAILED grows across the screen too, as BLACK HOLE COLLAPSED clears.
+      for (let i = 0; i < 30 && (await page.evaluate(() => R.g.lossAlerts.some((a) => a.life / a.maxLife > 0.12))); i++) await film(0.1);
+      await ctl(page, () => R.say('JOB FAILED', 'warn', 2.4));
+      await film(0.6);
+      // The title comes up as JOB FAILED clears: alone, so it's in the middle.
       for (let i = 0; i < 30 && (await page.evaluate(() => R.g.lossAlerts.some((a) => a.life / a.maxLife > 0.12))); i++) await film(0.1);
       await ctl(page, () => {
         R.ui.hideTitle = true; // the title flies past: not also in the HUD's corner

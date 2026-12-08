@@ -102,10 +102,11 @@ async function installLib() {
     window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }));
   };
   // ---- The human pilot ----
-  // The controllers ask for keys up or down every tick; a person can't. Here each change only happens after a
-  // reaction time, and once a key goes down (or up) it stays that way for a moment, so control comes in taps
-  // and overshoots a little. Its own random numbers, so the game's (rocks, jobs) play out as staged.
-  const H = { on: 1, rng: () => 0.5, phase: [] };
+  // Not a wobble: a person mostly flies cleanly, but isn't instant or exact. Each change of a key comes after a
+  // reaction time (now and then a slow one), and every so often they overdo it: a turn held a moment too long, so
+  // the nose swings past and is brought back, or a burn that runs on and has to be trimmed. Its own random
+  // numbers, so the game's (rocks, jobs) play out as staged.
+  const H = { on: 1, rng: () => 0.5, phase: [], slipAt: 0, burstAt: 0, t0: 0 };
   const seedHuman = (n) => {
     let x = (n * 2654435761) >>> 0 || 1;
     H.rng = () => {
@@ -115,6 +116,12 @@ async function installLib() {
       return (x >>> 0) / 4294967296;
     };
     H.phase = Array.from({ length: 12 }, () => H.rng() * Math.PI * 2);
+    // (The game's clock runs on from shot to shot: everything here counts from now, so a shot plays the same
+    // whichever shots were recorded before it.)
+    H.t0 = g.time;
+    H.aimAt = undefined;
+    H.slipAt = g.time + 0.8 + H.rng() * 1.5;
+    H.burstAt = g.time + 1 + H.rng() * 2;
   };
   seedHuman(1);
   const hr = (lo, hi) => lo + (hi - lo) * H.rng();
@@ -131,22 +138,47 @@ async function installLib() {
     if (k.want !== down) {
       k.want = down;
       k.wantAt = g.time;
-      k.react = H.on * (TURN.has(code) ? hr(0.05, 0.12) : hr(0.08, 0.2));
+      const turn = TURN.has(code);
+      // Usually quick; sometimes caught looking elsewhere, slow to start something (never slow to let go: that,
+      // on top of an over-turn, swings the nose right round, and the corrections start the back-and-forth).
+      const slow = down && H.rng() < 0.12 * H.on;
+      k.react = H.on * (slow ? hr(0.22, 0.38) : turn ? hr(0.04, 0.09) : hr(0.06, 0.14));
     }
   };
   window.__pump = () => {
     for (const [code, k] of ks) {
       if (k.want === held.has(code)) continue;
       if (g.time - k.wantAt < k.react || g.time - k.at < k.hold) continue;
+      const turn = TURN.has(code);
+      // Never both turn keys at once (they cancel, and the ship coasts on at full spin): the other comes up first.
+      if (turn && k.want && held.has(code === 'KeyA' ? 'KeyD' : 'KeyA')) continue;
+      // Overdoing it, every few seconds: the key that should come up stays down a little longer.
+      if (!k.want && !k.over) {
+        if (turn && g.time > H.slipAt) {
+          k.over = true;
+          // Enough to swing about 10–20° past (so it depends on how quickly the hull turns).
+          const alpha = g.ship.hullDef.accel.turn * DEG;
+          k.hold = g.time - k.at + H.on * Math.min(0.2, hr(0.35, 0.6) / alpha);
+          H.slipAt = g.time + hr(1.6, 4) / Math.max(0.2, H.on);
+          continue;
+        }
+        if (!turn && g.time > H.burstAt) {
+          k.over = true;
+          k.hold = g.time - k.at + H.on * hr(0.12, 0.28);
+          H.burstAt = g.time + hr(1.5, 3.5) / Math.max(0.2, H.on);
+          continue;
+        }
+      }
+      k.over = false;
       press(code, k.want);
       k.at = g.time;
-      // Turning is done in quick taps; the thrusters in longer burns.
-      k.hold = H.on * (TURN.has(code) ? (k.want ? hr(0.035, 0.08) : hr(0.03, 0.08)) : k.want ? hr(0.07, 0.18) : hr(0.05, 0.14));
+      // A key, once pressed or let go, stays that way a moment (fingers, not a computer).
+      k.hold = H.on * (turn ? hr(0.025, 0.05) : k.want ? hr(0.06, 0.12) : hr(0.04, 0.08));
     }
   };
   /** A slow, smooth wander (about -1..1), different for each `ch`annel: where a person's aim drifts. */
   const wander = (ch) => {
-    const t = g.time;
+    const t = g.time - H.t0;
     const p = H.phase;
     return (Math.sin(t * 0.9 + p[ch * 3]) + Math.sin(t * 1.7 + p[ch * 3 + 1]) * 0.6 + Math.sin(t * 3.1 + p[ch * 3 + 2]) * 0.3) / 1.9;
   };
@@ -190,6 +222,8 @@ async function installLib() {
       seedHuman(seed);
       H.on = Number(window.__human ?? 1);
       restore(tuning, defaults);
+      delete g.pilots.respond; // undo any shot's staging of how a pilot responds
+      tuning.pilots.count = 0; // no other pilots but those a shot puts in (R.pilot) (set before the world, so the seeded rolls match)
       g.resetWorld();
       document.getElementById('restart').hidden = true;
       const rr = window.reelRenderer;
@@ -294,12 +328,33 @@ async function installLib() {
     /** One control step: turn the nose towards `target` angle with the rotation keys (braking in time). */
     aim(target) {
       const s = g.ship;
-      const da = wrapA(target + H.on * 0.06 * wander(0) - s.angle);
-      const alpha = s.hullDef.accel.turn * DEG * 0.7;
-      const want = Math.sign(da) * Math.min(Math.sqrt(2 * alpha * Math.abs(da)), 6);
-      const tol = 0.08 + H.on * 0.08;
-      key('KeyD', s.angVel < want - tol);
-      key('KeyA', s.angVel > want + tol);
+      // The eye smooths out a target's little jumps (a lead point twitching as the target thrusts); a new target,
+      // well away from the last, is taken at once.
+      const jump = H.aimAt === undefined || g.time - H.aimT > 0.1 || Math.abs(wrapA(target - H.aimAt)) > 0.5;
+      H.aimAt = jump ? target : H.aimAt + wrapA(target - H.aimAt) * Math.min(1, (g.time - H.aimT) / 0.1);
+      H.aimT = g.time;
+      const da = wrapA(H.aimAt + H.on * 0.025 * wander(0) - s.angle);
+      const a = s.hullDef.accel.turn * DEG;
+      // The finest change of spin a tap can make (a press and a quick release, with a reaction): holding the spin
+      // any closer than this is what turns into left-right-left-right. So it settles for about that.
+      const tol = 0.04 + 0.05 * a;
+      // Near enough and steady: leave the keys alone (a person doesn't chase the last degree).
+      if (Math.abs(da) < 0.012 + 0.03 * H.on && Math.abs(s.angVel) < tol) {
+        key('KeyD', false);
+        key('KeyA', false);
+        return Math.abs(da);
+      }
+      // The spin it wants: enough to get there and stop in time, easing off (in proportion) as it closes, so the
+      // wanted direction doesn't flip from one side to the other right on the target.
+      const want = Math.sign(da) * Math.min(Math.sqrt(2 * 0.6 * a * Math.abs(da)), 2.5 * Math.abs(da), 6);
+      // Turning the way it wants to go: keep it up readily. Checking a turn (the other key) only once it's
+      // clearly running too fast: a person lets a slight excess ride rather than flicking back and forth.
+      // (Only mid-turn: coming in to stop, it checks as promptly as ever.)
+      const ride = tol + 0.3 * H.on * Math.min(1, Math.max(0, (Math.abs(want) - 0.8) / 1.5));
+      const tolD = want > 0 ? tol : ride;
+      const tolA = want < 0 ? tol : ride;
+      key('KeyD', s.angVel < want - tolD);
+      key('KeyA', s.angVel > want + tolA);
       return Math.abs(da);
     },
     /**
@@ -308,9 +363,9 @@ async function installLib() {
      */
     translate(v, band = 5) {
       const s = g.ship;
-      band += H.on * 7;
-      const ex = v.x + H.on * 14 * wander(1) - s.vel.x;
-      const ey = v.y + H.on * 14 * wander(2) - s.vel.y;
+      band += H.on * 6;
+      const ex = v.x + H.on * 8 * wander(1) - s.vel.x;
+      const ey = v.y + H.on * 8 * wander(2) - s.vel.y;
       const f = { x: Math.cos(s.angle), y: Math.sin(s.angle) };
       const ef = ex * f.x + ey * f.y;
       const er = -ex * f.y + ey * f.x;
@@ -403,6 +458,67 @@ async function installLib() {
         a.vel.x += n.x * 400 * dt;
         a.vel.y += n.y * 400 * dt;
       }
+    },
+    /**
+     * Another pilot's ship (DESIGN §7.7), flown by the game's own pilot code: this hull (Shipyard id) with these
+     * weapons on its hardpoints, at full strength. Then set it going with the pilots' own modes (dockedAt, mining,
+     * travelTo, attacking). Nerve 0..1: how brave it is.
+     */
+    pilot(hullId, kinds = ['pea'], nerve = 0.5) {
+      const P = g.pilots;
+      const p = P.make();
+      p.ship.setHull(window.reelHulls.find((h) => h.id === hullId));
+      p.fitted = p.ship.hardpoints.map((_, i) => kinds[i] ?? null);
+      p.gunHp = p.fitted.findIndex((k) => k === 'pea' || k === 'rapid');
+      p.gun = p.gunHp >= 0 ? p.fitted[p.gunHp] : null;
+      p.temperament = nerve;
+      p.pace = 1;
+      P.list.push(p);
+      const api = {
+        p,
+        /** Docked at `st`'s port `port`, leaving in `leaveIn` s. */
+        dockedAt(st, port, leaveIn = 30) {
+          p.station = st;
+          p.port = port;
+          P.setMode(p, 'docked');
+          p.timer = leaveIn;
+          P.holdInPort(p);
+          return api;
+        },
+        /** Out in space here, heading for `st` (it picks its port). */
+        travelTo(st, pos, angle, vel = { x: 0, y: 0 }) {
+          api.place(pos, angle, vel);
+          P.goTo(p, st);
+          return api;
+        },
+        /** Here, mining the rocks round `at`. */
+        mining(pos, angle, at = pos) {
+          api.place(pos, angle);
+          p.station = g.nearestStation(pos);
+          P.startMining(p, at);
+          return api;
+        },
+        /** Attacking `who` (in the given style: 'tentative' holds off and strafes; 'fast' makes runs). */
+        attacking(who, style = 'tentative') {
+          p.resume = { mode: 'travel', station: p.station ?? g.nearestStation(p.ship.pos), at: p.ship.pos };
+          p.threat = who;
+          p.threatAt = g.time;
+          p.alarm = 1;
+          P.startAttack(p);
+          p.style = style;
+          return api;
+        },
+        place(pos, angle, vel = { x: 0, y: 0 }) {
+          const s = p.ship;
+          s.pos = { x: pos.x, y: pos.y };
+          g.space.wrap(s.pos);
+          s.vel = { ...vel };
+          s.angle = angle;
+          s.angVel = 0;
+          return api;
+        },
+      };
+      return api;
     },
     /** Hold or let go of keys by name. */
     hold(codes, on = true) {

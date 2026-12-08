@@ -37,6 +37,14 @@ export const PALETTE: Record<ColorRole, string> & Record<string, string> = {
   gold: '#ffd25a',
 };
 
+/** Other pilots' ships (DESIGN §7.7): silver, so they read as not yours. PROPOSED. */
+const NPC_PALETTE: Record<ColorRole, string> = {
+  hull: '#c8d0e0',
+  cockpit: '#ffffff',
+  engine: '#9aa8c0',
+  weapon: '#e8f0ff',
+};
+
 export interface UiState {
   showHelp: boolean;
   /** Dev build: show the dev-only keys in the help. */
@@ -423,6 +431,38 @@ export class Renderer {
     this.drawCargo(game);
     this.drawWeaponEffects(game);
 
+    for (const p of game.pilots.visible()) {
+      const s = this.toScreen(game, p.ship.pos);
+      if (!this.onScreen(s, p.ship.radius * 3)) continue;
+      this.drawShip(game, p.ship, (i) => p.fitted[i] ?? undefined, NPC_PALETTE);
+      const r = p.ship.radius * this.zoom;
+      // A threat (attacking you): a pulsing red ring.
+      if (p.mode === 'attack' && p.threat === game.ship) {
+        const k = 0.5 + 0.5 * Math.sin(game.time * 8);
+        const ring = (rr: number) => Array.from({ length: 32 }, (_, i) => add(s, scale(vec(Math.cos((i / 32) * Math.PI * 2), Math.sin((i / 32) * Math.PI * 2)), rr)));
+        this.stroke(ctx, ring(r * (1.5 + 0.25 * k)), true, PALETTE.warn, 2, 0.5 + 0.5 * k);
+        this.stroke(ctx, ring(r * (1.9 + 0.4 * k)), true, PALETTE.warn, 1, 0.3 * (1 - k));
+      }
+      // Damaged: small shield and hull bars under it.
+      const sh = p.ship.shield / tuning.shield.max;
+      const hu = p.ship.hull / p.ship.hullMax;
+      if (sh < 0.999 || hu < 0.999) {
+        const w = Math.max(28 * this.dpr, r * 1.6);
+        const x = s.x - w / 2;
+        const y = s.y + r * 1.25 + 6 * this.dpr;
+        const h = 3 * this.dpr;
+        const bar = (yy: number, f: number, color: string) => {
+          ctx.globalAlpha = 0.35;
+          ctx.fillStyle = color;
+          ctx.fillRect(x, yy, w, h);
+          ctx.globalAlpha = 0.95;
+          ctx.fillRect(x, yy, w * Math.max(0, f), h);
+          ctx.globalAlpha = 1;
+        };
+        bar(y, sh, PALETTE.shield);
+        bar(y + h + 2 * this.dpr, hu, PALETTE.hull);
+      }
+    }
     if (ship.alive) {
       this.drawTractor(game);
       this.drawShip(game, ship);
@@ -1110,11 +1150,12 @@ export class Renderer {
     if (a.hitFlash > 0) this.stroke(this.sctx, pts, true, '#ffffff', 1.6 + 2.5 * a.hitFlash, a.hitFlash);
   }
 
-  private drawShip(game: Game, ship: Ship): void {
+  /** A ship: yours, or (with `kindOn` for what's fitted, and its own colours) another pilot's. */
+  private drawShip(game: Game, ship: Ship, kindOn = (i: number) => game.loadout.kindOn(i), colors: Record<ColorRole, string> = PALETTE): void {
     const ctx = this.sctx;
     const s = this.toScreen(game, ship.pos);
 
-    if (tuning.visual.velocityArrow && len(ship.vel) > 5) {
+    if (!ship.npc && tuning.visual.velocityArrow && len(ship.vel) > 5) {
       const v = clampLen(scale(ship.vel, 0.3), 220);
       const tip = add(s, scale(v, this.zoom));
       const dir = scale(v, 1 / len(v));
@@ -1141,15 +1182,15 @@ export class Renderer {
 
     for (const sh of ship.shapes) {
       if (sh.engine !== undefined && !ship.engineAlive[sh.engine]) continue;
-      this.stroke(ctx, this.bodyPts(s, sh.pts, ship.angle), sh.closed, PALETTE[sh.color], 1.3);
+      this.stroke(ctx, this.bodyPts(s, sh.pts, ship.angle), sh.closed, colors[sh.color], 1.3);
     }
     // Whatever is fitted on each working hardpoint.
     ship.hardpoints.forEach((h, i) => {
-      const kind = game.loadout.kindOn(i);
+      const kind = kindOn(i);
       if (!kind || !ship.hardpointAlive[i]) return;
       for (const part of WEAPONS[kind].shape) {
         const pts = part.pts.map(([x, y]) => add(h, vec(x * SHIP_SCALE, y * SHIP_SCALE)));
-        this.stroke(ctx, this.bodyPts(s, pts, ship.angle), !!part.closed, PALETTE.weapon, 1.2);
+        this.stroke(ctx, this.bodyPts(s, pts, ship.angle), !!part.closed, colors.weapon, 1.2);
       }
     });
 
@@ -1647,6 +1688,24 @@ export class Renderer {
       ctx.lineWidth = 1.5 * this.dpr;
       ctx.beginPath();
       ctx.arc(cx + d.x * k, cy + d.y * k, Math.max(4 * this.dpr, st.shieldRadius * k), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // Other pilots: a small arrowhead pointing the way they face, only within the fog of war (1.5 screens).
+    const fog = tuning.pilots.radarScreens * tuning.camera.viewHeight * (this.W / this.H);
+    for (const p of game.pilots.visible()) {
+      const d = game.space.delta(ship.pos, p.ship.pos);
+      if (len(d) > Math.min(fog, range)) continue;
+      const at = vec(cx + d.x * k, cy + d.y * k);
+      const f = rotate(vec(5 * this.dpr, 0), p.ship.angle);
+      const sd = rotate(vec(-3 * this.dpr, 3.5 * this.dpr), p.ship.angle);
+      const sd2 = rotate(vec(-3 * this.dpr, -3.5 * this.dpr), p.ship.angle);
+      ctx.strokeStyle = NPC_PALETTE.hull;
+      ctx.lineWidth = 1.4 * this.dpr;
+      ctx.beginPath();
+      ctx.moveTo(at.x + f.x, at.y + f.y);
+      ctx.lineTo(at.x + sd.x, at.y + sd.y);
+      ctx.lineTo(at.x + sd2.x, at.y + sd2.y);
+      ctx.closePath();
       ctx.stroke();
     }
     if (!ship.alive) return;

@@ -176,6 +176,10 @@ export class AnomalySystem {
           if (a.kind === 'blackhole' && dist < a.radius) g.damageShip(t.coreDamage, vec(), true);
         }
         const hole = a.kind === 'blackhole';
+        // Other pilots' ships: pulled, and crushed by the core, as yours is.
+        for (const s of g.pilots.flyingShips()) {
+          if (pull(s) < a.radius && hole) g.pilots.damage(g.pilots.pilotOf(s)!, t.coreDamage, vec(), true, null);
+        }
         for (const c of g.cargo.items) {
           if (pull(c) < a.radius && hole) {
             this.swallowed(a, c.radius);
@@ -211,7 +215,7 @@ export class AnomalySystem {
         const towed = g.cargo.towed;
         const targets: { pos: V; jump: (off: V) => void; ship?: boolean }[] = [
           ...(shipFree && near(g.ship.pos) ? [{ pos: g.ship.pos, jump: (off: V) => g.riftJump(off), ship: true }] : []),
-          ...[...g.asteroids, ...g.fragments, ...g.cargo.items.filter((c) => c !== towed), ...g.bullets, ...g.weapons.missiles]
+          ...[...g.asteroids, ...g.fragments, ...g.cargo.items.filter((c) => c !== towed), ...g.bullets, ...g.weapons.missiles, ...g.pilots.flyingShips()]
             .filter((b) => near(b.pos))
             .map((b) => ({ pos: b.pos, jump: (off: V) => this.jump(b, off) })),
         ];

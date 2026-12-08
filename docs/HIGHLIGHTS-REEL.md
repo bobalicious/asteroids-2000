@@ -1,12 +1,12 @@
 # Delta-V: Highlights Reel Script
 
-**Status:** fourth draft, after the user saw the second recording (2026-12-05). The user decided: the black hole climax, silence, a different ship in different shots, 60–90 seconds, **things shown in the game**, **the ship never still**, **open docked and reversing out**, **a near-miss run through rocks**, **every shot moving in its own direction**, and the shot-by-shot changes marked below. Which ship goes in which shot is a proposal.
+**Status:** fifth draft (2026-12-08): other pilots added (a dogfight shot, and traffic in shots 7, 9 and 10), the flying made more human in the way the user described, and JOB FAILED shown at the black hole's collapse. Fourth draft was after the user saw the second recording (2026-12-05). The user decided: the black hole climax, silence, a different ship in different shots, 60–90 seconds, **things shown in the game**, **the ship never still**, **open docked and reversing out**, **a near-miss run through rocks**, **every shot moving in its own direction**, and the shot-by-shot changes marked below. Which ship goes in which shot is a proposal.
 
 This is the script for a short highlights reel of the game. It's written so the reel can be captured again whenever the game changes. Each shot says what we see, how to stage it, and what the game shows on screen. When a feature changes, update its shot here first, then re-capture.
 
 ## The reel
 
-- **Length [DECIDED]:** 60–90 seconds. This cut is about 95 seconds, 15 shots (over the 60–90 target: the menu sequence is long).
+- **Length [DECIDED]:** 60–90 seconds. This cut is about 105 seconds, 16 shots (over the 60–90 target: the menu sequence is long, and the dogfight adds 8 s).
 - **In the game, not a showcase [DECIDED]:** we're not just showing the things, we're showing the things *in* the game. Every shot is the full game as a player sees it: the game's own camera and zoom, the HUD, the grid, the edge arrows and radar, and the live asteroid field all around, not an emptied stage.
 - **Never still [DECIDED]:** at almost no point is a ship entirely stationary. It's always firing a booster or thruster in some direction: strafing, braking, correcting, turning.
 - **Every which way [DECIDED]:** no two shots have the ship pointing and moving the same way, and never just sat pointing left to right: each shot has its own heading, real speed, and turns within it.
@@ -26,7 +26,8 @@ This is the script for a short highlights reel of the game. It's written so the 
 - **Leave the field alone:** the asteroid field stays as the game makes it. Clear only what would hit the ship in the first moment of a shot, and add rocks where they're the point of the shot.
 - **Fair play:** anything the player does in a shot should be something a player could do. Staging may place the ship, rocks and jobs, set the hull, and fit or buy equipment. It doesn't fake the physics.
 - **Flying:** the recorder flies with the game's own keys, every frame: holding a velocity with the thrusters (so there are always small burns), orbiting a target while keeping the nose on it, or steering through a course.
-- **A human pilot [DECIDED 2026-12-08: more human, less exact]:** the recorder's keys behave like a person's. Each change comes after a reaction time (about 0.08–0.2 s, quicker for turning). A key, once pressed or let go, stays that way for a moment, so turning is in quick taps and thrust in short burns, with a little overshoot. The nose and the velocity being held drift slowly off and are corrected. Its own random numbers, so the game's rocks and jobs play out as staged. Steadier in two shots where it has to be: the near miss (0.6) and the rescue (0.8). Staging may ease other rocks off a collision course while the pilot recovers (shot 1).
+- **A human pilot [DECIDED 2026-12-08: more human, less exact; then: "more human doesn't mean oscillating back and forth, it means over-compensating and then reacting: a few extra bursts here and there, turning slightly too far then turning back, not split-second reactions and perfect alignment every time"]:** the recorder's keys behave like a person's. Mostly clean flying: it leaves the nose alone once it's near enough, it settles for the spin a tap can actually give (no finer: holding it any closer is what starts the back-and-forth), it eases off as it closes on the heading it wants, its eye smooths out a target's little jumps (over about 0.1 s), it never holds both turn keys at once, and mid-turn it doesn't flick back against a slight excess. Each key change comes after a reaction time (about 0.04–0.09 s for turning, 0.06–0.14 s for thrust), and about one in eight *starts* is a slow one (0.22–0.38 s); letting go is never slow. Every 1.6–4 s a turn is held too long (enough to swing about 10–20° past, then brought back), and every 1.5–3.5 s a burn runs on 0.12–0.28 s and is trimmed. The nose and the velocity being held drift a little. (The black hole's back-and-forth on the jets is that shot's own feathering, which the user liked, and stays.) Its own random numbers, so the game's rocks and jobs play out as staged. Steadier in two shots where it has to be: the near miss (0.6) and the rescue (0.8). Staging may ease other rocks off a collision course while the pilot recovers (shot 1).
+- **Never oscillate [DECIDED 2026-12-08, a hard rule]:** the pilot **never** turns left-right-left-right, cycling from one side to the other, anywhere in the reel. Not in a recovery, not while tracking a target, not flying off. (The user has had to ask twice.) Overdoing a turn and bringing it back once is human; a run of back-and-forth is not. The recorder checks every shot: it logs the turn keys and prints a WARNING for any run of 4 or more alternating presses, each within 0.6 s of the last. A recording with that warning isn't finished: fix the flying, not the check. (The black hole's sideways feathering on the jets, which the user liked, is thrust, not turning, and is fine.)
 - **One zoom [DECIDED 2026-12-08]:** the camera's zoom is the game's own, the same in every shot; only the opening pulls out from close in. The recorder checks it on every frame and reports any shot where it changes.
 - **Reputation and achievements:** each shot starts with reputation high enough for any job (so the board's locks are down to the ship). **No achievements in the reel** [DECIDED 2026-12-08]: nothing unlocks while it's recorded, so no pop-ups.
 - **Hulls:** set each shot's hull before it starts. Mind the mounts: the Dart has only one, so fit just what the shot uses.
@@ -50,9 +51,9 @@ Flat out up and to the left through a cluster of big rocks [DECIDED: bigger, clo
 A big amber rock tumbles past. The ship swings round it at speed on its jets, nose on the rock, the cannon chipping at it until it splits into two mediums that spin apart.
 *Stage:* one large rock near the ship; the ship orbits it, keeping its nose on it, firing.
 
-**4. Field clearance, and the prize (5 s)** · *Standard* [DECIDED: the tritium, not a separate diamond shot]
+**4. Field clearance, and the prize (6–7 s)** · *Standard* [DECIDED: the tritium, not a separate diamond shot]
 Mediums break to smalls, smalls burst in vector shrapnel, and debris burns away. The ship strafes across the cluster, still firing. A rock gives up a fragment of tritium, and the ship turns and flies through it to collect it.
-*Stage:* a small cluster of rocks; strafing across them while firing, then chasing down the tritium (only tritium drops in this shot).
+*Stage:* a small cluster of rocks; strafing across them while firing, then chasing down the tritium (only tritium drops in this shot). It flies at the tritium at a closing speed that falls off as it gets near, so it doesn't overshoot. The shot holds until it's picked up. Staging eases rocks off a collision course with the ship.
 
 ## Act 2: Weapons (cut down: two of them)
 
@@ -63,10 +64,17 @@ Sliding down past a bunch of rocks, nose swinging to keep on them, a missile lau
 **6. Shockwave (3.5 s)** · *Corvette* [DECIDED: at speed into a cluster]
 Moving fast, straight at a crowd of rocks: rippling wave fronts roll out ahead and shove them out of the way. Other rocks fill the rest of the screen, off to the sides and behind the ship [DECIDED].
 
+## Act 2½: Other pilots
+
+**6b. Dogfight (8 s)** · *Corvette* (rapid cannon) against a *Standard* [DECIDED 2026-12-08: two ships firing at each other, strafing round rocks]
+Up and to the right among a scatter of rocks, another pilot (silver) is working a rock with its cannon. The Corvette slides in from the left and opens up with the rapid cannon. The miner turns on it: the pulsing red rings go up round it, and it holds off, strafing from side to side, firing back. The two circle and strafe round the rocks between them, shots breaking on the rocks, shields crackling where they land, the shield and hull bars showing under the damaged ship.
+*Stage:* the other pilot is the game's own pilot code (a Standard with a cannon, bold), set mining a medium rock, with rocks round it and some in the ring the two will circle in. The Corvette holds fire for 1.4 s so the miner is seen at work, then fires when its (leading) aim is on. Whether a pilot reacts at all, and whether it fights or flees, are rolls in the game; here it always reacts and always fights (the tentative attack). It still takes the game's own reflex time to turn on you (about half a second after it's first shot at). The Corvette circles it at about 560 wu on its jets, nose on it, changing direction every couple of seconds. Staging eases rocks off a collision course with the Corvette. It stays unresolved: both damaged, neither destroyed.
+
 ## Act 3: Stations
 
 **7. Docking (5 s)** · *Hulk* [DECIDED: sliding in sideways on the manoeuvring jets]
 The big ship, well off to one side of the port's axis and pointing a little off it, slides across sideways on its manoeuvring jets, turning in as it goes so it's manoeuvring into the station's space, braking into line, and the station takes control: the cyan guidance beam, "STATION CONTROL // DOCKING", and the latch.
+Other pilots about their business [DECIDED 2026-12-08: other ships in the reel]: a Gunship sits docked at the next port along, and a Standard undocks from the port beside it and heads off.
 *Stage:* the ship about 480 wu to the side of the port's axis, its nose about 30° off the axis and drifting across, turning into line as it closes; flown with the game's keys to a point just in front of the port, slowing to a crawl so the auto-dock takes over.
 
 **8. Armoury and Job Centre (17 s)** [DECIDED: shop, fit, then take a job, like a player]
@@ -77,11 +85,13 @@ The station menu, played on the keyboard at a player's pace. It holds on the **A
 
 **9. Heavy haul (5.5 s)** · *Dart* [DECIDED: held a second longer]
 The ship undocks with a heavy package already on the grapple, a solid bar behind it. The package outweighs the little ship: it swings round in a wide arc and drags the Dart about.
-*Stage:* a heavy package job, a turn and burn just after undocking. (The board warns it's heavy for this ship.)
+Off to the side, another pilot (a Corvette) comes in through KESTREL's shield for its other port.
+*Stage:* a heavy package job, a turn and burn just after undocking. (The board warns it's heavy for this ship.) The arriving pilot starts just outside the shield, to the side, heading in.
 
 **10. Rescue (5 s)** · *Corvette* [DECIDED: no "ASTRONAUT DEAD"; closer, more rocks, a hold after]
 Rocks all round. An astronaut floats close ahead, drifting and turning, for a second before the beam reaches out. The ship closes in, braking, and the tractor reels them in and locks them on: **GRAPPLE ATTACHED: ASTRONAUT**. The shot holds a moment as the ship swings away with them [DECIDED].
-*Stage:* the astronaut about 430 wu ahead, drifting and turning; the ship creeping in; the tractor on from about 1.3 s; rocks scattered round, clear of the line in; about 2 s after the grapple.
+Off to one side another pilot, in a Dart, is mining a rock, its shots flashing on it.
+*Stage:* the astronaut about 430 wu ahead, drifting and turning; the ship creeping in; the tractor on from about 1.3 s; rocks scattered round, clear of the line in; about 2 s after the grapple. The miner works a rock on the far side from the line in, so its shots go away from it.
 
 **11. Comet (4.5 s)** · *Dart* [DECIDED: a comet capture]
 A comet streaks up and to the right, its blue ion tail and curving gold dust tail streaming behind it. The Dart comes up from behind and below, matches its speed, and the tractor reaches out and pulls it on: **GRAPPLE ATTACHED: COMET**. Away together, the tails swinging round behind.
@@ -102,8 +112,8 @@ A flickering tear. Above and to the right of it, the ship works back and forth a
 *Stage:* the ship scanning the rift from within bolt reach until a bolt hits.
 
 **15. The black hole, and sign-off (11 s)** · *Standard* [DECIDED: the climax; one black hole shot; 2 s of scanning, then it collapses]
-The centrepiece. The swirl and the black core, with rocks clearly in orbit round it, others swinging round and **spiralling in**, and more falling in from the far side, each going with a pulse of energy from the core [DECIDED]. The ship faces it, sliding round it on its jets, the engine flickering as the pilot feathers reverse thrust against the pull, then scanning, the violet fan sweeping: **5... 4... 3...**. After **2 seconds of scanning** the black hole runs out of time [DECIDED]: it spins up, collapses to a point as a ring rushes in, and flashes out: **BLACK HOLE COLLAPSED**. Then, as that message clears, **DELTA-V** grows out and flies past the camera one last time, alone and in the middle of the screen, the only DELTA-V on screen (the HUD's corner title is hidden for it) [DECIDED]. Fade out.
-*Stage:* a timed black hole scan (fails if late) from about 700–900 wu, held by tapping reverse (it can be done: see DESIGN §8.4; the distances there are for the Standard). Rocks on circular orbits for its pull, three orbiting at about half that speed (so they swing round and fall in), and a few on the far side drifting in: four go in before the collapse (at about 2.1, 3.1, 3.7 and 3.8 s). The scan starts about 2.2 s in; when the countdown calls 3 (2 s of scanning), the job's clock is set to run out, so the game collapses it (at about 4.2 s). The title is announced once "BLACK HOLE COLLAPSED" has cleared (the game stacks its messages, so it would otherwise start on the line below).
+The centrepiece. The swirl and the black core, with rocks clearly in orbit round it, others swinging round and **spiralling in**, and more falling in from the far side, each going with a pulse of energy from the core [DECIDED]. The ship faces it, sliding round it on its jets, the engine flickering as the pilot feathers reverse thrust against the pull, then scanning, the violet fan sweeping: **5... 4... 3...**. After **2 seconds of scanning** the black hole runs out of time [DECIDED]: it spins up, collapses to a point as a ring rushes in, and flashes out: **BLACK HOLE COLLAPSED**, then **JOB FAILED** [DECIDED 2026-12-08: the reel shows the mission failing]. Then, as that message clears, **DELTA-V** grows out and flies past the camera one last time, alone and in the middle of the screen, the only DELTA-V on screen (the HUD's corner title is hidden for it) [DECIDED]. Fade out.
+*Stage:* a timed black hole scan (fails if late) from about 700–900 wu, held by tapping reverse (it can be done: see DESIGN §8.4; the distances there are for the Standard). Rocks on circular orbits for its pull, three orbiting at about half that speed (so they swing round and fall in), and a few on the far side drifting in: four go in before the collapse (at about 2.1, 3.1, 3.7 and 3.8 s). The scan starts about 2.2 s in; when the countdown calls 3 (2 s of scanning), the job's clock is set to run out, so the game collapses it (at about 4.2 s). Once it has collapsed the pilot lets go of the controls and drifts for a split second (0.4 s), then turns away from where it was and flies off [DECIDED 2026-12-08] (the clearest heading roughly away, up to about 350 wu/s, rocks eased off its course). In the game the big text names the event and JOB FAILED goes on the HUD line (DESIGN §8.3), so in the reel JOB FAILED is announced as the game's own growing text once "BLACK HOLE COLLAPSED" has cleared. The title is announced once that has cleared in turn (the game stacks its messages, so it would otherwise start on the line below).
 
 ---
 
@@ -122,4 +132,4 @@ The centrepiece. The swirl and the black core, with rocks clearly in orbit round
 
 - The anomaly push, and the artifact recovery bonus.
 - In-game sound, when it arrives.
-- Planets and gravity slingshots, enemy ships, mission progression, reputation.
+- Planets and gravity slingshots, pirates and aliens, mission progression, reputation.

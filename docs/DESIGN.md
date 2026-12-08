@@ -402,6 +402,8 @@ Possible later additions **[LATER]**: beam/laser, mines dropped behind you, a gr
   - **Respawning [DECIDED]:** each time a rock is destroyed there is a **1 in 5 chance** a new rock spawns somewhere off screen.
     - Build notes: a split counts as a rock destroyed, as well as a small rock's final break-up. New rocks are 60% large, 20% medium, 20% small: with a 1 in 5 chance that keeps the total amount of rock steady (a large rock takes 7 break-ups to clear, a medium 3, a small 1; on average each new rock brings 5, which is what it takes to trigger one more). The rock *count* still rises while rocks are being broken into pieces and falls as the small ones are cleared; that comes from splitting, not respawning. "Off screen" is at least 2,000 wu from the ship, and it stays clear of shields and other rocks. The chance is on the dev panel (Asteroids → Respawn chance).
   - Build notes: collisions are now found with a grid (only nearby bodies are compared), so the bigger field costs about the same per rock.
+  - **Clusters thinned [DECIDED 2026-12-08]:** after a while rocks bunch up into big clusters; when that's detected, some are taken away and **respawned elsewhere**.
+    - Build notes (PROPOSED, placeholders on the dev panel, Asteroids → Cluster): a rock with **more than 6 others within 500 wu** is in a cluster (at the start no rock has more than 6; after 10 minutes, without thinning, over 100 did). Every **2 s** up to **6** such rocks, all out of sight (at least 2,000 wu from the ship), are removed and put back somewhere else out of sight, the same size. With it, after 10 minutes only a handful are over 6 at any time.
 - **[PROPOSED]** The scanner and camera must handle wrapping seamlessly (objects across the wrap seam are drawn on both sides).
 
 ### 7.2 Asteroids **[DECIDED]**
@@ -424,6 +426,8 @@ To be designed. Starting ideas:
 
 **[PROPOSED]** Enemies obey the same physics (mass, inertia, gravity), so you can ram them, knock them into rocks or drop them into a planet.
 
+Other pilots (miners and couriers, who aren't enemies unless attacked) are designed in §7.7.
+
 ### 7.4 Planets & Gravity **[DECIDED concept]**
 
 - Some sectors contain **massive bodies** (planets, moons, a black hole?) that pull on everything with gravity.
@@ -445,8 +449,10 @@ To be designed. Starting ideas:
   - **Built from parts [DECIDED]:** a station is made of parts, and different combinations of the parts can be put together in different ways. The aim is that later a station can be **generated from a seed**.
   - Build notes: a design is a tree of parts. Each part has named sockets, and a child part plugs into a socket on its parent (`src/sim/stationParts.ts`). Each part brings its own collision shapes, lines, lights, station-keeping thrusters and any docking port, and assembling the tree puts them together. A design is plain data, so a seed generator only has to output a tree. A thruster sits on any end left empty.
   - Build notes, placeholders: six part kinds: **hub** (a round node with sockets on four sides), **module** (a capsule with lit windows), **truss** (a braced beam with sockets for wings at its middle and near its end), **solar** wing, **radiator** and **dock** (a docking adapter with a port). Each has a default length and width that a design can change.
-  - Build notes, placeholders: the five stations' designs (`src/data/stations.ts`): KESTREL is the original layout. HALCYON is the largest, with long trusses carrying eight wings and a forward node with **2 ports**. MERIDIAN is small, a node and one module. TALOS is a long spine with a four-wing truss. VESPER is a cross with **3 ports**.
-  - Build notes: each station's shield is sized to fit it: 45 wu beyond its structure, and at least 172 wu beyond its furthest port so there's room to line up and dock. That makes them 210–413 wu (KESTREL stays at about 300). The port in use is the one nearest the ship, fixed once the station takes you in. Its guide lights show your speed; the other ports' lights idle in amber.
+  - **No weapons inside a shield [DECIDED 2026-12-08]:** weapons don't fire inside a station's shield, yours or another pilot's. Build notes: the cannon, rapid cannon, missiles, homing missiles and shockwave; the tractor beam and scanner are tools and still work. Firing inside one says WEAPONS OFFLINE INSIDE THE SHIELD (PROPOSED wording).
+  - **More ports [DECIDED 2026-12-08]:** with other pilots docking too, the stations are **bigger with about twice the ports** (8 → 16): **one station keeps a single port**, and **the largest has 5 or 6**.
+  - Build notes, placeholders: the five stations' designs (`src/data/stations.ts`): KESTREL is the original layout, now with a second port aft (**2 ports**). HALCYON is the largest, with long trusses carrying eight wings, and a forward and an aft node with three ports each (**6 ports**). MERIDIAN is small, a node and one module (**1 port**, the single-port one). TALOS is a long spine with a four-wing truss and a port at each end (**2 ports**). VESPER is a cross with a three-port forward node and a port on each side (**5 ports**; one under doubling, PROPOSED, so the largest has the most). Each grew a little (longer modules and trusses).
+  - Build notes: each station's shield is sized to fit it: 45 wu beyond its structure, and at least 172 wu beyond its furthest port so there's room to line up and dock. That makes them 210–586 wu. The port in use is the one nearest the ship, fixed once the station takes you in. Its guide lights show your speed; the other ports' lights idle in amber.
 - Stations have **circular shields**.
 - Asteroids and other objects **bounce off** a station's shield.
 - The station shows **effects reacting to the collision** as it works to **stay stationary** in space.
@@ -495,6 +501,95 @@ To be designed. Starting ideas:
   - Tuning (dev panel "Station"): shield margin 45 wu and room in front of ports 172 wu, pass speed 120 wu/s, dock speed 60 wu/s, capture range 200 wu, capture nose arc 60°, restore 25/s, undock push 40 wu/s.
 
 ---
+
+### 7.7 Other Pilots **[DECIDED 2026-12-08: behaviour; numbers and details OPEN; not in the build yet]**
+
+Other ships going about their business: miners and couriers first; pirates and aliens later (§7.3). This section is about how they behave. Anything marked PROPOSED is mine.
+
+**The ships**
+- **Any hull and loadout a player could have** (as if they had unlimited funds), **leaning towards the cheaper things**. PROPOSED: the chance of each hull and part falls as its price rises, so cheap hulls and the cannon are the most common.
+- **Slower than you, generally** [DECIDED 2026-12-08]: they go about their business at an easy pace.
+- **Exactly like a player ship:** the same flight model, the same damage (shield, hull, parts lost), and the same interaction with everything else (rocks, black holes, rifts, the tractor beam, missile blasts).
+- **Except:** a destroyed ship leaves **nothing behind** (nothing to claim). PROPOSED: no escape pods for them.
+- **Destroying one costs reputation.** Later, jobs to destroy ships will gain it instead.
+- **A threat is marked** with something **pulsing red** around the ship.
+- **Damaged ships show it [DECIDED 2026-12-08]:** a small **shield bar and hull bar under** a ship once it's been damaged.
+- **Stuck in a station's crevice [DECIDED 2026-12-08]:** a ship caught in the structure is **pushed out** automatically.
+- **Crowding [DECIDED 2026-12-08]:** if **more than 3 ships** are close together, **one of them picks a new destination**.
+- **Someone already waiting [DECIDED 2026-12-08]:** a ship arriving at a station where **another ship is already waiting** to dock **goes somewhere else**.
+- They show on the **radar** within **1.5 screens** of you (a fog of war); further out they drop off the radar but are still tracked, so they turn up where they should.
+- Build notes, PROPOSED: they're **fully simulated everywhere**, like the rocks already are; it's cheap (collisions already use a grid). Ships far from you decide what to do less often.
+
+**Modes**
+- **Docked:** **full docking**, like yours, at the station's only port. **A ship in the port blocks it**, you included: an annoyance, but it happens. It stays **10–30 s** (random), then has to **undock and clear the station** before it chooses its next mode:
+  - mine nearby,
+  - travel to another station,
+  - or travel to a spot in the world and start mining there.
+- **Travel:** fly to a destination (a station, or a place to mine). Arriving at a station, it docks. Arriving at a mining spot, it mines.
+- **Mining:** target nearby rocks and destroy them, and **collect the fragments**. After a while (a chance, all the time, growing the longer it's been there) it moves on: to a station, or to another place to mine.
+- **Defensive:** keep **rocks between itself and the threat**.
+- **Escape:** leave the area until it's **far enough** from the threat. Then: if its **shield is damaged**, a growing chance it goes to a **station**; otherwise it goes **back to what it was doing**.
+- **Aggressive:** attack the player or another ship, in one of two styles:
+  - **Tentative:** keep its distance and strafe to get shots off.
+  - **Fast attack:** fly in quickly, get shots off, fly past, come round, attack again.
+  - The style isn't fixed per ship: things about the ship (below) **change the chances** of each.
+  - **Following:** it follows its target. If the target is clearly **moving away and not attacking** for a while, there's a **growing chance it gives up**.
+
+**Reflexes (in every mode)**
+- **Hit by a rock:** usually **turn and destroy it**. If there are **lots of other rocks** around, **move out of the way** instead.
+- PROPOSED: avoiding rocks, black holes, station shields and other ships all the time, whatever the mode. Without it they'll fly into things and look stupid; this is the hardest part to build.
+
+**Being hit: fight or flee**
+- **Nobody fights unless attacked.** A ship only goes into flight or fight if it's **attacked by another ship**: you, or (a small chance) another ship. Pirates and aliens will change that later: they attack on sight.
+- **It doesn't take a hit [DECIDED 2026-12-08]:** **shots flying past** a ship can also make it change mode (a chance, as for a hit; PROPOSED: a smaller one).
+- **Accidents happen:** each hit has a **chance** of a response (retaliate, or flee), depending partly on **what it's doing**. A miner that's hit is **less likely to retaliate straight away**, but may go **defensive**. **Each further hit raises the chance** of a response (fleeing or attacking). So a stray shot is forgiven, but they don't hang around when there's danger.
+- **What decides fight or flee, and the attack style:**
+  - its **ship compared with yours** (a Dart against a heavy ship is more likely to retreat),
+  - its **loadout** (no weapons: always flee),
+  - its **condition** (more likely to flee as its shield and hull go),
+  - and the **pilot's temperament** (brave or timid), so two identical ships can act differently.
+- Ships fighting each other use the same rules as with you.
+
+**Stage 1 in the build (2026-12-08): ships that travel and dock.** Build notes (PROPOSED, placeholders on the dev panel, "Other pilots"):
+- **20 ships**, a third starting docked; a lost ship is replaced 20–60 s later, undocking from a free port. Hulls by 1 / price (Standard about 44%, Dart 30%, Corvette 15%, Gunship 7%, Hulk 4%); hardpoint 1 always has a weapon (by 1 / price), the others a 60% chance of something.
+- **Silver** (your ship is cyan). On the radar, a silver arrowhead pointing the way it faces, within 1.5 screen widths of you (inside the radar's 3,000 wu).
+- **Flying:** cruising at **240 wu/s** (each pilot 0.8–1.2 of it; you top out at 900). It works out the velocity it wants (towards where it's going, braking in time with a margin) and steers for it: a big change, it turns its nose and burns; small corrections on the reverse and side jets. **Steering round things:** a few times a second it tries a fan of velocities round the one it wants (up to 100° off, at full to a sixth of the speed, or stopping) and takes the one that stays clear longest for the least change, looking further ahead the faster it goes (up to 2.5 s). Clear of rocks, ships and cargo (by 60 wu), station shields, and black holes and anomalies (by 1,800 wu).
+- **Docking:** it flies to a point outside the shield in front of a port (the nearest free one as it comes in), in through the shield slowly, lines up nose to the port, and the station takes it in as it does you. It stays **10–30 s**, then undocks backwards (waiting if something's right in front of the port) and goes to another station. **A port is taken** by a ship docked, being docked, lining up on it, or just leaving, or by any ship at its mouth: you get **PORT BUSY**, and the station won't take you. A ship that finds its port taken goes round to another free one, or waits off to one side. Lining up for over 45 s, it gives up and waits (so a stuck ship can't hold the port).
+- **Damage** as yours (shield, then hull, a part lost on a new hit with the shield out, the hit cooldown; it bounces off a shield if too fast); not the engine-grinding scrape. A cannon shot does **15** to a ship per 1 it does to a rock (raised from 10 on 2026-12-08 after the reel's dogfight: "turn up the weapons a little in ship-to-ship combat"; 15 is PROPOSED). Missile blasts and the shockwave jolt and damage them as they do you. Black holes pull and crush them, rifts jump them. Destroyed: a smaller version of your ship's explosion, nothing left behind.
+- **Reputation:** any damage you do costs general reputation, **100 for a whole ship** (shield plus hull) in proportion. "You" includes anything you set moving in the last **3 s**: a rock or fragment you shot, shoved or hit, and the pieces it broke into.
+- In the highlights reel: a dogfight shot and traffic in three shots (see HIGHLIGHTS-REEL.md).
+
+**Stages 2 and 3 in the build (2026-12-08): mining, and trouble.** Build notes (PROPOSED, placeholders on the dev panel):
+- **What next**, after undocking (only ships with a cannon or rapid cannon mine): **30%** mine nearby, **25%** go 2,000–5,000 wu out (away from the stations) and mine there, the rest travel to another station.
+- **Mining:** fetches any fragment within 900 wu by flying through it (they're theirs: no creds, and it counts as one escaping you for My Precious); otherwise shoots the nearest rock within 1,400 wu (not right by a station), holding 250 wu off it, nose on it (leading it), firing when within 5°. A cannon shot every 0.45 s (about), the rapid cannon at its rate; unlimited ammo. It moves on at random, about once a minute and more likely the longer it's been (60% to a station, 40% to mine elsewhere), or when there are no rocks left near. Rocks they destroy give you nothing.
+- **Rock-hit reflex:** hit by a rock, it holds still and shoots it (up to 6 s), unless more than 4 rocks are within 700 wu.
+- **Their shots** hit rocks, fragments, other ships and you (15 damage per cannon shot, as yours do to them).
+- **Trouble:** a hit (or bump) adds 1 to its **alarm**, a shot passing within 120 wu of it **0.35**; the alarm fades over 30 s. Each time, the chance it **responds** is 1 − e^(−0.5 × alarm) (so about 40% on a first hit, 63% on a second): **× 0.4 while mining**, when instead it may go **defensive** (half the time); **× 0.25** when it was another ship. Responding: **fight or flee**, by a roll weighted by its **mass against theirs**, its **condition**, and its **nerve** (0–1 per pilot); no working gun, it always flees.
+- **Sat still [DECIDED 2026-12-08]:** a pilot that isn't docked but is **stationary for more than 3 s**, and isn't firing, changes mode. Build notes (PROPOSED): still is under 5 wu/s; not firing is no shot in the last 1.5 s; a ship waiting for a busy port is left alone (waiting is allowed); otherwise it drops what it was doing (trouble included) and travels to another station. In a 5-minute test it happened once.
+- **Reflexes [DECIDED 2026-12-08: "some kind of delay for reflexes", not an instant response]:** once it's decided to do something about being hit or shot at (fight or flee, or take cover), it does it after **0.4–0.9 s** (PROPOSED). Further hits meanwhile can still raise it from taking cover to fighting or fleeing, but don't put it off. If it's docking or docked when the moment comes, and it's over 2 s late, it lets it go.
+- **Attack:** the style is rolled each run: light ships and bold pilots more often **fast** (run in at 1.6 × cruise, firing; past; out 1.5–2.5 s; round again; 30% chance to re-roll the style); otherwise **tentative** (hold 550 wu off, strafing at 110 wu/s, switching side every 2.5–5 s, nose on the target). It gives up beyond 4,000 wu, or (once the target is getting away and hasn't attacked it for 3 s) with a chance growing each second; badly hurt (under 30%), a timid pilot may break off and run. Then back to what it was doing.
+- **Escape:** away at 1.6 × cruise until 2,500 wu off and left alone 3 s; then a chance (the share of shield it's lost) of going to the nearest station, otherwise back to what it was doing.
+- **Defensive:** behind the nearest medium or large rock (from the threat), facing the threat; left alone 8 s, it goes back to work.
+- **Red ring:** two pulsing red rings round a ship attacking **you** (not one attacking another ship).
+- **Your homing lock** picks other ships as well as rocks (and a missile whose target is gone retargets on either).
+- **Crevices:** pressed against a station's structure for 1.5 s, it's pushed straight out from the station's centre. **Crowding:** checked each second; 3 others within 400 wu, and one ship (travelling, waiting or mining; not one docking or in trouble) heads for another station (not again for 20 s).
+- **Damage bars:** under the ship, shield (blue) over hull (cyan), each about the ship's width.
+- Not yet: their missiles, homing missiles and shockwave (only the cannon and rapid cannon are used; a ship with neither doesn't mine and always flees), your tractor beam on them, the engine-grinding scrape. Pirates and aliens (who attack on sight) come later.
+- In a 5-minute headless run: 49 dockings, 11 spells of mining, 17 fragments collected by them, 2 ships lost. Shooting at a ship (8 tries): 6 attacked (both styles), 2 fled.
+- In a 6-minute headless run: about 45 dockings, no ships lost.
+
+**Decided 2026-12-08**
+- **How many ships, and the reputation they appear at:** OPEN, to be decided by trying it with ships in the game.
+- **What counts as a hit:** **anything of yours** that touches them: shots, missiles and their blasts, a rock you shoved into them, a bump from your ship.
+- **Your homing lock picks other ships** too (so it can start a fight by accident).
+- **Reputation:** **every hit costs reputation, in proportion to the damage done** (shield and hull); destroying a ship adds up to a **significant** amount. PROPOSED: general reputation; a whole ship's worth (shield plus hull, from full to destroyed) is 100, twice what the best job gives (jobs give 5–50).
+- **The red threat marker** is for a ship **attacking you** (for now).
+- **The port:** while a ship is in it, the station won't take you: **"PORT BUSY"** until it's left. A ship that finds you in the port **waits nearby**.
+- **Their fragments:** they **just collect them** (no selling).
+
+**Still OPEN**
+- All the chances and timings (dev panel placeholders).
+- PROPOSED build order: (1) **ships that travel and dock**: flying, avoidance, radar, docking, the port rule; (2) **mining** and the rock reflex; (3) **being hit**: defensive, escape, aggressive, following, the threat marker.
 
 ## 8. Missions
 
@@ -733,6 +828,7 @@ Open questions for these are Q-E1 and Q-E4.
   - Santa's Little Helper: a package (a delivery job, small or heavy) delivered to each station [DECIDED 2026-12-08].
   - Jack of all Trades: the board's four types: delivery, heavy haul, capture, scan.
   - Reliable Joe, YTS: a failure is anything that costs you the job: out of time, cargo lost, the ship destroyed, or giving it up.
+  - YTS, yeah? [DECIDED 2026-12-08]: only the **first job of the game** failing counts, not the first time you fail a job.
   - Brucey Bonus: the strange artifact's recovery bonus (the only bonus so far).
   - Safe Hands: its strain never reached red (0.4). Trust Me: its strain was at 0.6 or more (sparking hard, past "VOLATILE: EASE OFF") when the station took over docking (the station's hold calms it before you land).
   - It was here a second ago!: the scanner on the black hole, actively scanning, as it runs out of time.
@@ -861,7 +957,7 @@ Units: world units (wu, roughly 1 px at zoom 1) and seconds.
 | Shield | 100 | No regen, no damage threshold, damage = ship's jolt × 0.33 (was impact speed × 0.5; see §5.10) |
 | Hull | 50 | Half the shield |
 | Damage cooldown | 0.75 s | After a damaging hit, no more damage for this long |
-| Visuals | Phosphor trails 0.65, bloom 0.35 | Velocity arrow off, explosion pixels ×2 |
+| Visuals | Phosphor trails 0.65, bloom 0.25 | Velocity arrow off, explosion pixels ×2 |
 
 ---
 
@@ -1027,3 +1123,9 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-07 | Hidden achievements: the icon shows, but not what it's for, until you have it. A list of achievement ideas for review | See §9.3, achievement-ideas.md |
 | 2026-12-08 | 23 more achievements from the scratchpad (31 in all); four hidden; achievement counts are for one game | See §9.3 |
 | 2026-12-08 | 12 more achievements (43 in all); Lightweight! and Moonwalker hidden. Hidden ones show their name (only how to get them is hidden), and are listed last in each rarity. Speed Demon no longer given for late deliveries; Thread the Needle measures the gaps between the rocks' outlines | See §9.3 |
+| 2026-12-08 | Other pilots: modes (docked, travel, mining, defensive, escape, aggressive), reflexes, fight-or-flee by chance and by ship, radar fog of war at 1.5 screens, full docking (a ship can block the port), any hull leaning cheap, a kill costs reputation, nothing left behind, red pulse for a threat | See §7.7 |
+| 2026-12-08 | Other pilots stage 1 built: 20 ships travel between stations and dock; port busy; silver, on the radar within 1.5 screens; damage and reputation as decided. Stations bigger with 16 ports (one with 1, the largest 6). Pilots slower (240 wu/s). Shots flying past can also make a ship change mode | See §7.7, §7.6 |
+| 2026-12-08 | Other pilots stages 2 and 3 built: mining (shooting rocks, collecting fragments), the rock-hit reflex, being hit or shot at (alarm and chance), defensive, escape, attack (tentative and fast), red ring, damage bars, homing lock on ships. Rules: pushed out of station crevices; more than 3 ships close, one goes elsewhere; someone already waiting at a station, go elsewhere | See §7.7 |
+| 2026-12-08 | Ship-to-ship shots hit harder ("turn up the weapons a little"): 15 damage per cannon shot instead of 10 (PROPOSED number), both ways | See §7.7 |
+| 2026-12-08 | Other pilots react after a moment, not instantly ("some kind of delay for reflexes"): 0.4–0.9 s (PROPOSED) from deciding to fight, flee or take cover to doing it | See §7.7 |
+| 2026-12-08 | YTS, yeah? only for the first job of the game failing. Rock clusters thinned (some respawned elsewhere, out of sight). No weapons inside a station's shield. Bloom turned down (0.35 → 0.25, by the user). A pilot sat still for 3 s (not docked, waiting or firing) moves on | See §9.3, §7.1, §7.6, §7.7 |

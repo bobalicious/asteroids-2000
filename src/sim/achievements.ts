@@ -50,6 +50,8 @@ export class Achievements {
   captures = 0;
   scans = 0;
   jobStreak = 0;
+  /** Jobs taken this game (YTS: only the first one failing counts). */
+  jobsTaken = 0;
   /** Board types completed, and the stations packages have been delivered to. */
   jobTypes = new Set<string>();
   deliveredTo = new Set<number>();
@@ -93,7 +95,7 @@ export class Achievements {
     this.visitedIds.clear();
     this.alive = 0;
     this.minerals = 0;
-    this.jobs = this.captures = this.scans = this.jobStreak = 0;
+    this.jobs = this.captures = this.scans = this.jobStreak = this.jobsTaken = 0;
     this.jobTypes.clear();
     this.deliveredTo.clear();
     this.diamonds = 0;
@@ -213,6 +215,7 @@ export class Achievements {
   }
 
   jobTaken(): void {
+    this.jobsTaken++;
     this.tookJob = true;
     this.boardsLeft = 0;
   }
@@ -299,10 +302,10 @@ export class Achievements {
     if (g.stations.every((s) => this.deliveredTo.has(s.id))) this.unlock('santa');
   }
 
-  /** A job failed (or was given up). */
+  /** A job failed (or was given up). YTS: only if it's the first job of this game. */
   failed(): void {
     this.jobStreak = 0;
-    this.unlock('yts');
+    if (this.jobsTaken === 1) this.unlock('yts');
   }
 
   /** Fined (late on a job with a fine, or giving one up). */

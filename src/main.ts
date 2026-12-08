@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { Input } from './core/input';
+import { HULLS } from './data/hulls';
 import { Renderer, type UiState } from './render/renderer';
 import { Game } from './sim/game';
 import { tuning } from './sim/tuning';
@@ -15,7 +16,7 @@ const game = new Game();
 const renderer = new Renderer(canvas);
 const ui: UiState = { showHelp: true, dev: import.meta.env.DEV, devOpen: false };
 // Recording the highlights reel (docs/HIGHLIGHTS-REEL.md): dev builds with ?reel start with the help shut and
-// no help hint, and the recorder can hide the HUD or the world (window.reelUi), snap the camera (window.reelRenderer) and stage with the live tuning (window.reelTuning).
+// no help hint, and the recorder can hide the HUD or the world (window.reelUi), snap the camera (window.reelRenderer) and stage with the live tuning (window.reelTuning) and the hulls (window.reelHulls).
 const reel = import.meta.env.DEV && new URLSearchParams(location.search).has('reel');
 if (reel) Object.assign(ui, { showHelp: false, hideHint: true });
 
@@ -86,4 +87,4 @@ requestAnimationFrame(frame);
 
 // Dev builds only: expose the game for console poking and automated screenshots.
 if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game;
-if (reel) Object.assign(window, { reelUi: ui, reelRenderer: renderer, reelTuning: tuning });
+if (reel) Object.assign(window, { reelUi: ui, reelRenderer: renderer, reelTuning: tuning, reelHulls: HULLS });
