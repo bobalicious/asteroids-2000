@@ -952,6 +952,7 @@ export class DockMenu {
       s.action();
       return;
     }
+    if (s.layout === 'jobs') this.game.achievements.boardLooked();
     const first = s.items.findIndex((_, i) => this.navigable(i));
     if (first < 0) return;
     this.focus = 'items';

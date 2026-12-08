@@ -129,6 +129,10 @@ async function installLib() {
       rr.sctx.clearRect(0, 0, rr.W, rr.H); // no afterglow carried over from the last shot
       Object.assign(ui, { hideHud: false, hideWorld: false, hideTitle: false });
       g.credits = 0;
+      // A seasoned pilot: reputation enough for any job, so what a ship can take is down to the ship. And no
+      // achievement pop-ups carried in from the shots before (no stats building up across the reel).
+      for (const k of Object.keys(g.rep.values)) g.rep.values[k] = 1000;
+      g.achievements.devReset();
       if (g.ship.hullDef.id !== hullId) {
         g.credits = 1e6;
         g.buyHull(hullId);

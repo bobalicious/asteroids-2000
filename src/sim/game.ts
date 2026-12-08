@@ -277,6 +277,7 @@ export class Game {
     this.lossAlerts = [];
     this.credits = 0;
     this.rep.reset();
+    this.achievements.newGame();
     this.collected = [0, 0, 0];
     this.docked = false;
     this.dockGrace = 0;
@@ -394,6 +395,7 @@ export class Game {
     if (this.docked) this.cargo.holdAtPort();
     this.cargo.update(dt, this.docked || this.autoDock > 0);
     this.missions.update(dt);
+    if (!this.gameOver) this.achievements.tick(dt);
     [this.touching, this.touchingNow] = [this.touchingNow, this.touching];
     this.touchingNow.clear();
 
@@ -588,6 +590,7 @@ export class Game {
     const i = this.fragments.indexOf(f);
     if (i < 0) return;
     this.fragments.splice(i, 1);
+    this.achievements.fragmentLost(f.type, true);
     this.explode(f.pos, f.vel, f.radius, 2);
   }
 
@@ -948,6 +951,7 @@ export class Game {
     this.autoDock = 0;
     this.dockGrace = tuning.station.redockDelay;
     this.ship.vel = scale(this.station.portDir, tuning.station.undockSpeed);
+    this.achievements.undocked();
     const c = this.cargo.towed;
     if (c) this.announce(`${CARGO[c.type].name} ON THE GRAPPLE`, 'info');
   }
@@ -991,6 +995,7 @@ export class Game {
       f.age += dt;
       if (f.age > t.life) {
         fs.splice(i, 1);
+        this.achievements.fragmentLost(f.type, false);
         this.burst(f.pos, 12, 90, [MINERALS[f.type].color], 0.8, false);
         continue;
       }
@@ -1020,6 +1025,7 @@ export class Game {
       const value = [t.valueTritium, t.valuePlatinum, t.valueDiamond][f.type];
       this.credits += value;
       this.collected[f.type]++;
+      this.achievements.fragmentCollected(f.type);
       const color = MINERALS[f.type].color;
       this.burst(f.pos, 70, 420, [color, '#ffffff', color], 1.4, false);
       this.burst(f.pos, 30, 260, [color], 1.8, false);

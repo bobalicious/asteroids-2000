@@ -151,6 +151,15 @@ export class DevPanel {
     rp.add(t.missions, 'repEscape', 0, 100, 1).name('Escape pod loses');
     rp.add(t.missions, 'repRock', 0, 10, 0.5).name('Rep per rock');
     for (const k of REP_KINDS) rp.add(this.game.rep.values, k, 0, 1000, 1).name(`Rep now: ${k}`).listen();
+    const at = t.achievements;
+    rp.add(at, 'oldTimerMin', 1, 300, 1).name('Old Timer: minutes');
+    rp.add(at, 'rocketSpeed', 100, 900, 10).name('Rocket Man: speed');
+    rp.add(at, 'rocketTime', 0.5, 10, 0.5).name('Rocket Man: seconds');
+    rp.add(at, 'demolitionRocks', 2, 30, 1).name('Demolition: rocks');
+    rp.add(at, 'demolitionTime', 1, 20, 0.5).name('Demolition: seconds');
+    rp.add(at, 'redStrain', 0.1, 1, 0.05).name('Safe Hands: red strain');
+    rp.add(at, 'sparkStrain', 0.1, 1, 0.05).name('Trust Me: sparking strain');
+    rp.add(at, 'needleSpeed', 0, 500, 10).name('Needle: min speed');
     // Grant one: pick it, then press grant (it unlocks as if earned, with its pop-up).
     const grant = { pick: ACHIEVEMENT_IDS[0], grant: () => this.game.achievements.unlock(grant.pick) };
     rp.add(grant, 'pick', Object.fromEntries(ACHIEVEMENT_IDS.map((id) => [ACHIEVEMENTS[id].name, id]))).name('Achievement');

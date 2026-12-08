@@ -388,6 +388,22 @@ export const tuning = {
     blastDamage: 4,
     blastImpulse: 2500,
   },
+  /** Achievement triggers (DESIGN §9.3). Numbers the design hasn't set are placeholders. */
+  achievements: {
+    /** Old Timer: minutes in one game. */
+    oldTimerMin: 100,
+    /** Rocket Man: faster than this (wu/s; the cap is 900) for this long (s). */
+    rocketSpeed: 750,
+    rocketTime: 3,
+    /** Demolition Man: this many rocks in this many seconds. */
+    demolitionRocks: 10,
+    demolitionTime: 5,
+    /** Volatile strain (0..1) where it turns red (Safe Hands: never this high), and where it's sparking hard (Trust Me: this high when the station takes over docking). */
+    redStrain: 0.4,
+    sparkStrain: 0.6,
+    /** Thread the Needle: only counts when flying at least this fast (wu/s). */
+    needleSpeed: 100,
+  },
 };
 
 export type Tuning = typeof tuning;

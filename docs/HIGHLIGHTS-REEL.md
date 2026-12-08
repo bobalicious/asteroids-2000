@@ -26,6 +26,7 @@ This is the script for a short highlights reel of the game. It's written so the 
 - **Leave the field alone:** the asteroid field stays as the game makes it. Clear only what would hit the ship in the first moment of a shot, and add rocks where they're the point of the shot.
 - **Fair play:** anything the player does in a shot should be something a player could do. Staging may place the ship, rocks and jobs, set the hull, and fit or buy equipment. It doesn't fake the physics.
 - **Flying:** the recorder flies with the game's own keys, every frame: holding a velocity with the thrusters (so there are always small burns), orbiting a target while keeping the nose on it, or steering through a course.
+- **Reputation and achievements:** each shot starts with reputation high enough for any job (so the board's locks are down to the ship), and with no achievements carried in from earlier shots. Achievements a shot earns pop up in it, as in the game [DECIDED 2026-12-08] (e.g. YTS, YEAH? when a job fails; IT WAS HERE A SECOND AGO! as the black hole collapses).
 - **Hulls:** set each shot's hull before it starts. Mind the mounts: the Dart has only one, so fit just what the shot uses.
 - A shot "holds" until the action in it lands, then cuts. The durations given are targets.
 

@@ -1,12 +1,16 @@
 // The pause menu: ESC (or P) in flight. The game stops underneath until you resume.
-// RESUME, and ACHIEVEMENTS: every achievement, in colour if you have it, greyed out if not (with how to get it).
+// RESUME, and ACHIEVEMENTS: every achievement, in colour if you have it, greyed out if not (with how to get it,
+// unless it's a hidden one: then just its icon).
 // Keyboard-driven like the station menu: W/S or the arrows to move, ENTER or SPACE to choose, ESC to go back.
 
-import { ACHIEVEMENTS, ACHIEVEMENT_IDS, RARITIES } from '../data/achievements';
+import { ACHIEVEMENTS, ACHIEVEMENT_IDS, RARITIES, type AchievementDef } from '../data/achievements';
 import { drawAchievementBadge } from '../render/achievementBadge';
 import type { Game } from '../sim/game';
 
 const BADGE = 72;
+/** What a hidden achievement shows in place of its name and how to get it, until you have it. */
+const HIDDEN_NAME = 'HIDDEN ACHIEVEMENT';
+const HIDDEN_HOW = '??? KEEP PLAYING TO FIND IT';
 
 const CSS = `
 #pause { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
@@ -130,15 +134,21 @@ export class PauseMenu {
     const grid = this.el.querySelector('.grid')!;
     const dpr = window.devicePixelRatio || 1;
     // Most common first (in the order RARITIES lists them), then alphabetically by name.
+    // (A hidden one you don't have yet sorts by what it shows, so its place gives nothing away.)
     const rank = Object.keys(RARITIES);
+    const label = (id: (typeof ACHIEVEMENT_IDS)[number]) => {
+      const d: AchievementDef = ACHIEVEMENTS[id];
+      return d.hidden && !a.have.has(id) ? HIDDEN_NAME : d.name;
+    };
     const ids = [...ACHIEVEMENT_IDS].sort((x, y) => {
       const dx = ACHIEVEMENTS[x];
       const dy = ACHIEVEMENTS[y];
-      return rank.indexOf(dx.rarity) - rank.indexOf(dy.rarity) || dx.name.localeCompare(dy.name);
+      return rank.indexOf(dx.rarity) - rank.indexOf(dy.rarity) || label(x).localeCompare(label(y));
     });
     for (const id of ids) {
-      const def = ACHIEVEMENTS[id];
+      const def: AchievementDef = ACHIEVEMENTS[id];
       const got = a.have.has(id);
+      const secret = !got && !!def.hidden;
       const color = RARITIES[def.rarity].color;
       const card = document.createElement('div');
       card.className = `ach${got ? '' : ' locked'}`;
@@ -151,8 +161,8 @@ export class PauseMenu {
       const text = document.createElement('div');
       text.innerHTML =
         `<div class="rar" style="color:${color}">${RARITIES[def.rarity].name}${got ? '' : ' · LOCKED'}</div>` +
-        `<div class="name" style="color:${color};text-shadow:0 0 8px ${color}">${def.name}</div>` +
-        `<div class="how">${def.description}</div>`;
+        `<div class="name" style="color:${color};text-shadow:0 0 8px ${color}">${secret ? HIDDEN_NAME : def.name}</div>` +
+        `<div class="how">${secret ? HIDDEN_HOW : def.description}</div>`;
       card.append(c, text);
       grid.appendChild(card);
     }

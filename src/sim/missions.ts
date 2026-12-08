@@ -155,6 +155,7 @@ const TRAITS: { [K in Trait['kind']]: TraitRules<Extract<Trait, { kind: K }>> } 
       if (t.expired || timeLeft(t, job, game) > 0) return null;
       const fined = () => {
         game.credits = Math.max(0, game.credits - fine(job));
+        game.achievements.fined();
         return `, FINED ${fine(job)} CREDS`;
       };
       if (t.onExpire === 'lost') {
@@ -170,6 +171,8 @@ const TRAITS: { [K in Trait['kind']]: TraitRules<Extract<Trait, { kind: K }>> } 
         if (job.scanned) return null;
         t.expired = true;
         const a = game.anomalies.forJob(job.id);
+        // Gone while you were scanning it.
+        if (a && job.scan === 'blackhole' && game.weapons.scanOn && game.weapons.scanTarget === a && !game.weapons.scanWhy) game.achievements.collapsedWhileScanning();
         if (a) game.anomalies.end(a);
         const headline = `${SCANS[job.scan!].name} ${SCANS[job.scan!].ended}`;
         return { text: `OUT OF TIME: ${headline}: JOB FAILED${t.onExpire === 'fine' ? fined() : ''}`, headline };
@@ -182,6 +185,7 @@ const TRAITS: { [K in Trait['kind']]: TraitRules<Extract<Trait, { kind: K }>> } 
     abandon: (t, job, game) => {
       if (t.onExpire !== 'fine' || t.expired) return null;
       game.credits = Math.max(0, game.credits - fine(job));
+      game.achievements.fined();
       return `FINED ${fine(job)} CREDS`;
     },
   },
@@ -436,6 +440,7 @@ export class Missions {
     board.splice(i, 1);
     job.acceptedAt = this.clock;
     this.active = job;
+    this.game.achievements.jobTaken();
     const g = this.game;
     if (job.kind === 'scan') g.anomalies.spawn(job.scan!, job.pickup!, job.id);
     else if (job.kind === 'capture') g.cargo.spawn(job.cargo as TowKind, job.pickup!, isVolatile(job), job.id, true);
@@ -501,6 +506,7 @@ export class Missions {
   /** A job failed (or given up): it costs a share of the reputation it would have earned. */
   private failed(job: Job): void {
     this.game.rep.lose(Math.round(job.rep * m().repFail), JOB_REP[job.kind]);
+    this.game.achievements.failed();
   }
 
   /** Several can be up at once; the oldest goes if there are too many. */
@@ -578,13 +584,14 @@ export class Missions {
           pay = r.pay;
           if (r.note) notes.push(r.note);
         }
-        if (job.bonus && c?.jobId === job.id) {
+        const bonus = job.bonus && c?.jobId === job.id;
+        if (bonus) {
           pay = Math.round(pay * m().artifactBonusPay);
           notes.push(`ARTIFACT RECOVERED ×${m().artifactBonusPay}`);
         }
         this.game.credits += pay;
         this.game.rep.gain(job.rep, JOB_REP[job.kind]);
-        this.game.achievements.delivered(job);
+        this.game.achievements.delivered(job, bonus);
         this.endJob();
         this.say(`DELIVERED${notes.length ? ` (${notes.join(', ')})` : ''}: +${pay} CREDS`, true);
       }

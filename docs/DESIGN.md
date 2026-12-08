@@ -676,23 +676,66 @@ Open questions for these are Q-E1 and Q-E4.
 
 - **Ranked like Steam's**, ready to move onto Steam's achievements later. Steam ranks them by how rare they are (how many players have each one). Until then each has a fixed rarity: **Common**, **Uncommon**, **Rare**, **Very Rare**, **Ultra Rare** (the names the achievement-tracker sites use; Steam itself only marks the rare ones).
 - **When you get one:** a pop-up in the top right, over everything (the station menu too), with its badge: a **rounded square with a vector icon** in it, **coloured by its rarity**. "ACHIEVEMENT UNLOCKED · RARITY", its name and how you got it. It slides in, holds about 5 s, and fades; several stack.
-- **Kept for good**, across games (in the browser for now), as are the counts they need (rocks destroyed, stations visited).
-- The first set:
+- **Kept for good**, across games (in the browser for now). **The counts they need are for one game** [DECIDED 2026-12-08]: rocks destroyed, jobs done, stations visited and so on start again with each new game. (Build note: the escape pod doesn't start a new game, so counts carry on through it. PROPOSED.)
+- The set (from the scratchpad; ✱ = hidden, §below). Rarities marked PROPOSED are mine; the rest are the user's:
 
-  | Achievement | How | Rarity (PROPOSED) |
+  | Achievement | How | Rarity |
   |---|---|---|
-  | Nee-naw Nee-naw | Rescue an astronaut that has a time limit on it | Uncommon |
-  | Just in time | Deliver a package with less than 5 seconds to go | Rare |
-  | We're going to need a bigger boat | Deliver a package at least twice your ship's weight | Uncommon |
-  | Rock my World | Destroy 100 rocks | Common |
-  | Like a Rolling Stone | Visit all the stations | Uncommon |
-  | Hail thee, Halley | Capture and deliver a comet | Rare |
-  | Gaze into the Abyss | Scan a black hole | Very Rare |
-  | Set ad-rift | Scan a rift | Uncommon |
+  | Nee-naw Nee-naw | Rescue an astronaut that has a time limit on it | Uncommon (PROPOSED) |
+  | Just in time | Deliver a package with less than 5 seconds to go | Rare (PROPOSED) |
+  | We're going to need a bigger boat ✱ | Deliver a package at least twice your ship's weight | Uncommon (PROPOSED) |
+  | Rock my World | Destroy 100 rocks | Common (PROPOSED) |
+  | Like a Rolling Stone | Visit all the stations | Uncommon (PROPOSED) |
+  | Hail thee, Halley | Capture and deliver a comet | Rare (PROPOSED) |
+  | Gaze into the Abyss ✱ | Scan a black hole | Very Rare (PROPOSED) |
+  | Set ad-rift | Scan a rift | Uncommon (PROPOSED) |
+  | Old Timer | Live for 100 minutes | Very Rare |
+  | Hi Ho, Hi Ho | Mine 100 minerals | Uncommon |
+  | Rocket Man | Travel faster than a set speed for 3 seconds | Rare |
+  | Work Experience | Complete your first job | Common |
+  | Seasoned Professional | Complete 50 jobs | Rare |
+  | Fisher of Space | Complete 10 capture jobs | Rare |
+  | Interested Party | Complete 10 scan jobs | Rare |
+  | Santa's Little Helper | Deliver a package to each station | Rare |
+  | Jack of all Trades | Complete one of each type of job | Rare |
+  | Reliable Joe | Complete 5 jobs in a row without a failure | Uncommon |
+  | Brucey Bonus | Complete a job with a bonus | Uncommon (PROPOSED) |
+  | Safe Hands | Deliver a volatile package without it ever reaching red | Rare |
+  | Trust me, it's fine ✱ | Deliver a volatile package that's sparking (one scrape from going up) | Very Rare |
+  | Speed Demon | Deliver a timed job with more than half the time left | Very Rare |
+  | YTS, yeah? | Fail your first job | Common |
+  | It was here a second ago! | Watch a black hole collapse while you're scanning it | Very Rare |
+  | He's Dead Jim | Lose an astronaut | Uncommon |
+  | Take it out my pay... | Get fined | Common |
+  | Demolition Man | Destroy 10 rocks in 5 seconds | Uncommon |
+  | My Precious | Collect 5 diamond fragments in a row without letting any escape | Uncommon |
+  | Easy Come, Easy Go | Shoot a fragment to pieces | Common |
+  | Understudy Constantine? ✱ | Leave 5 job boards in a row without taking a job | Uncommon |
+  | Thread the Needle | Fly between two rocks with less than a ship's width either side | Very Rare |
 
-- Build notes: rarity colours are grey-white, green, blue, purple and gold. "Package" means a delivery job (small or heavy), not a capture. "Visit" means docking there (waking up there after the escape pod counts). The astronaut's time limit is the one to grapple it. Dev panel "Reputation & achievements": grant a chosen achievement (as if earned, with its pop-up), forget all achievements, and show every pop-up. While the dev panel is open, the pop-ups sit to its left.
+- Build notes (how each is read; PROPOSED where the design didn't say, change freely):
+  - "Package" means a delivery job (small or heavy), not a capture; so Just in Time, Speed Demon, Safe Hands, Trust Me and Santa's Little Helper are delivery jobs only (Speed Demon: a delivery job's time limit).
+  - "Visit" means docking there (waking up there after the escape pod counts). Nee-naw: the astronaut's time limit is the one to grapple it.
+  - Old Timer: game time since the game started, docked or flying (not while paused).
+  - Rocket Man: over 750 wu/s (the cap is 900) for 3 s in flight. Described as "TRAVEL AT NEAR TOP SPEED FOR 3 SECONDS".
+  - Santa's Little Helper: a package (a delivery job, small or heavy) delivered to each station [DECIDED 2026-12-08].
+  - Jack of all Trades: the board's four types: delivery, heavy haul, capture, scan.
+  - Reliable Joe, YTS: a failure is anything that costs you the job: out of time, cargo lost, the ship destroyed, or giving it up.
+  - Brucey Bonus: the strange artifact's recovery bonus (the only bonus so far).
+  - Safe Hands: its strain never reached red (0.4). Trust Me: its strain was at 0.6 or more (sparking hard, past "VOLATILE: EASE OFF") when the station took over docking (the station's hold calms it before you land).
+  - It was here a second ago!: the scanner on the black hole, actively scanning, as it runs out of time.
+  - He's Dead Jim: an astronaut that dies any way (out of time, or knocked to nothing).
+  - My Precious: a diamond fragment that fades away, is shot or falls into a black hole breaks the run.
+  - Easy Come, Easy Go: any fragment shot or blown up.
+  - Understudy Constantine?: a visit counts when you opened the Job Centre with no job held, and undocked without taking one; taking a job starts the count again.
+  - Thread the Needle: on the line between two rocks, inside the gap, clear of both but with less than the hull's width to spare each side (rock sizes are their outer radius), flying at 100 wu/s or more.
+  - The numbers are in the dev panel's tuning (`tuning.achievements`).
+- Not built yet (no names): buy your first part, buy a new hull, own every weapon, fly the Dart with nothing but a tractor beam and finish a job (hidden, Rare), have 10,000 creds at once, destroy a target with a homing missile that changed target, destroy a capture target by flinging it with the tractor beam, kill yourself with your own missile blast, launch the escape pod, lose a part to damage and finish the job anyway, fly backwards all the way between two stations.
+- Build notes: rarity colours are grey-white, green, blue, purple and gold. Dev panel "Reputation & achievements": grant a chosen achievement (as if earned, with its pop-up), forget all achievements, and show every pop-up. While the dev panel is open, the pop-ups sit to its left.
 - **Seeing them all [DECIDED 2026-12-07]:** from the pause menu (§10). Each is shown with its badge, rarity, name and how to get it; ones you have are in their rarity's colour, the rest greyed out and marked LOCKED (still saying how to get them). Ordered **most common first, then alphabetically** [DECIDED 2026-12-07]. "3 / 8 UNLOCKED" at the top.
-- OPEN: one for each mission type (the scratchpad's aim).
+- **Hidden achievements [DECIDED 2026-12-07]:** an achievement can be hidden: until you have it, you can see its icon but not what it's for. PROPOSED: the list shows its badge (greyed, like any locked one) and rarity, with HIDDEN ACHIEVEMENT for its name and "??? KEEP PLAYING TO FIND IT" for how to get it; it sorts by that name, so its place doesn't give it away. Once you have it, it shows like any other. Build note: `hidden: true` on its entry in `src/data/achievements.ts`. Hidden now: We're going to need a bigger boat, Gaze into the Abyss, Trust me it's fine, Understudy Constantine?.
+- Ideas for more: `docs/achievement-ideas.md` (a long list for review, nothing decided).
+- OPEN: names for the unnamed ones above.
 
 ---
 
@@ -961,3 +1004,5 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-07 | Achievements: ranked like Steam's; a pop-up with a rounded-square badge, vector icon, coloured by rarity; the first eight from the scratchpad | See §9.3 |
 | 2026-12-07 | Locked jobs shown on the board (no numbers). Six jobs on a board (was 4). A job's minimum reputation is checked against all your reputation, with its own kind ×3. The escape pod costs reputation, job or not. Job types no longer open up in turn. Collision warning smaller, its second line bigger with more space | See §8.5, §9.2, §7.6 |
 | 2026-12-07 | Pause menu (ESC or P in flight): RESUME and ACHIEVEMENTS, which lists every achievement, locked ones greyed out | See §10, §9.3 |
+| 2026-12-07 | Hidden achievements: the icon shows, but not what it's for, until you have it. A list of achievement ideas for review | See §9.3, achievement-ideas.md |
+| 2026-12-08 | 23 more achievements from the scratchpad (31 in all); four hidden; achievement counts are for one game | See §9.3 |

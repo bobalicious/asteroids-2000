@@ -222,6 +222,7 @@ export class CargoSystem {
    */
   destroy(c: Cargo, how: string, notify = true, explode = c.volatile): void {
     this.remove(c);
+    if (c.type === 'astronaut') this.game.achievements.astronautLost();
     const t = tuning.cargo;
     if (explode) this.game.weapons.explode(c.pos, t.blastRadius, t.blastDamage, t.blastImpulse, '#ff5050');
     else this.game.burst(c.pos, 40, 220, ['#5cff8a', '#ffffff', '#b0ffc8'], 1.3, false);

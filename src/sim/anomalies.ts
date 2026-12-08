@@ -199,6 +199,7 @@ export class AnomalySystem {
         g.fragments = g.fragments.filter((f) => {
           if (!hole || pull(f) >= a.radius) return true;
           this.swallowed(a, f.radius);
+          g.achievements.fragmentLost(f.type, false);
           return false;
         });
       } else if (a.kind === 'rift') {

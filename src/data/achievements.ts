@@ -1,5 +1,6 @@
-// Achievements (DESIGN §8.7). Ranked like Steam's, by how rare they are: Steam works that out from how many
+// Achievements (DESIGN §9.3). Ranked like Steam's, by how rare they are: Steam works that out from how many
 // players have each one; until the game is on Steam, each has a fixed rarity here.
+// Hidden ones (hidden: true) show only their icon until you have them.
 // Icons: vector lines in a box from -1 to 1 (y down), drawn in the rarity's colour inside a rounded square.
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'veryRare' | 'ultraRare';
@@ -23,6 +24,8 @@ export interface AchievementDef {
   description: string;
   rarity: Rarity;
   icon: IconLine[];
+  /** Hidden: until you have it, the list shows its icon but not its name or how to get it. */
+  hidden?: boolean;
 }
 
 /** Points round a circle (or an arc from a0 to a1, radians). */
@@ -34,6 +37,15 @@ const arc = (cx: number, cy: number, r: number, a0 = 0, a1 = Math.PI * 2, n = 24
 const ring = (cx: number, cy: number, r: number, n = 24): IconLine => ({ closed: true, pts: arc(cx, cy, r, 0, Math.PI * 2, n).slice(0, n) });
 const line = (...pts: [number, number][]): IconLine => ({ closed: false, pts });
 const shape = (...pts: [number, number][]): IconLine => ({ closed: true, pts });
+/** A star or burst: `n` points, alternating between radius `r1` and `r0`. */
+const star = (n: number, r1: number, r0: number, a0 = -Math.PI / 2): IconLine => ({
+  closed: true,
+  pts: Array.from({ length: n * 2 }, (_, i) => {
+    const a = a0 + (i * Math.PI) / n;
+    const r = i % 2 ? r0 : r1;
+    return [Math.cos(a) * r, Math.sin(a) * r] as [number, number];
+  }),
+});
 
 export const ACHIEVEMENTS = {
   neeNaw: {
@@ -69,6 +81,7 @@ export const ACHIEVEMENTS = {
     name: "WE'RE GOING TO NEED A BIGGER BOAT",
     description: 'DELIVER A PACKAGE AT LEAST TWICE YOUR SHIP\'S WEIGHT',
     rarity: 'uncommon',
+    hidden: true,
     icon: [
       // A little ship towing a great crate.
       shape([-0.92, -0.12], [-0.56, 0], [-0.92, 0.12], [-0.84, 0]),
@@ -121,6 +134,7 @@ export const ACHIEVEMENTS = {
     name: 'GAZE INTO THE ABYSS',
     description: 'SCAN A BLACK HOLE',
     rarity: 'veryRare',
+    hidden: true,
     icon: [
       // A spiral falling into the core.
       ring(0, 0, 0.14, 12),
@@ -143,6 +157,303 @@ export const ACHIEVEMENTS = {
       // A jagged tear, with a bolt off it.
       shape([0.1, -0.88], [-0.18, -0.36], [0.08, -0.18], [-0.24, 0.34], [-0.04, 0.42], [-0.16, 0.9], [0.2, 0.36], [0, 0.28], [0.3, -0.22], [0.04, -0.32]),
       line([0.3, -0.22], [0.58, -0.36], [0.5, -0.06], [0.84, -0.18]),
+    ],
+  },
+  oldTimer: {
+    name: 'OLD TIMER',
+    description: 'LIVE FOR 100 MINUTES',
+    rarity: 'veryRare',
+    icon: [
+      // An hourglass, the sand nearly through.
+      line([-0.62, -0.82], [0.62, -0.82]),
+      line([-0.62, 0.82], [0.62, 0.82]),
+      shape([-0.48, -0.82], [0.48, -0.82], [0.08, 0], [0.48, 0.82], [-0.48, 0.82], [-0.08, 0]),
+      shape([-0.3, 0.82], [0.3, 0.82], [0, 0.42]),
+      line([0, 0], [0, 0.42]),
+    ],
+  },
+  hiHo: {
+    name: 'HI HO, HI HO',
+    description: 'MINE 100 MINERALS',
+    rarity: 'uncommon',
+    icon: [
+      // A pickaxe over a crystal.
+      { closed: false, pts: arc(0.1, 0.25, 0.85, -Math.PI * 0.86, -Math.PI * 0.18, 14) },
+      line([0.1, -0.6], [-0.55, 0.85]),
+      shape([0.45, 0.45], [0.62, 0.22], [0.8, 0.45], [0.62, 0.85]),
+    ],
+  },
+  rocketMan: {
+    name: 'ROCKET MAN',
+    description: 'TRAVEL AT NEAR TOP SPEED FOR 3 SECONDS',
+    rarity: 'rare',
+    icon: [
+      // A rocket, flame and speed lines.
+      shape([0, -0.88], [0.22, -0.52], [0.22, 0.35], [-0.22, 0.35], [-0.22, -0.52]),
+      shape([-0.22, 0.02], [-0.46, 0.45], [-0.22, 0.35]),
+      shape([0.22, 0.02], [0.46, 0.45], [0.22, 0.35]),
+      ring(0, -0.3, 0.09, 10),
+      line([-0.11, 0.45], [0, 0.88], [0.11, 0.45]),
+      line([-0.7, -0.45], [-0.7, 0.15]),
+      line([0.7, -0.45], [0.7, 0.15]),
+      line([-0.86, -0.1], [-0.86, 0.5]),
+      line([0.86, -0.1], [0.86, 0.5]),
+    ],
+  },
+  workExperience: {
+    name: 'WORK EXPERIENCE',
+    description: 'COMPLETE YOUR FIRST JOB',
+    rarity: 'common',
+    icon: [
+      // A clipboard with a tick.
+      shape([-0.55, -0.7], [0.55, -0.7], [0.55, 0.85], [-0.55, 0.85]),
+      shape([-0.2, -0.86], [0.2, -0.86], [0.2, -0.58], [-0.2, -0.58]),
+      line([-0.3, 0.1], [-0.08, 0.36], [0.32, -0.2]),
+    ],
+  },
+  seasonedPro: {
+    name: 'SEASONED PROFESSIONAL',
+    description: 'COMPLETE 50 JOBS',
+    rarity: 'rare',
+    icon: [
+      // A briefcase.
+      shape([-0.8, -0.35], [0.8, -0.35], [0.8, 0.65], [-0.8, 0.65]),
+      line([-0.28, -0.35], [-0.28, -0.62], [0.28, -0.62], [0.28, -0.35]),
+      line([-0.8, 0.05], [-0.1, 0.05]),
+      line([0.1, 0.05], [0.8, 0.05]),
+      shape([-0.1, -0.04], [0.1, -0.04], [0.1, 0.16], [-0.1, 0.16]),
+    ],
+  },
+  fisher: {
+    name: 'FISHER OF SPACE',
+    description: 'COMPLETE 10 CAPTURE JOBS',
+    rarity: 'rare',
+    icon: [
+      // A hook on its line.
+      ring(0.2, -0.74, 0.1, 10),
+      line([0.2, -0.64], [0.2, 0.3]),
+      { closed: false, pts: arc(-0.1, 0.3, 0.3, 0, Math.PI, 12) },
+      line([-0.4, 0.3], [-0.4, 0.02], [-0.26, 0.2]),
+      line([0.2, -0.84], [0.2, -0.98]),
+    ],
+  },
+  interested: {
+    name: 'INTERESTED PARTY',
+    description: 'COMPLETE 10 SCAN JOBS',
+    rarity: 'rare',
+    icon: [
+      // A magnifying glass, something glinting in it.
+      ring(-0.15, -0.15, 0.5, 24),
+      line([0.22, 0.22], [0.8, 0.8]),
+      line([-0.15, -0.38], [-0.15, 0.08]),
+      line([-0.38, -0.15], [0.08, -0.15]),
+    ],
+  },
+  santa: {
+    name: "SANTA'S LITTLE HELPER",
+    description: 'DELIVER A PACKAGE TO EVERY STATION',
+    rarity: 'rare',
+    icon: [
+      // A present, ribbon and bow.
+      shape([-0.62, -0.15], [0.62, -0.15], [0.62, 0.82], [-0.62, 0.82]),
+      shape([-0.75, -0.4], [0.75, -0.4], [0.75, -0.15], [-0.75, -0.15]),
+      line([0, -0.4], [0, 0.82]),
+      shape([0, -0.4], [-0.42, -0.82], [-0.52, -0.46]),
+      shape([0, -0.4], [0.42, -0.82], [0.52, -0.46]),
+    ],
+  },
+  jackOfAllTrades: {
+    name: 'JACK OF ALL TRADES',
+    description: 'COMPLETE ONE OF EACH TYPE OF JOB',
+    rarity: 'rare',
+    icon: [
+      // The four kinds of job: a package, a heavy crate, something to capture, a scan.
+      shape([-0.8, -0.8], [-0.15, -0.8], [-0.15, -0.15], [-0.8, -0.15]),
+      shape([0.15, -0.8], [0.8, -0.8], [0.8, -0.15], [0.15, -0.15]),
+      line([0.15, -0.8], [0.8, -0.15]),
+      line([0.8, -0.8], [0.15, -0.15]),
+      ring(-0.475, 0.475, 0.32, 16),
+      shape([0.18, 0.82], [0.62, 0.16], [0.84, 0.38]),
+    ],
+  },
+  reliableJoe: {
+    name: 'RELIABLE JOE',
+    description: 'COMPLETE 5 JOBS IN A ROW WITHOUT A FAILURE',
+    rarity: 'uncommon',
+    icon: [
+      // Five, in tally marks.
+      ...[-0.54, -0.18, 0.18, 0.54].map((x) => line([x, -0.6], [x, 0.6])),
+      line([-0.85, 0.45], [0.85, -0.45]),
+    ],
+  },
+  brucey: {
+    name: 'BRUCEY BONUS',
+    description: 'COMPLETE A JOB WITH A BONUS',
+    rarity: 'uncommon',
+    icon: [
+      // A star, twinkling.
+      star(5, 0.72, 0.3, -Math.PI / 2),
+      line([0.72, -0.78], [0.72, -0.5]),
+      line([0.58, -0.64], [0.86, -0.64]),
+      line([-0.74, 0.5], [-0.74, 0.76]),
+      line([-0.87, 0.63], [-0.61, 0.63]),
+    ],
+  },
+  safeHands: {
+    name: 'SAFE HANDS',
+    description: 'DELIVER A VOLATILE PACKAGE WITHOUT IT EVER REACHING RED',
+    rarity: 'rare',
+    icon: [
+      // A shield with a tick.
+      shape([0, -0.86], [0.7, -0.6], [0.6, 0.25], [0, 0.86], [-0.6, 0.25], [-0.7, -0.6]),
+      line([-0.3, 0], [-0.06, 0.28], [0.35, -0.25]),
+    ],
+  },
+  trustMe: {
+    name: "TRUST ME, IT'S FINE",
+    description: "DELIVER A VOLATILE PACKAGE THAT'S SPARKING",
+    rarity: 'veryRare',
+    hidden: true,
+    icon: [
+      // A package, sparks flying off it.
+      shape([-0.5, -0.25], [0.5, -0.25], [0.5, 0.75], [-0.5, 0.75]),
+      line([0, -0.25], [0, 0.75]),
+      line([-0.58, -0.42], [-0.84, -0.74]),
+      line([0.58, -0.42], [0.84, -0.74]),
+      line([-0.66, 0.15], [-0.95, 0.08]),
+      line([0.66, 0.15], [0.95, 0.08]),
+      line([0.05, -0.38], [0.22, -0.56], [0.08, -0.64], [0.28, -0.92]),
+    ],
+  },
+  speedDemon: {
+    name: 'SPEED DEMON',
+    description: 'DELIVER A TIMED JOB WITH MORE THAN HALF THE TIME LEFT',
+    rarity: 'veryRare',
+    icon: [
+      // A package at speed.
+      shape([-0.1, -0.42], [0.78, -0.42], [0.78, 0.42], [-0.1, 0.42]),
+      line([-0.1, 0], [0.78, 0]),
+      line([-0.92, -0.26], [-0.3, -0.26]),
+      line([-0.76, 0], [-0.3, 0]),
+      line([-0.92, 0.26], [-0.3, 0.26]),
+    ],
+  },
+  yts: {
+    name: 'YTS, YEAH?',
+    description: 'FAIL YOUR FIRST JOB',
+    rarity: 'common',
+    icon: [
+      // Failed: a cross in a ring.
+      ring(0, 0, 0.78, 24),
+      line([-0.4, -0.4], [0.4, 0.4]),
+      line([0.4, -0.4], [-0.4, 0.4]),
+    ],
+  },
+  hereASecondAgo: {
+    name: 'IT WAS HERE A SECOND AGO!',
+    description: "WATCH A BLACK HOLE COLLAPSE WHILE YOU'RE SCANNING IT",
+    rarity: 'veryRare',
+    icon: [
+      // Everything rushing in to a point.
+      ring(0, 0, 0.1, 10),
+      ...[1, 3, 5, 7].flatMap((k) => {
+        const a = (k * Math.PI) / 4;
+        const c = Math.cos(a);
+        const s = Math.sin(a);
+        const head = 0.28;
+        return [
+          line([c * 0.9, s * 0.9], [c * head, s * head]),
+          line([c * (head + 0.24) - s * 0.14, s * (head + 0.24) + c * 0.14], [c * head, s * head], [c * (head + 0.24) + s * 0.14, s * (head + 0.24) - c * 0.14]),
+        ];
+      }),
+      ...[0, 2, 4, 6].map((k) => ({ closed: false, pts: arc(0, 0, 0.62, (k * Math.PI) / 4 - 0.4, (k * Math.PI) / 4 + 0.4, 6) })),
+    ],
+  },
+  deadJim: {
+    name: "HE'S DEAD JIM",
+    description: 'LOSE AN ASTRONAUT',
+    rarity: 'uncommon',
+    icon: [
+      // A heartbeat, then the flat line.
+      line([-0.9, 0.1], [-0.5, 0.1], [-0.36, -0.5], [-0.18, 0.55], [-0.04, 0.1], [0.9, 0.1]),
+    ],
+  },
+  outMyPay: {
+    name: 'TAKE IT OUT MY PAY...',
+    description: 'GET FINED',
+    rarity: 'common',
+    icon: [
+      // A cred coin, and the money going down.
+      ring(-0.2, 0.05, 0.6, 24),
+      line([-0.48, 0.05], [0.08, 0.05]),
+      line([0.72, -0.62], [0.72, 0.5]),
+      line([0.52, 0.3], [0.72, 0.5], [0.92, 0.3]),
+    ],
+  },
+  demolition: {
+    name: 'DEMOLITION MAN',
+    description: 'DESTROY 10 ROCKS IN 5 SECONDS',
+    rarity: 'uncommon',
+    icon: [
+      // A blast.
+      star(8, 0.9, 0.46, -Math.PI / 2),
+      star(6, 0.4, 0.18, 0),
+    ],
+  },
+  myPrecious: {
+    name: 'MY PRECIOUS',
+    description: 'COLLECT 5 DIAMOND FRAGMENTS IN A ROW WITHOUT LETTING ANY ESCAPE',
+    rarity: 'uncommon',
+    icon: [
+      // A cut diamond.
+      shape([-0.72, -0.25], [-0.4, -0.62], [0.4, -0.62], [0.72, -0.25], [0, 0.78]),
+      line([-0.72, -0.25], [0.72, -0.25]),
+      line([-0.4, -0.62], [-0.2, -0.25], [0, 0.78]),
+      line([0.4, -0.62], [0.2, -0.25], [0, 0.78]),
+      line([-0.2, -0.25], [0, -0.62], [0.2, -0.25]),
+    ],
+  },
+  easyCome: {
+    name: 'EASY COME, EASY GO',
+    description: 'SHOOT A FRAGMENT TO PIECES',
+    rarity: 'common',
+    icon: [
+      // A shot, and the fragment in pieces.
+      line([-0.92, -0.78], [-0.5, -0.42]),
+      shape([-0.1, -0.2], [0.14, -0.6], [0.34, -0.12]),
+      shape([-0.5, 0.18], [-0.18, 0.04], [-0.28, 0.46]),
+      shape([0.18, 0.14], [0.6, 0.2], [0.34, 0.52]),
+      line([0.5, -0.5], [0.72, -0.72]),
+      line([-0.02, 0.62], [0.02, 0.9]),
+    ],
+  },
+  understudy: {
+    name: 'UNDERSTUDY CONSTANTINE?',
+    description: 'LEAVE 5 JOB BOARDS IN A ROW WITHOUT TAKING A JOB',
+    rarity: 'uncommon',
+    hidden: true,
+    icon: [
+      // The board, and out the door.
+      shape([-0.85, -0.7], [0.3, -0.7], [0.3, 0.7], [-0.85, 0.7]),
+      line([-0.65, -0.4], [0.1, -0.4]),
+      line([-0.65, -0.1], [0.1, -0.1]),
+      line([-0.65, 0.2], [-0.2, 0.2]),
+      line([-0.05, 0.45], [0.88, 0.45]),
+      line([0.66, 0.25], [0.88, 0.45], [0.66, 0.65]),
+    ],
+  },
+  threadNeedle: {
+    name: 'THREAD THE NEEDLE',
+    description: "FLY BETWEEN TWO ROCKS WITH LESS THAN A SHIP'S WIDTH EITHER SIDE",
+    rarity: 'veryRare',
+    icon: [
+      // Through the gap between two rocks.
+      shape([-0.58, -0.9], [0.08, -0.96], [0.6, -0.76], [0.52, -0.36], [-0.08, -0.24], [-0.62, -0.44]),
+      shape([-0.62, 0.42], [0, 0.26], [0.56, 0.36], [0.66, 0.76], [0.1, 0.96], [-0.52, 0.86]),
+      shape([0.36, 0], [-0.12, -0.15], [-0.02, 0], [-0.12, 0.15]),
+      line([-0.9, 0], [-0.62, 0]),
+      line([-0.5, 0], [-0.3, 0]),
+      line([0.5, 0], [0.9, 0]),
     ],
   },
 } satisfies Record<string, AchievementDef>;
