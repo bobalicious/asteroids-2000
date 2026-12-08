@@ -156,14 +156,11 @@ export const tuning = {
     respawnLarge: 0.6,
     respawnMedium: 0.2,
     /**
-     * Clusters: over time rocks bunch up. A rock with more than `clusterMax` others within `clusterReach` wu is in a
-     * cluster; every `clusterEvery` s up to `clusterMoves` such rocks out of sight are taken away and put back
-     * somewhere else (out of sight). Placeholders.
+     * Keeping the count steady: the respawn chance is raised when there are fewer rocks than the field started with
+     * (`count`) and lowered when there are more, by `respawnGain` × the shortfall as a share of `count` (so at 5, 4%
+     * too many rocks takes 0.2 off the chance). Kept between 0 and 1.
      */
-    clusterReach: 500,
-    clusterMax: 6,
-    clusterEvery: 2,
-    clusterMoves: 6,
+    respawnGain: 5,
   },
   fragments: {
     /** Chance an asteroid destruction (split or final) drops a mineral fragment. */
@@ -484,6 +481,8 @@ export const tuning = {
     sparkStrain: 0.6,
     /** Thread the Needle: only counts when flying at least this fast (wu/s). */
     needleSpeed: 100,
+    /** ...and only without touching anything for this long (s) before and after the pass. */
+    needleClear: 0.5,
     /** Big Dog: this many creds at once. */
     bigDogCreds: 10000,
     /** Catapult: the capture target destroyed within this many seconds of the tractor beam or grapple letting it go. */

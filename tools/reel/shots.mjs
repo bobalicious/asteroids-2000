@@ -74,7 +74,11 @@ export const SHOTS = [
           const alive = R.g.asteroids.includes(rock);
           if (!alive && state.rockGone === null) state.rockGone = t;
           const near = R.g.asteroids.filter((a) => R.dist(a.pos, s.pos) < 650).sort((a, b) => R.dist(s.pos, a.pos) - R.dist(s.pos, b.pos));
-          const target = alive ? rock : state.rockGone !== null && t - state.rockGone < 0.9 ? near[0] : null;
+          // Then a parting shot or two at the nearest piece, but only one it's already pointing at (not a turn one way
+          // and then straight back the other way to burn out).
+          const ahead = (a) => Math.abs(Math.atan2(Math.sin(R.angleTo(a.pos) - s.angle), Math.cos(R.angleTo(a.pos) - s.angle))) < 0.35;
+          const piece = near.find(ahead);
+          const target = alive ? rock : state.rockGone !== null && t - state.rockGone < 0.9 && piece ? piece : null;
           if (target) {
             // Leading it: where it'll be when the shot gets there (cannon shots at 750 wu/s on top of the ship's own speed).
             const tt = R.dist(target.pos, s.pos) / 750;
@@ -203,18 +207,20 @@ export const SHOTS = [
         R.snap();
         let t = 0, next = 0.2;
         window.__frag0 = R.g.collected[0];
+        window.__through = null;
         window.__ctl = (dt) => {
           t += dt;
           const s = R.g.ship;
-          R.deflect(dt); // staging: rocks eased off a collision course with the ship
           const f = t > 1.8 && R.g.fragments.filter((x) => R.dist(x.pos, s.pos) < 900).sort((a, b) => R.dist(a.pos, s.pos) - R.dist(b.pos, s.pos))[0];
           if (f) {
             // Fly through it: close on where it's drifting at a speed that falls off as it gets near (so it doesn't
             // overshoot and have to come round again).
+            // Steering round the rocks and pieces in the way; close in, it just carries on through.
             const d = R.d(s.pos, f.pos);
             const dd = Math.hypot(d.x, d.y) || 1;
             const sp = Math.min(240, 60 + dd * 0.8);
-            return R.chase({ x: f.vel.x + (d.x / dd) * sp, y: f.vel.y + (d.y / dd) * sp });
+            if (dd > 150 || !window.__through) window.__through = R.avoid({ x: f.vel.x + (d.x / dd) * sp, y: f.vel.y + (d.y / dd) * sp });
+            return R.chase(window.__through);
           }
           R.translate(t < 3 ? strafe : { x: -40, y: 110 });
           const live = R.g.asteroids.filter((a) => R.dist(a.pos, c) < 450 && R.dist(a.pos, s.pos) < 900);
@@ -296,6 +302,7 @@ export const SHOTS = [
   },
   {
     id: '06b',
+    oscillationOk: true, // slight back-and-forth is fine here (HIGHLIGHTS-REEL.md)
     title: 'Dogfight: a miner shot at turns on you, and the two strafe round the rocks firing (Corvette and a Standard)',
     async run(page, film, pre) {
       await ctl(page, () => {
@@ -653,6 +660,7 @@ export const SHOTS = [
   },
   {
     id: '14',
+    oscillationOk: true, // slight back-and-forth is fine here (HIGHLIGHTS-REEL.md)
     title: 'Space rift: scanning from above and right, RIFT JUMP (Corvette)',
     async run(page, film, pre) {
       await ctl(page, () => {
@@ -689,6 +697,7 @@ export const SHOTS = [
   },
   {
     id: '15',
+    oscillationOk: true, // slight back-and-forth is fine here (HIGHLIGHTS-REEL.md)
     title: 'The black hole: rocks orbiting and falling in, 2 s of scanning, it collapses, then the title (Standard)',
     async run(page, film, pre) {
       await ctl(page, () => {

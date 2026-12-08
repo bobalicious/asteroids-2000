@@ -142,6 +142,44 @@ export class Pilots {
   list: Pilot[] = [];
   /** Seconds until the next replacement ship appears (when there are fewer than the count). */
   private spawnIn = 0;
+  /**
+   * The rocks, bucketed into a grid (rebuilt every 0.1 s and shared by every pilot), so looking round for rocks
+   * near one ship doesn't mean looking at all 2,500 of them.
+   */
+  private grid = new Map<number, Asteroid[]>();
+  private gridN = 1;
+  private gridCell = 1;
+  private gridAt = -1;
+
+  /** The rocks within about `r` of `pos` (a little more: whole grid cells; filter by distance yourself). */
+  private rocksNear(pos: V, r: number): Asteroid[] {
+    const g = this.game;
+    if (g.time - this.gridAt > 0.1 || g.time < this.gridAt) {
+      this.gridAt = g.time;
+      this.gridN = Math.max(1, Math.floor(g.space.w / 600));
+      this.gridCell = g.space.w / this.gridN;
+      this.grid.clear();
+      for (const a of g.asteroids) {
+        const k = (Math.floor(a.pos.x / this.gridCell) % this.gridN) * this.gridN + (Math.floor(a.pos.y / this.gridCell) % this.gridN);
+        let b = this.grid.get(k);
+        if (!b) this.grid.set(k, (b = []));
+        b.push(a);
+      }
+    }
+    const n = this.gridN;
+    const c = this.gridCell;
+    const span = Math.min(Math.floor(n / 2), Math.ceil(r / c));
+    const cx = Math.floor(pos.x / c);
+    const cy = Math.floor(pos.y / c);
+    const out: Asteroid[] = [];
+    for (let dx = -span; dx <= span; dx++)
+      for (let dy = -span; dy <= span; dy++) {
+        const b = this.grid.get(((((cx + dx) % n) + n) % n) * n + ((((cy + dy) % n) + n) % n));
+        if (b) for (const a of b) out.push(a);
+      }
+    // (A rock destroyed since the grid was built is still listed until it's rebuilt: skip those.)
+    return out.filter((a) => a.hp > 0);
+  }
 
   constructor(private game: Game) {}
 
@@ -445,7 +483,7 @@ export class Pilots {
     if (!p.rock || !g.asteroids.includes(p.rock) || len(g.space.delta(s.pos, p.rock.pos)) > t().rockReach * 1.3) {
       p.rock = null;
       let best = t().rockReach;
-      for (const a of g.asteroids) {
+      for (const a of this.rocksNear(s.pos, best + 200)) {
         const d = len(g.space.delta(s.pos, a.pos));
         if (d >= best) continue;
         // Not right by a station (its shield bounces the shots and the rocks about).
@@ -768,7 +806,7 @@ export class Pilots {
     // The nearest rock that could hide it, and the spot behind it.
     let spot: V | null = null;
     let best = 1500;
-    for (const a of g.asteroids) {
+    for (const a of this.rocksNear(s.pos, best + 200)) {
       if (a.size === 2) continue;
       const d = len(g.space.delta(s.pos, a.pos));
       if (d >= best) continue;
@@ -893,7 +931,7 @@ export class Pilots {
     p.senseIn = 0.1 + Math.random() * 0.05;
     const reach = len(s.vel) * t().lookAhead + 500;
     const near = (b: Body) => b !== s && len(g.space.delta(s.pos, b.pos)) < reach + b.radius;
-    p.near = [...g.asteroids.filter(near), ...this.flyingShips().filter(near), ...(g.ship.alive && !g.docked && near(g.ship) ? [g.ship] : []), ...g.cargo.items.filter(near)];
+    p.near = [...this.rocksNear(s.pos, reach + 200).filter(near), ...this.flyingShips().filter(near), ...(g.ship.alive && !g.docked && near(g.ship) ? [g.ship] : []), ...g.cargo.items.filter(near)];
   }
 
   /**
@@ -1066,7 +1104,7 @@ export class Pilots {
     const by = g.byPlayer(other) ? g.ship : other instanceof Ship ? other : null;
     this.damage(p, dmg, local, !p.touching.has(other), by);
     if (dmg > 0 && isRock(other) && p.gun && ['travel', 'mining', 'prospect', 'waiting'].includes(p.mode)) {
-      const crowd = g.asteroids.filter((a) => len(g.space.delta(p.ship.pos, a.pos)) < t().crowdReach).length;
+      const crowd = this.rocksNear(p.ship.pos, t().crowdReach).filter((a) => len(g.space.delta(p.ship.pos, a.pos)) < t().crowdReach).length;
       if (crowd <= t().crowdRocks) {
         p.reflexRock = other;
         p.reflexUntil = g.time + 6;

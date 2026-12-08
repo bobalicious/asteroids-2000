@@ -213,6 +213,10 @@ export class Game {
   /** Bodies touching the ship last step / this step, so a long scrape counts as one collision. */
   private touching = new Set<Body>();
   private touchingNow = new Set<Body>();
+  /** Is anything touching the ship this step (a rock, a station, cargo, another ship)? */
+  get shipTouching(): boolean {
+    return this.touchingNow.size > 0;
+  }
 
   /**
    * The escape pod (DESIGN §5.10), from the moment the ship is destroyed until you wake up at a station:
@@ -331,53 +335,17 @@ export class Game {
   /** Sometimes a destroyed rock is replaced by a new one off screen (size mix tuned to keep the field steady). */
   private maybeRespawnRock(): void {
     const t = tuning.asteroids;
-    if (Math.random() >= t.respawnChance) return;
+    // Steered towards the field's starting count: more likely with too few rocks, less with too many.
+    const chance = clamp(t.respawnChance + t.respawnGain * ((t.count - this.asteroids.length) / t.count), 0, 1);
+    if (Math.random() >= chance) return;
     const x = Math.random();
     const size: RockSize = x < t.respawnLarge ? 0 : x < t.respawnLarge + t.respawnMedium ? 1 : 2;
     // Off screen: past the corner of a wide view, plus room for the camera's offset from the ship.
     this.spawnRock(size, tuning.camera.viewHeight * 1.6);
   }
 
-  /**
-   * Thin out clusters: rocks bunch up over time (DESIGN §4). A few rocks in a crowd, out of sight, are taken away and
-   * put back somewhere else out of sight, the same size. Rocks are bucketed into a grid so this stays cheap.
-   */
-  private thinClusters(): void {
-    const t = tuning.asteroids;
-    const r = t.clusterReach;
-    const w = this.space.w;
-    const n = Math.max(1, Math.floor(w / r));
-    const cell = w / n;
-    const key = (p: V) => (Math.floor(p.x / cell) % n) * n + (Math.floor(p.y / cell) % n);
-    const grid = new Map<number, Asteroid[]>();
-    for (const a of this.asteroids) {
-      const k = key(a.pos);
-      let b = grid.get(k);
-      if (!b) grid.set(k, (b = []));
-      b.push(a);
-    }
-    const sight = tuning.camera.viewHeight * 1.6;
-    const crowded: Asteroid[] = [];
-    for (const a of this.asteroids) {
-      if (len(this.space.delta(this.ship.pos, a.pos)) < sight) continue;
-      const cx = Math.floor(a.pos.x / cell), cy = Math.floor(a.pos.y / cell);
-      let c = 0;
-      for (let dx = -1; dx <= 1; dx++)
-        for (let dy = -1; dy <= 1; dy++)
-          for (const b of grid.get((((cx + dx) % n) + n) % n * n + ((((cy + dy) % n) + n) % n)) ?? [])
-            if (b !== a && len(this.space.delta(a.pos, b.pos)) < r) c++;
-      if (c > t.clusterMax) crowded.push(a);
-    }
-    for (let i = 0; i < t.clusterMoves && crowded.length; i++) {
-      const a = crowded.splice(Math.floor(Math.random() * crowded.length), 1)[0];
-      this.asteroids.splice(this.asteroids.indexOf(a), 1);
-      this.spawnRock(a.size, sight);
-    }
-  }
-
   step(dt: number, input: Input): void {
     this.time += dt;
-    if (Math.floor(this.time / tuning.asteroids.clusterEvery) !== Math.floor((this.time - dt) / tuning.asteroids.clusterEvery)) this.thinClusters();
     this.updateEscape(dt);
     const ship = this.ship;
     const free = ship.alive && !this.docked;
@@ -748,6 +716,7 @@ export class Game {
       for (const b of loose) {
         // Cheap reject for anything nowhere near this station.
         if (Math.abs(b.pos.x - st.pos.x) % this.space.w > R + 300 && Math.abs(b.pos.x - st.pos.x) % this.space.w < this.space.w - R - 300) continue;
+        if (Math.abs(b.pos.y - st.pos.y) % this.space.h > R + 300 && Math.abs(b.pos.y - st.pos.y) % this.space.h < this.space.h - R - 300) continue;
         const d = this.space.delta(st.pos, b.pos);
         const dist = len(d);
         const r = b.radius * 0.85;
@@ -1500,6 +1469,9 @@ export class Game {
   }
 
   burst(at: V, count: number, speed: number, colors: string[], size = 1, burn = false): void {
+    // Nowhere near the screen (rocks knocking together across the field): nobody would see it.
+    const d = this.space.delta(this.ship.pos, at);
+    if (Math.abs(d.x) > tuning.camera.viewHeight * 2.5 || Math.abs(d.y) > tuning.camera.viewHeight * 2.5) return;
     count = Math.round(count * tuning.visual.explosionParticles);
     for (let i = 0; i < count; i++) {
       const life = rand(0.35, 1.3);

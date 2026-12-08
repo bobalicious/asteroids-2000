@@ -82,10 +82,7 @@ export class DevPanel {
     const a = this.gui.addFolder('Asteroids').close();
     a.add(t.asteroids, 'count', 0, 6000, 25).name('Count');
     a.add(t.asteroids, 'respawnChance', 0, 1, 0.05).name('Respawn chance');
-    a.add(t.asteroids, 'clusterReach', 100, 2000, 50).name('Cluster: within wu');
-    a.add(t.asteroids, 'clusterMax', 1, 30, 1).name('Cluster: more than N rocks');
-    a.add(t.asteroids, 'clusterEvery', 0.5, 30, 0.5).name('Cluster: check every s');
-    a.add(t.asteroids, 'clusterMoves', 0, 50, 1).name('Cluster: rocks moved per check');
+    a.add(t.asteroids, 'respawnGain', 0, 30, 0.5).name('Respawn: steer to count');
     a.add(t.asteroids, 'respawnLarge', 0, 1, 0.05).name('Respawn % large');
     a.add(t.asteroids, 'respawnMedium', 0, 1, 0.05).name('Respawn % medium');
     a.add(t.asteroids, 'radiusLarge', 30, 250, 1).name('Large radius');
@@ -208,6 +205,7 @@ export class DevPanel {
     rp.add(at, 'redStrain', 0.1, 1, 0.05).name('Safe Hands: red strain');
     rp.add(at, 'sparkStrain', 0.1, 1, 0.05).name('Trust Me: sparking strain');
     rp.add(at, 'needleSpeed', 0, 500, 10).name('Needle: min speed');
+    rp.add(at, 'needleClear', 0, 3, 0.1).name('Needle: no contact for s');
     rp.add(at, 'bigDogCreds', 1000, 50000, 500).name('Big Dog: creds');
     rp.add(at, 'catapultTime', 0.5, 10, 0.5).name('Catapult: seconds');
     // Grant one: pick it, then press grant (it unlocks as if earned, with its pop-up).

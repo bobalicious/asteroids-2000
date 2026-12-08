@@ -106,7 +106,7 @@ async function installLib() {
   // reaction time (now and then a slow one), and every so often they overdo it: a turn held a moment too long, so
   // the nose swings past and is brought back, or a burn that runs on and has to be trimmed. Its own random
   // numbers, so the game's (rocks, jobs) play out as staged.
-  const H = { on: 1, rng: () => 0.5, phase: [], slipAt: 0, burstAt: 0, t0: 0 };
+  const H = { on: 1, rng: () => 0.5, phase: [], slipAt: 0, burstAt: 0, t0: 0, turnAt: -99 };
   const seedHuman = (n) => {
     let x = (n * 2654435761) >>> 0 || 1;
     H.rng = () => {
@@ -119,6 +119,7 @@ async function installLib() {
     // (The game's clock runs on from shot to shot: everything here counts from now, so a shot plays the same
     // whichever shots were recorded before it.)
     H.t0 = g.time;
+    H.turnAt = -99;
     H.aimAt = undefined;
     H.slipAt = g.time + 0.8 + H.rng() * 1.5;
     H.burstAt = g.time + 1 + H.rng() * 2;
@@ -141,7 +142,10 @@ async function installLib() {
       const turn = TURN.has(code);
       // Usually quick; sometimes caught looking elsewhere, slow to start something (never slow to let go: that,
       // on top of an over-turn, swings the nose right round, and the corrections start the back-and-forth).
-      const slow = down && H.rng() < 0.12 * H.on;
+      // (Not when it's correcting a turn: only a turn begun with the turn keys quiet a while can be slow or overdone.
+      // A correction that's slow or overdone too is what starts left-right-left-right.)
+      const calm = !turn || g.time - H.turnAt > 1.5;
+      const slow = down && calm && H.rng() < 0.12 * H.on;
       k.react = H.on * (slow ? hr(0.22, 0.38) : turn ? hr(0.04, 0.09) : hr(0.06, 0.14));
     }
   };
@@ -154,7 +158,7 @@ async function installLib() {
       if (turn && k.want && held.has(code === 'KeyA' ? 'KeyD' : 'KeyA')) continue;
       // Overdoing it, every few seconds: the key that should come up stays down a little longer.
       if (!k.want && !k.over) {
-        if (turn && g.time > H.slipAt) {
+        if (turn && k.calm && g.time > H.slipAt) {
           k.over = true;
           // Enough to swing about 10–20° past (so it depends on how quickly the hull turns).
           const alpha = g.ship.hullDef.accel.turn * DEG;
@@ -172,6 +176,10 @@ async function installLib() {
       k.over = false;
       press(code, k.want);
       k.at = g.time;
+      if (turn && k.want) {
+        k.calm = g.time - H.turnAt > 1.5;
+        H.turnAt = g.time;
+      }
       // A key, once pressed or let go, stays that way a moment (fingers, not a computer).
       k.hold = H.on * (turn ? hr(0.025, 0.05) : k.want ? hr(0.06, 0.12) : hr(0.04, 0.08));
     }
@@ -214,7 +222,7 @@ async function installLib() {
       const d = g.space.delta(g.ship.pos, p);
       return Math.atan2(d.y, d.x);
     },
-    /** A fresh world, then the shot's hull and what it has fitted (with plenty of ammo). */
+    /** A fresh world, then the shot's hull and what it has fitted (with a believable amount of ammo). */
     reset(hullId, kinds = ['pea'], seed = 1) {
       window.__seed(seed);
       window.__ctl = null;
@@ -242,7 +250,8 @@ async function installLib() {
       lo.items = [];
       lo.fitted = g.ship.hardpoints.map(() => null);
       kinds.forEach((k, i) => (lo.fitted[i] = lo.add(k).id));
-      for (const k of Object.keys(lo.ammo)) lo.ammo[k] = 999;
+      // A believable amount of ammo, as a player out on a run would have (it shows in the station menu and the HUD).
+      Object.assign(lo.ammo, { pea: 87, missile: 12, homing: 7 });
       lo.selected = 0;
       g.ship.repair();
       g.ship.shield = tuning.shield.max;
@@ -519,6 +528,31 @@ async function installLib() {
         },
       };
       return api;
+    },
+    /**
+     * Bend a wanted velocity round rocks, as a pilot steers round what's in the way: any rock it would pass within
+     * `margin` of in the next 1.2 s pushes the wanted velocity sideways, away from it.
+     */
+    avoid(want, margin = 60) {
+      const s = g.ship;
+      let out = { ...want };
+      for (const a of g.asteroids) {
+        const d = g.space.delta(s.pos, a.pos);
+        if (Math.hypot(d.x, d.y) > 600) continue;
+        const rv = { x: out.x - a.vel.x, y: out.y - a.vel.y };
+        const v2 = rv.x * rv.x + rv.y * rv.y;
+        if (v2 < 1) continue;
+        const tc = Math.max(0, Math.min(1.2, (d.x * rv.x + d.y * rv.y) / v2));
+        const cx = d.x - rv.x * tc, cy = d.y - rv.y * tc; // the rock relative to the ship at closest approach
+        const miss = Math.hypot(cx, cy);
+        const need = a.radius + s.radius + margin;
+        if (miss >= need) continue;
+        // Sideways, away from the rock's side of the line (either way if it's dead ahead).
+        const side = miss > 1 ? { x: -cx / miss, y: -cy / miss } : { x: -rv.y / Math.sqrt(v2), y: rv.x / Math.sqrt(v2) };
+        const k = ((need - miss) / need) * Math.sqrt(v2) * 0.9;
+        out = { x: out.x + side.x * k, y: out.y + side.y * k };
+      }
+      return out;
     },
     /** Hold or let go of keys by name. */
     hold(codes, on = true) {

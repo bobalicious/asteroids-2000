@@ -77,6 +77,9 @@ export class Achievements {
   private woundedJob = -1;
   /** Moonwalker: the station you undocked from, while you haven't used forward thrust since (-1: no). */
   private moonFrom = -1;
+  /** Thread the Needle: when the ship last touched anything, and a pass waiting to see it stays clear (game time). */
+  private lastContact = -99;
+  private needleAt = -1;
 
   constructor(private game: Game) {
     this.load();
@@ -108,6 +111,8 @@ export class Achievements {
     this.wasAutoDocking = false;
     this.flung.clear();
     this.woundedJob = this.moonFrom = -1;
+    this.lastContact = -99;
+    this.needleAt = -1;
   }
 
   /** Each step (not after game over): time alive, speed, the volatile cargo, threading the needle. */
@@ -126,7 +131,18 @@ export class Achievements {
     if (!ship.alive || (flying && !g.autoDocking && ship.cmd.fwd > 0)) this.moonFrom = -1;
 
     this.trackStrain();
-    if (flying && !g.autoDocking && len(ship.vel) >= t().needleSpeed) this.checkNeedle();
+    // (Not every step: it looks at every rock. 30 times a second still catches any pass at speed.)
+    const quarter = Math.floor(g.time * 30) !== Math.floor((g.time - dt) * 30);
+    if (quarter && !this.have.has('threadNeedle') && flying && !g.autoDocking && len(ship.vel) >= t().needleSpeed) this.checkNeedle();
+    // A collision spoils it: nothing touched for a moment before the pass (checkNeedle), or for a moment after.
+    if (g.shipTouching) {
+      this.lastContact = g.time;
+      this.needleAt = -1;
+    }
+    if (this.needleAt >= 0 && g.time - this.needleAt >= t().needleClear) {
+      this.needleAt = -1;
+      this.unlock('threadNeedle');
+    }
   }
 
   /** The held job's volatile cargo (on the grapple or in the hold): its peak strain, and its strain as docking starts. */
@@ -173,7 +189,8 @@ export class Achievements {
       if (cross(heading, d) > 0) left = true;
       else right = true;
     }
-    if (left && right) this.unlock('threadNeedle');
+    // (Pending from the last moment it's still between them: it must stay clear for a moment after it's through.)
+    if (left && right && g.time - this.lastContact > t().needleClear) this.needleAt = g.time;
   }
 
   /** A rock destroyed. */
