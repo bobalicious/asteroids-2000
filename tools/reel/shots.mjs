@@ -47,7 +47,7 @@ export const SHOTS = [
           // A medium rock comes in from the side, off screen, on course for where the ship will be as it backs out
           // (its course trimmed while it's still off screen).
           if (t > 1.4 && !rock) {
-            rock = R.rock(1, { x: s.pos.x + side.x * 1300 + st.portDir.x * 200, y: s.pos.y + side.y * 1300 + st.portDir.y * 200 }, { x: 0, y: 0 }, 0.8);
+            rock = R.rock(1, { x: s.pos.x + side.x * 900 + st.portDir.x * 200, y: s.pos.y + side.y * 900 + st.portDir.y * 200 }, { x: 0, y: 0 }, 0.8);
             shield0 = s.shield;
           }
           if (rock && !hit && t < 3.1) {
@@ -196,7 +196,7 @@ export const SHOTS = [
     async run(page, film, pre) {
       await ctl(page, () => {
         R.reset(2, ['pea']);
-        Object.assign(R.tuning.fragments, { dropChance: 0.5, weightTritium: 1, weightPlatinum: 0, weightDiamond: 0 });
+        Object.assign(R.tuning.fragments, { dropChance: 1, weightTritium: 1, weightPlatinum: 0, weightDiamond: 0 });
         const p = R.openSpace();
         // The cluster up and to the left; the ship strafes leftwards across it, firing, then goes for the tritium.
         const c = R.off(p, -1.9, 430);

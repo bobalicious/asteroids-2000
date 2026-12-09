@@ -409,12 +409,18 @@ export class DockMenu {
         label: () => '',
         html: () => {
           const have = lo.ammo[kind];
-          const line = owned() ? `<span class="${have === 0 ? 'red' : 'cyan'}">YOU HAVE ${have}</span>` : 'NOTHING YOU OWN USES THESE';
+          const max = game.ammoMax(kind);
+          const line = owned() ? `<span class="${have === 0 ? 'red' : 'cyan'}">YOU HAVE ${have}${max < Infinity ? ` OF ${max}` : ''}${have >= max ? ' (FULL)' : ''}</span>` : 'NOTHING YOU OWN USES THESE';
           return `<div class="grow"><div class="hd"><span class="grow small">${def.short} AMMO <span class="mute">+${offer.pack}</span></span><span class="small gold">${offer.price}</span></div><div class="tiny" style="margin-top:3px">${line}</div></div>`;
         },
         info: () => `${def.short} AMMO: FOR ${users.map((k) => WEAPONS[k].name).join(' AND ')}`,
-        enabled: () => owned() && game.credits >= offer.price,
-        run: () => (game.buyAmmo(kind) ? `BOUGHT ${offer.pack} ${def.short} AMMO` : owned() ? 'NOT ENOUGH CREDS' : 'YOU OWN NOTHING THAT USES THESE'),
+        enabled: () => owned() && lo.ammo[kind] < game.ammoMax(kind) && game.credits >= Math.ceil((offer.price * Math.min(offer.pack, game.ammoMax(kind) - lo.ammo[kind])) / offer.pack),
+        run: () => {
+          const before = lo.ammo[kind];
+          if (game.buyAmmo(kind)) return `BOUGHT ${lo.ammo[kind] - before} ${def.short} AMMO`;
+          if (!owned()) return 'YOU OWN NOTHING THAT USES THESE';
+          return lo.ammo[kind] >= game.ammoMax(kind) ? `${def.short} AMMO FULL` : 'NOT ENOUGH CREDS';
+        },
       });
     }
     return items;
@@ -547,8 +553,10 @@ export class DockMenu {
         label: () => '',
         html: () => {
           const p = ms.parts(j);
-          const icons = `${p.time ? '<span class="white">⏱</span>' : ''}${p.warnings.length ? '<span class="amber"> ⚠</span>' : ''}${ms.blocker(j) ? '<span class="red"> ✕</span>' : ''}`;
-          return `${kindTag(p.type)}<div class="grow"><div>${j.stops.map((id) => game.stationById(id).name).join(' → ')}</div><div class="tiny mute" style="margin-top:3px">${p.what}</div></div><span class="small" style="width:50px">${icons}</span><span class="gold">${j.pay}</span>`;
+          // One fixed slot each, so they line up down the list (\ufe0e: drawn as text, not as an emoji).
+          const slot = (on: boolean, cls: string, ch: string) => `<span class="${on ? cls : ''}">${on ? ch + '\ufe0e' : ''}</span>`;
+          const icons = slot(!!p.time, 'white', '⏱') + slot(p.warnings.length > 0, 'amber', '⚠') + slot(!!ms.blocker(j), 'red', '✕');
+          return `${kindTag(p.type)}<div class="grow"><div>${j.stops.map((id) => game.stationById(id).name).join(' → ')}</div><div class="tiny mute" style="margin-top:3px">${p.what}</div></div><span class="jicons">${icons}</span><span class="gold">${j.pay}</span>`;
         },
         enabled: () => !ms.active && !ms.blocker(j),
         warn: () => !!ms.weight(j)?.warn,
@@ -738,7 +746,7 @@ export class DockMenu {
     } else if (s.layout === 'jobs') {
       html = `<div class="jobs"><div class="jlist">${s.items.length ? '' : '<div class="small mute">NO JOBS RIGHT NOW</div>'}${s.items
         .map((it, i) => (i === 0 || it.group !== s.items[i - 1].group ? `<div class="sec" style="margin-top:${i ? 14 : 0}px">${it.group === 'held' ? 'YOUR JOB' : `ON THE BOARD · ${ix((x) => x.group === 'board').length}`}</div>` : '') + slot(it, i, 'row'))
-        .join('')}<div class="tiny mute" style="margin-top:12px;line-height:1.8">⏱ TIME LIMIT &nbsp; <span class="amber">⚠</span> WARNING &nbsp; <span class="red">✕</span> CAN'T TAKE YET</div></div>
+        .join('')}<div class="tiny mute" style="margin-top:12px;line-height:1.8"><span class="jkey">⏱\ufe0e</span> TIME LIMIT &nbsp; <span class="jkey amber">⚠\ufe0e</span> WARNING &nbsp; <span class="jkey red">✕\ufe0e</span> CAN'T TAKE YET</div></div>
         <div class="panel jdetail"><div class="jd jhead hd" style="gap:14px"></div><div class="jmid"><canvas class="map"></canvas><div class="jd jroute grow" style="border-top:none"></div></div>
         <div class="jd jtime"></div><div class="jd jcontract"></div><div class="jd jwarn"></div><div class="jd jneeds"></div><div class="grow"></div><div class="jd jfoot hd"></div></div></div>`;
     }

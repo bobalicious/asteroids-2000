@@ -1,14 +1,19 @@
 # Plan of action
 
 ## Highlights reel changes
-- 'More human' doesn't mean oscillating from turning one way to the other back and forth - in general - it means over compensating and then reacting.  On the black hole scan, the switching back and forth works well - but in general it doesn't.  Just a few extra bursts here and there are needed - turning slightly too far, then turning back.  Not having split second perfect reaction time and perfect alignment every time.
-- I really like the escape pod bouncing around
-- When the black hole collapses, we don't get a 'mission failed' in the video
+- In cut 4 it looks like a rock is artifically 'pushed' forward - that shouldn't happen
+
+- In the station the weapons all have 999 ammo - can you make that more realistic - e.g. 87 cannon rounds and 12 missiles
 
 ## Minor fixes
 
-- When the escape pod is released, if it hits something it should try to stop itself from spinning.
-- Speed demon is detecting its success criteria wrong - I had it when I delivered late.
+- Have a maximum ammo for the weapons
+
+## Next up...
+
+- Pilots can have a 'side' - so they can team up - aggressors and defenders
+- If a pilot is near a battle, they can decide to team up with one side or the other
+- When battles start, one pilot is assigned the 'aggressor' - peaceful pilots are more likey to choose the side of the 'defender'.  When we add missions later on, the incursion pilots will automatically be assigned 'aggressor' status.
 
 ## World
 
@@ -80,6 +85,11 @@ All achievements are within a single life.  Once earned they stay, but counters 
   - **Die Another Day** - Launch the escape pod and survive
   - **It's Just a Flesh Wound!** - Lose a part to damage and finish the job anyway
   - **Moonwalker** - Fly backwards all the way between two stations (don't use forward thrust)
+
+New ones:
+* We don't need another hero - accept a mission to destroy another ship, and then abandon it (hidden)
+
+
 
 ## Visual design
 

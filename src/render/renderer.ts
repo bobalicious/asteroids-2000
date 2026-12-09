@@ -1377,7 +1377,14 @@ export class Renderer {
         name: st === dest ? `${st.name} ${km(st)} · DELIVER` : `${st.name} ${km(st)}`,
         color: '#ff9ae0',
       })),
-      ...game.fragments.map((f) => ({ pos: f.pos, r: f.size * 1.5, name: MINERALS[f.type].name, color: MINERALS[f.type].color })),
+      // Fragments only near by (not every one from other pilots' mining across the field).
+      ...game.fragments
+        .filter((f) => {
+          const d = game.space.delta(game.ship.pos, f.pos);
+          const k = tuning.fragments.arrowScreens;
+          return Math.abs(d.x) * this.zoom <= W * k && Math.abs(d.y) * this.zoom <= H * k;
+        })
+        .map((f) => ({ pos: f.pos, r: f.size * 1.5, name: MINERALS[f.type].name, color: MINERALS[f.type].color })),
       ...game.anomalies.items.map((a) => ({ pos: a.pos, r: a.radius * 3, name: `${SCANS[a.kind].name} ${(len(game.space.delta(game.ship.pos, a.pos)) / 1000).toFixed(1)}K · SCAN`, color: '#d080ff' })),
       ...game.cargo.items
         .filter((c) => c !== game.cargo.towed)

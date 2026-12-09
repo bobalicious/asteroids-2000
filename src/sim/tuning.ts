@@ -163,6 +163,8 @@ export const tuning = {
     respawnGain: 5,
   },
   fragments: {
+    /** No edge arrow for a fragment further than this many screens from the ship (across or up and down). */
+    arrowScreens: 1.5,
     /** Chance an asteroid destruction (split or final) drops a mineral fragment. */
     dropChance: 0.4,
     /** Credits per type: tritium, platinum, diamond. */
@@ -207,6 +209,8 @@ export const tuning = {
     /** Armoury: creds for a pack of shots, and shots per pack. */
     ammoPrice: 5,
     ammoPack: 50,
+    /** The most ammo a ship can carry, by kind (the rapid cannon shares the cannon's). */
+    ammoMax: { pea: 150, missile: 24, homing: 24 } as Record<string, number>,
     /** Repair bay: rebuilding a destroyed hardpoint (placeholder). */
     hardpointRepairCost: 15,
     /** Repair bay: creds per point of hull damage repaired (2 keeps a Class 2 full rebuild at 100). */

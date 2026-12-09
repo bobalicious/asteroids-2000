@@ -374,7 +374,8 @@ Possible later additions **[LATER]**: beam/laser, mines dropped behind you, a gr
 
 - Ammo is **limited**, and **each weapon has its own** (the rapid cannon shares the cannon's). You start with **100 cannon shots**. With none left the weapon won't fire, and the HUD shows NO AMMO.
 - Buy more at a station's **Armoury** (cannon: **5 creds per 50 shots**; the others are placeholders, see §6.1).
-- Build notes: there's no cap on how much you can carry. Ammo belongs to the weapon type, so it stays with you when you swap what's fitted. It resets on restart.
+- **Maximum ammo [DECIDED]:** **150 cannon rounds** (shared with the rapid cannon) and **24 missiles**. Build notes: homing missiles are capped at 24 too (PROPOSED: you said "missiles"); a pack near the limit tops you up to it, and you pay only for what fits (price rounded up); full, the Armoury says so and won't sell more. The ammo line reads "YOU HAVE 130 OF 150". Tuning `station.ammoMax`.
+- Build notes: Ammo belongs to the weapon type, so it stays with you when you swap what's fitted. It resets on restart.
 
 ### 6.2 Weapon Rules
 
@@ -729,7 +730,7 @@ Open questions for these are Q-M5 to Q-M8.
   - They **throb** strongly (size, brightness and a swelling halo) so they read as pickups.
   - **Radar:** fragments are big, ringed, blinking blips in their mineral colour. Ones beyond radar range sit on the rim.
   - **They don't last [DECIDED]:** a fragment goes after **20 s** (flickering faster over its last 3 s, then a little puff), so the screen doesn't fill up with their arrows.
-  - **Pointer arrows:** arrows sit at the **outside edge of the screen** and only show for fragments **outside the viewport**. Each arrow is in the fragment's colour and **labelled with its name**. The **longer the arrow, the further away** the fragment is.
+  - **Pointer arrows:** arrows sit at the **outside edge of the screen** and only show for fragments **outside the viewport**, and **not for fragments more than 1½ screens away** [DECIDED] (so other pilots' mining across the field doesn't fill the edges with arrows). Build notes: measured across and up-and-down separately (a fragment more than 1½ screen widths away sideways, or 1½ screen heights up or down); tuning `fragments.arrowScreens`; the radar still shows them. Each arrow is in the fragment's colour and **labelled with its name**. The **longer the arrow, the further away** the fragment is.
   - Fragments can be shot and destroyed the same way as small asteroids (no creds).
   - Fragments **bounce off things** (asteroids, other fragments) the same as everything else. Flying into one with the ship collects it instead.
   - **Tractor beam:** when the ship is within **a ship's length** of a fragment, a tractor beam locks on and pulls the fragment in.
@@ -1130,3 +1131,4 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-08 | YTS, yeah? only for the first job of the game failing. Rock clusters thinned (some respawned elsewhere, out of sight), then removed the same day: it caused stutters (OPEN, to re-examine). No weapons inside a station's shield. Bloom turned down (0.35 → 0.25, by the user). A pilot sat still for 3 s (not docked, waiting or firing) moves on | See §9.3, §7.1, §7.6, §7.7 |
 | 2026-12-08 | Rock count held near 2,500 over long play: the respawn chance rises when there are fewer rocks than the target and falls when there are more (gain 5, PROPOSED; `asteroids.respawnGain`). Stutters fixed: other pilots look up nearby rocks in a shared grid, and the Thread the Needle check runs at 30 Hz | See §7.1, §7.7 |
 | 2026-12-08 | Thread the Needle doesn't count if the ship touches anything just before, during, or within 0.5 s (PROPOSED) after the pass ("if there's a collision, then it shouldn't count") | See §9.3 |
+| 2026-12-09 | Maximum ammo: 150 cannon rounds, 24 missiles (homing 24 too, PROPOSED). Bigger icons in the Job Centre list. No edge arrows for fragments more than 1½ screens away | See §6.1b, §9.1 |

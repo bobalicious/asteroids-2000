@@ -905,12 +905,24 @@ export class Game {
     return null;
   }
 
-  /** Armoury: buy a pack of ammo for `kind`. Returns false if you can't afford it. */
+  /** The most ammo of `kind` the ship can carry (Infinity if there's no limit). */
+  ammoMax(kind: WeaponKind): number {
+    return tuning.station.ammoMax[kind] ?? Infinity;
+  }
+
+  /**
+   * Armoury: a pack of ammo for `kind`, topped up to the most the ship can carry. Near the limit you get (and pay
+   * for) only what fits, the price rounded up. Returns false if it's full or you can't afford it.
+   */
   buyAmmo(kind: WeaponKind = 'pea'): boolean {
     const o = this.ammoOffer(kind);
-    if (!o || this.credits < o.price) return false;
-    this.credits -= o.price;
-    this.loadout.ammo[kind] += o.pack;
+    if (!o) return false;
+    const n = Math.min(o.pack, this.ammoMax(kind) - this.loadout.ammo[kind]);
+    if (n <= 0) return false;
+    const price = Math.ceil((o.price * n) / o.pack);
+    if (this.credits < price) return false;
+    this.credits -= price;
+    this.loadout.ammo[kind] += n;
     return true;
   }
 
