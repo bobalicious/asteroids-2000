@@ -71,6 +71,17 @@ export interface Debris {
   radius: number;
   life: number;
   maxLife: number;
+  /** A piece of a ship (a bit of its outline): an open line in its colour, not a burning chunk of rock. */
+  bit?: string;
+}
+
+/** The 'whoomp' of a ship going up: a flash and a shock ring racing out, as big as the ship was. */
+export interface Whoomp {
+  pos: V;
+  vel: V;
+  radius: number;
+  life: number;
+  maxLife: number;
 }
 
 /** A mineral fragment: fly into it to collect it, or shoot it like a small asteroid. Bounces off rocks and other fragments. */
@@ -172,6 +183,7 @@ export class Game {
   bullets: Bullet[] = [];
   particles: Particle[] = [];
   debris: Debris[] = [];
+  whoomps: Whoomp[] = [];
   fragments: Fragment[] = [];
   pickups: Pickup[] = [];
   lossAlerts: LossAlert[] = [];
@@ -287,6 +299,7 @@ export class Game {
     this.bullets = [];
     this.particles = [];
     this.debris = [];
+    this.whoomps = [];
     this.fragments = [];
     this.pickups = [];
     this.lossAlerts = [];
@@ -591,7 +604,7 @@ export class Game {
           if (s === b.owner) continue;
           const d = len(this.space.delta(s.pos, b.pos));
           if (this.pointInBody(s, b.pos)) {
-            this.pilots.damage(this.pilots.pilotOf(s)!, b.damage * tuning.pilots.shotDamage, rotate(this.space.delta(s.pos, b.pos), -s.angle), true, by);
+            this.pilots.damage(this.pilots.pilotOf(s)!, b.damage * tuning.pilots.shotDamage * tuning.pilots.weaponShips, rotate(this.space.delta(s.pos, b.pos), -s.angle), true, by);
             this.burst(b.pos, 12, 200, ['#ffffff', '#4a8cff'], 1, false);
             hit = true;
             break;
@@ -604,7 +617,8 @@ export class Game {
       }
       // Another pilot's shot can hit you.
       if (!hit && b.owner && this.ship.alive && !this.docked && this.pointInBody(this.ship, b.pos)) {
-        this.damageShip(b.damage * tuning.pilots.shotDamage, rotate(this.space.delta(this.ship.pos, b.pos), -this.ship.angle), true);
+        this.damageShip(b.damage * tuning.pilots.shotDamage * tuning.pilots.weaponShips, rotate(this.space.delta(this.ship.pos, b.pos), -this.ship.angle), true);
+        this.pilots.hit(b.owner, this.ship);
         this.burst(b.pos, 12, 200, ['#ffffff', '#4a8cff'], 1, false);
         hit = true;
       }
@@ -1295,19 +1309,25 @@ export class Game {
     ship.nozzleLevels.fill(0);
     ship.shieldFlash = 0;
     ship.shieldStorm = 0;
-    this.shipExplosion(ship);
+    this.shipExplosion(ship, 1, '#39f6ff');
     this.shake = 1.5;
     this.pushAlert('SHIP DESTROYED', 'warn', 3);
     if (podHp !== undefined) this.eject(podHp);
   }
 
-  /** A ship blowing up: bursts, and pieces of it flying off. `k`: how big (other pilots' are smaller on screen). */
-  shipExplosion(ship: Ship, k = 1): void {
+  /**
+   * A ship blowing up, as big as the ship (by its mass): a flash and a shock ring (the whoomp), bursts of sparks,
+   * burning chunks, and bits of the ship itself (pieces of its outline, in `color`) spinning away. `k`: × the lot.
+   */
+  shipExplosion(ship: Ship, k = 1, color = '#c8d0e0'): void {
     ship.nozzleLevels.fill(0);
-    this.burst(ship.pos, Math.round(160 * k), 600, ['#ffffff', '#aef6ff', '#39f6ff', '#fff4b0'], 1.6, false);
-    this.burst(ship.pos, Math.round(120 * k), 450, ['#ff9a2e'], 2.2, true);
-    for (let i = 0; i < 10; i++) {
-      const r = ship.radius * rand(0.2, 0.4);
+    const size = Math.cbrt(ship.mass / 7) * k; // (a Standard: 1)
+    const life = 0.6 + 0.35 * size;
+    this.whoomps.push({ pos: vec(ship.pos.x, ship.pos.y), vel: vec(ship.vel.x, ship.vel.y), radius: ship.radius * 5 * size, life, maxLife: life });
+    this.burst(ship.pos, Math.round(160 * size), 600 * Math.sqrt(size), ['#ffffff', '#aef6ff', '#39f6ff', '#fff4b0'], 1.6, false);
+    this.burst(ship.pos, Math.round(120 * size), 450 * Math.sqrt(size), ['#ff9a2e'], 2.2, true);
+    for (let i = 0; i < Math.round(8 * size); i++) {
+      const r = ship.radius * rand(0.15, 0.3);
       const n = 4 + Math.floor(Math.random() * 3);
       const shape = convexHull(Array.from({ length: n }, (_, k) => rotate(vec(r * rand(0.5, 1), 0), ((k + rand(-0.3, 0.3)) / n) * Math.PI * 2)));
       const life = rand(0.9, 2);
@@ -1321,6 +1341,30 @@ export class Game {
         life,
         maxLife: life,
       });
+    }
+    // Bits of the ship: its outline broken into short pieces, each flying out from where it was, tumbling.
+    for (const line of ship.shapes) {
+      const pts = line.closed ? [...line.pts, line.pts[0]] : line.pts;
+      for (let i = 0; i + 1 < pts.length; i += 2) {
+        if (Math.random() < 0.35) continue;
+        const piece = pts.slice(i, Math.min(pts.length, i + 3));
+        const mid = scale(piece.reduce((a, p) => add(a, p), vec()), 1 / piece.length);
+        const at = add(ship.pos, rotate(mid, ship.angle));
+        this.space.wrap(at);
+        const out = len(mid) > 1 ? norm(rotate(mid, ship.angle)) : rotate(vec(1, 0), rand(0, Math.PI * 2));
+        const life = rand(1.2, 2.6);
+        this.debris.push({
+          pos: at,
+          vel: add(ship.vel, scale(rotate(out, rand(-0.5, 0.5)), rand(60, 260) * Math.sqrt(size))),
+          angle: ship.angle,
+          angVel: rand(-6, 6),
+          shape: piece.map((p) => sub(p, mid)),
+          radius: len(sub(piece[0], piece[piece.length - 1])) / 2,
+          life,
+          maxLife: life,
+          bit: color,
+        });
+      }
     }
   }
 
@@ -1501,13 +1545,25 @@ export class Game {
   }
 
   private updateDebris(dt: number): void {
+    const ws = this.whoomps;
+    for (let i = ws.length - 1; i >= 0; i--) {
+      const w = ws[i];
+      w.life -= dt;
+      if (w.life <= 0) {
+        ws.splice(i, 1);
+        continue;
+      }
+      w.pos.x += w.vel.x * dt;
+      w.pos.y += w.vel.y * dt;
+    }
     const ds = this.debris;
     for (let i = ds.length - 1; i >= 0; i--) {
       const d = ds[i];
       d.life -= dt;
       if (d.life <= 0) {
-        // Disintegrate into a final puff of embers.
-        this.burst(d.pos, 8, 120, ['#ffb020'], 1.6, true);
+        // Disintegrate into a final puff of embers (a bit of ship: a few sparks).
+        if (d.bit) this.burst(d.pos, 3, 80, [d.bit], 1, false);
+        else this.burst(d.pos, 8, 120, ['#ffb020'], 1.6, true);
         ds[i] = ds[ds.length - 1];
         ds.pop();
         continue;
@@ -1517,6 +1573,7 @@ export class Game {
       d.angle += d.angVel * dt;
       d.vel = scale(d.vel, 1 - dt * 0.6);
       this.space.wrap(d.pos);
+      if (d.bit) continue;
       // Burning tail of pixel particles.
       const f = d.life / d.maxLife;
       const emit = 90 * dt * (0.4 + f);

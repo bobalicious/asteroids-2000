@@ -545,7 +545,7 @@ export class Weapons {
       if (hit) {
         ms.splice(i, 1);
         const shipWasAlive = game.ship.alive;
-        this.explode(stop ?? m.pos, t.blastRadius, t.blastDamage, t.blastImpulse, m.kind === 'homing' ? '#ff6ad5' : '#ffb020');
+        this.explode(stop ?? m.pos, t.blastRadius, t.blastDamage, t.blastImpulse, m.kind === 'homing' ? '#ff6ad5' : '#ffb020', tuning.pilots.weaponShips);
         if (shipWasAlive && !game.ship.alive) game.achievements.unlock('blueOnBlue');
         if (m.retargeted && m.target && !this.exists(m.target)) game.achievements.unlock('indecisive');
       }
@@ -553,7 +553,8 @@ export class Weapons {
   }
 
   /** An explosion: damages and shoves rocks, shoves fragments, and jolts (and so damages) your ship. */
-  explode(at: V, radius: number, damage: number, impulse: number, color: string): void {
+  /** `vsShips`: × the damage to ships (a weapon's blast: weaponShips; anything else's: 1). */
+  explode(at: V, radius: number, damage: number, impulse: number, color: string, vsShips = 1): void {
     const game = this.game;
     this.blasts.push({ pos: vec(at.x, at.y), radius, life: 0.5, maxLife: 0.5, color });
     game.burst(at, 50, radius * 2.5, ['#ffffff', '#fff4b0', color], 1.5, false);
@@ -585,7 +586,7 @@ export class Weapons {
       if (!r) continue;
       const jolt = (impulse * r.f) / s.mass;
       s.vel = add(s.vel, scale(r.dir, jolt));
-      game.pilots.damage(game.pilots.pilotOf(s)!, jolt * tuning.shield.damageScale, rotate(scale(r.dir, -s.radius), -s.angle), true, game.ship);
+      game.pilots.damage(game.pilots.pilotOf(s)!, jolt * tuning.shield.damageScale * vsShips, rotate(scale(r.dir, -s.radius), -s.angle), true, game.ship);
     }
     for (const c of [...game.cargo.items]) {
       const r = reach(c);
@@ -601,7 +602,7 @@ export class Weapons {
       if (r) {
         const jolt = (impulse * r.f) / ship.mass;
         ship.vel = add(ship.vel, scale(r.dir, jolt));
-        game.damageShip(jolt * tuning.shield.damageScale, rotate(scale(r.dir, -ship.radius), -ship.angle), true);
+        game.damageShip(jolt * tuning.shield.damageScale * vsShips, rotate(scale(r.dir, -ship.radius), -ship.angle), true);
       }
     }
   }
@@ -640,7 +641,7 @@ export class Weapons {
       // Other pilots' ships: shoved, and jolted by it as by anything else.
       for (const sh of game.pilots.flyingShips()) {
         const f = touch(sh);
-        if (f > 0) game.pilots.damage(game.pilots.pilotOf(sh)!, ((s.impulse * f) / sh.mass) * tuning.shield.damageScale, vec(sh.radius, 0), true, game.ship);
+        if (f > 0) game.pilots.damage(game.pilots.pilotOf(sh)!, ((s.impulse * f) / sh.mass) * tuning.shield.damageScale * tuning.pilots.weaponShips, vec(sh.radius, 0), true, game.ship);
       }
     }
     this.waves = this.waves.filter((w) => w.r < s.range);

@@ -83,6 +83,11 @@ export class Ship implements Body {
   noseDist = 0;
 
   shield = tuning.shield.max;
+  /** Its shield's strength against the standard (police ships have stronger ones). */
+  shieldMul = 1;
+  get shieldMax(): number {
+    return tuning.shield.max * this.shieldMul;
+  }
   hull = tuning.hull.max;
   /** False once the hull is destroyed: game over. */
   alive = true;
@@ -150,7 +155,7 @@ export class Ship implements Body {
 
   /** Back to a fresh ship: full shield and hull, all engines working. */
   repair(): void {
-    this.shield = tuning.shield.max;
+    this.shield = this.shieldMax;
     this.hull = this.hullMax;
     this.alive = true;
     this.damageCooldown = 0;

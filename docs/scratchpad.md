@@ -1,19 +1,22 @@
 # Plan of action
 
 ## Highlights reel changes
-- In cut 4 it looks like a rock is artifically 'pushed' forward - that shouldn't happen
-
-- In the station the weapons all have 999 ammo - can you make that more realistic - e.g. 87 cannon rounds and 12 missiles
 
 ## Minor fixes
+- Bigger explosions for destroyed ships - based on the hull size too
+- Ships sometimes appear to spawn at the space stations
+- Ships don't always show their damage bars - either they should be always on, or only on in combat.
 
-- Have a maximum ammo for the weapons
 
 ## Next up...
+- Add missions and achievements for destroying things
 
-- Pilots can have a 'side' - so they can team up - aggressors and defenders
-- If a pilot is near a battle, they can decide to team up with one side or the other
-- When battles start, one pilot is assigned the 'aggressor' - peaceful pilots are more likey to choose the side of the 'defender'.  When we add missions later on, the incursion pilots will automatically be assigned 'aggressor' status.
+then
+- Sound design
+- Font
+- Main menu
+- Intro / tutorial
+- Key reassignment
 
 ## World
 
@@ -21,8 +24,6 @@
 
 ## Other pilots
 
-- Add other ships - miners and couriers initially. They're just going about their business. If you shoot them, they may flee, they may attack.
-- They only start to appear when your general reputation goes above a certain value
 
 ## Ship redesigns
 
@@ -88,8 +89,6 @@ All achievements are within a single life.  Once earned they stay, but counters 
 
 New ones:
 * We don't need another hero - accept a mission to destroy another ship, and then abandon it (hidden)
-
-
 
 ## Visual design
 

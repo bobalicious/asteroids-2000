@@ -1,13 +1,14 @@
 // Vector renderer: glowing lines on black, phosphor persistence, cheap bloom.
 // Reads game state only; never changes the simulation (except reading/decaying nothing).
 
-import { type V, add, clamp, clampLen, len, rotate, scale, sub, vec } from '../core/vec';
+import { type V, add, clamp, clampLen, len, rotate, scale, sub, vec, fromAngle } from '../core/vec';
 import { MINERALS } from '../data/minerals';
 import { type ColorRole, SHIP_SCALE } from '../data/shipDef';
 import { WEAPONS, ammoKind } from '../data/weapons';
 import { CARGO } from '../data/cargo';
 import { SCANS } from '../data/anomalies';
 import { type Asteroid, type Game, POD_SCALE } from '../sim/game';
+import type { Pilot } from '../sim/pilots';
 import type { Ship } from '../sim/ship';
 import { type Station } from '../sim/station';
 import type { StrokeRole } from '../sim/stationParts';
@@ -44,6 +45,12 @@ const NPC_PALETTE: Record<ColorRole, string> = {
   engine: '#9aa8c0',
   weapon: '#e8f0ff',
 };
+/** Sides in a battle (§7.7): aggressors red, the defender's side green, police blue (always, so they read as police). */
+const TEAM_PALETTES: Record<'aggressor' | 'defender' | 'police', Record<ColorRole, string>> = {
+  aggressor: { hull: '#ff2a3c', cockpit: '#ff7a86', engine: '#ff4656', weapon: '#ff8c96' },
+  defender: { hull: '#2aff5a', cockpit: '#8cffa6', engine: '#46ff6e', weapon: '#96ffae' },
+  police: { hull: '#2a70ff', cockpit: '#7aa8ff', engine: '#3c80ff', weapon: '#8cb4ff' },
+};
 
 export interface UiState {
   showHelp: boolean;
@@ -57,6 +64,8 @@ export interface UiState {
   hideWorld?: boolean;
   /** Reel: hide the HUD's game title (while the title itself flies past, so it isn't on screen twice). */
   hideTitle?: boolean;
+  /** Recording (dev builds): the camera watches this point instead of your ship. */
+  camAt?: V;
 }
 
 const FONT = '"Courier New", ui-monospace, monospace';
@@ -64,6 +73,8 @@ const FONT = '"Courier New", ui-monospace, monospace';
 export class Renderer {
   private ctx: CanvasRenderingContext2D;
   private scene = document.createElement('canvas');
+  /** Drawn over the scene once it's on the display (out of the bloom): ships' side marks and damage gauges. */
+  private overlay: (() => void)[] = [];
   private sctx: CanvasRenderingContext2D;
   private b1 = document.createElement('canvas');
   private b2 = document.createElement('canvas');
@@ -110,8 +121,10 @@ export class Renderer {
 
   // ---------- camera ----------
   private cuts = -1;
-  private updateCamera(game: Game, dt: number): void {
-    const { ship, space } = game;
+  private updateCamera(game: Game, dt: number, camAt?: V): void {
+    const { space } = game;
+    // (Watching a point instead of the ship: it stands in for a still ship there.)
+    const ship = camAt ? { pos: camAt, vel: vec() } : game.ship;
     const cfg = tuning.camera;
     this.zoom = this.H / cfg.viewHeight;
     if (!this.camInit) {
@@ -177,7 +190,7 @@ export class Renderer {
       this.camInit = false;
       this.sctx.clearRect(0, 0, this.W, this.H);
     }
-    this.updateCamera(game, dt);
+    this.updateCamera(game, dt, ui.camAt);
     const { ctx, sctx, W, H } = this;
 
     // Scene layer: fade previous frame (phosphor persistence), then draw additive lines.
@@ -195,6 +208,9 @@ export class Renderer {
     ctx.fillRect(0, 0, W, H);
     if (!ui.hideWorld) this.drawScene(game);
     ctx.globalCompositeOperation = 'source-over';
+    // Marks and gauges on ships: over the scene, out of the glow (so they stay crisp and their colours true).
+    if (!ui.hideWorld) for (const f of this.overlay) f();
+    this.overlay.length = 0;
     if (!ui.hideHud) {
       this.drawHud(game, ui);
       this.drawScanTag(game);
@@ -408,10 +424,40 @@ export class Renderer {
     }
 
     // Explosion debris: mini asteroids that shrink and fade as they burn up.
+    // Ships going up: the whoomp, a flash then a shock ring racing out and thinning as it fades.
+    for (const w of game.whoomps) {
+      const s = this.toScreen(game, w.pos);
+      const R = w.radius * this.zoom;
+      if (!this.onScreen(s, R)) continue;
+      const u = 1 - w.life / w.maxLife; // 0 → 1
+      const out = 1 - (1 - u) ** 3; // (fast, then slowing)
+      if (u < 0.35) {
+        const k = 1 - u / 0.35;
+        const fr = R * (0.25 + 0.45 * out);
+        const grad = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, fr);
+        grad.addColorStop(0, `rgba(255,250,230,${0.9 * k})`);
+        grad.addColorStop(0.4, `rgba(255,170,70,${0.55 * k})`);
+        grad.addColorStop(1, 'rgba(255,90,30,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, fr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const ring = Array.from({ length: 48 }, (_, i) => add(s, scale(fromAngle((i / 48) * Math.PI * 2), R * out)));
+      this.stroke(ctx, ring, true, '#ffd8a0', 1 + 5 * (1 - u), (1 - u) ** 1.5);
+      this.stroke(ctx, ring.map((p) => add(s, scale(sub(p, s), 0.8))), true, '#ff9a2e', 1.2, 0.5 * (1 - u) ** 2);
+    }
     for (const d of game.debris) {
       const s = this.toScreen(game, d.pos);
       if (!this.onScreen(s, 30)) continue;
       const f = d.life / d.maxLife;
+      // A bit of a ship: a piece of its outline, in its colour, dimming (and glowing hot at first).
+      if (d.bit) {
+        const pts = this.bodyPts(s, d.shape, d.angle);
+        if (f > 0.75) this.stroke(ctx, pts, false, '#fff4b0', 3, (f - 0.75) * 3);
+        this.stroke(ctx, pts, false, d.bit, 1.8, Math.min(1, f * 1.6));
+        continue;
+      }
       this.stroke(ctx, this.bodyPts(s, d.shape, d.angle, 0.4 + 0.6 * f), true, f > 0.5 ? PALETTE.rock : '#ff7a1a', 1.8, Math.min(1, f * 2));
     }
 
@@ -434,33 +480,21 @@ export class Renderer {
     for (const p of game.pilots.visible()) {
       const s = this.toScreen(game, p.ship.pos);
       if (!this.onScreen(s, p.ship.radius * 3)) continue;
-      this.drawShip(game, p.ship, (i) => p.fitted[i] ?? undefined, NPC_PALETTE);
       const r = p.ship.radius * this.zoom;
-      // A threat (attacking you): a pulsing red ring.
-      if (p.mode === 'attack' && p.threat === game.ship) {
-        const k = 0.5 + 0.5 * Math.sin(game.time * 8);
-        const ring = (rr: number) => Array.from({ length: 32 }, (_, i) => add(s, scale(vec(Math.cos((i / 32) * Math.PI * 2), Math.sin((i / 32) * Math.PI * 2)), rr)));
-        this.stroke(ctx, ring(r * (1.5 + 0.25 * k)), true, PALETTE.warn, 2, 0.5 + 0.5 * k);
-        this.stroke(ctx, ring(r * (1.9 + 0.4 * k)), true, PALETTE.warn, 1, 0.3 * (1 - k));
-      }
-      // Damaged: small shield and hull bars under it.
-      const sh = p.ship.shield / tuning.shield.max;
+      const mark = tuning.visual.teamMark;
+      const team = this.teamColor(game, p);
+      if (team && mark === 'glow') this.glowUnder(s, r, team);
+      this.drawShip(game, p.ship, (i) => p.fitted[i] ?? undefined, this.teamPalette(game, p));
+      if (team && mark !== 'hull' && mark !== 'trim' && mark !== 'glow') this.overlay.push(() => this.drawTeamMark(s, r, team, mark));
+      if (p.role === 'police') this.drawPoliceLights(game, p, s, r);
+      // Damaged (or in a fight): how much shield and hull it has left.
+      const sh = p.ship.shield / p.ship.shieldMax;
       const hu = p.ship.hull / p.ship.hullMax;
-      if (sh < 0.999 || hu < 0.999) {
-        const w = Math.max(28 * this.dpr, r * 1.6);
-        const x = s.x - w / 2;
-        const y = s.y + r * 1.25 + 6 * this.dpr;
-        const h = 3 * this.dpr;
-        const bar = (yy: number, f: number, color: string) => {
-          ctx.globalAlpha = 0.35;
-          ctx.fillStyle = color;
-          ctx.fillRect(x, yy, w, h);
-          ctx.globalAlpha = 0.95;
-          ctx.fillRect(x, yy, w * Math.max(0, f), h);
-          ctx.globalAlpha = 1;
-        };
-        bar(y, sh, PALETTE.shield);
-        bar(y + h + 2 * this.dpr, hu, PALETTE.hull);
+      if (sh < 0.999 || hu < 0.999 || team) {
+        const ds = this.drawDamage.bind(this, game, p, s, r, Math.max(0, sh), Math.max(0, hu));
+        // (Wear is on the ship, so in the glowing scene; gauges over it, crisp.)
+        if (tuning.visual.damageLook === 'wear') ds(this.sctx);
+        else this.overlay.push(() => ds(this.ctx));
       }
     }
     if (ship.alive) {
@@ -782,9 +816,49 @@ export class Renderer {
       const r = (target.radius + 14) * z;
       const c = r * 0.35;
       const pulse = 0.7 + 0.3 * Math.sin(game.time * 10);
-      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        const corner = add(p, vec(sx * r, sy * r));
-        this.stroke(ctx, [add(corner, vec(-sx * c, 0)), corner, add(corner, vec(0, -sy * c))], false, '#ff6ad5', 2.2, pulse);
+      const COL = '#ff6ad5';
+      const look = tuning.visual.homingLook;
+      if (look === 'box') {
+        for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          const corner = add(p, vec(sx * r, sy * r));
+          this.stroke(ctx, [add(corner, vec(-sx * c, 0)), corner, add(corner, vec(0, -sy * c))], false, COL, 2.2, pulse);
+        }
+      } else if (look === 'diamond') {
+        // Corners of a diamond, turning slowly.
+        const rr = r * 1.35;
+        for (let i = 0; i < 4; i++) {
+          const a = game.time * 1.5 + (i * Math.PI) / 2;
+          const tip = add(p, scale(fromAngle(a), rr));
+          const l = rr * 0.4;
+          this.stroke(ctx, [add(tip, scale(fromAngle(a + Math.PI * 0.75), l)), tip, add(tip, scale(fromAngle(a - Math.PI * 0.75), l))], false, COL, 2.2, pulse);
+        }
+      } else if (look === 'reticle') {
+        // A gunsight: a ring with four ticks pointing in, and a dot on it.
+        const rr = r * 1.25;
+        this.stroke(ctx, Array.from({ length: 36 }, (_, i) => add(p, scale(fromAngle((i / 36) * Math.PI * 2), rr))), true, COL, 1.6, pulse);
+        for (let i = 0; i < 4; i++) {
+          const u = fromAngle((i * Math.PI) / 2 + Math.PI / 4);
+          this.stroke(ctx, [add(p, scale(u, rr * 1.25)), add(p, scale(u, rr * 0.7))], false, COL, 2.2, pulse);
+        }
+        ctx.globalAlpha = pulse;
+        ctx.fillStyle = COL;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 2.5 * this.dpr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      } else {
+        // Chevrons: four arrowheads moving in a little on it, then back out to go again (fading in out there, so
+        // the reset doesn't jump).
+        const k = (game.time * 1.2) % 1;
+        const rr = r * (1.6 - 0.4 * k);
+        const fade = Math.min(1, k / 0.2);
+        for (let i = 0; i < 4; i++) {
+          const u = fromAngle((i * Math.PI) / 2);
+          const tip = add(p, scale(u, rr));
+          const sd = vec(-u.y, u.x);
+          const l = r * 0.3;
+          this.stroke(ctx, [add(add(tip, scale(u, l)), scale(sd, l)), tip, add(add(tip, scale(u, l)), scale(sd, -l))], false, COL, 2.4, fade);
+        }
       }
     }
   }
@@ -1349,6 +1423,239 @@ export class Renderer {
   }
 
   /**
+   * Its side in a battle, once it's actually fired on someone in it (until then, none shows, even if it's on a
+   * side): aggressors, the defender's side, or police (police always police).
+   */
+  private teamOf(game: Game, p: Pilot): 'aggressor' | 'defender' | 'police' | null {
+    const b = game.pilots.battleOf(p.ship);
+    if (!b || !b.fired.has(p.ship)) return null;
+    if (p.role === 'police') return 'police';
+    const side = b.sides.get(p.ship)!;
+    return side === 0 ? 'aggressor' : side === 1 ? 'defender' : 'police';
+  }
+
+  private teamColor(game: Game, p: Pilot): string | null {
+    const team = this.teamOf(game, p);
+    return team ? TEAM_PALETTES[team].hull : null;
+  }
+
+  /**
+   * Other pilots' colours: silver (police always blue); in a battle, by teamMark: the whole ship in its side's colour
+   * ('hull'), or its trim ('trim'), or (the other marks) silver still.
+   */
+  private teamPalette(game: Game, p: Pilot): Record<ColorRole, string> {
+    if (p.role === 'police') return TEAM_PALETTES.police;
+    const team = this.teamOf(game, p);
+    if (!team) return NPC_PALETTE;
+    const mark = tuning.visual.teamMark;
+    if (mark === 'hull') return TEAM_PALETTES[team];
+    if (mark === 'trim') return { ...TEAM_PALETTES[team], hull: NPC_PALETTE.hull };
+    return NPC_PALETTE;
+  }
+
+  /** A side's mark round a ship (teamMark): a ring, corner brackets, or a pip above it. */
+  private drawTeamMark(s: V, r: number, color: string, mark: 'ring' | 'brackets' | 'pip'): void {
+    const ctx = this.ctx;
+    const d = this.dpr;
+    if (mark === 'ring') {
+      const rr = Math.max(r * 1.7, 22 * d);
+      const pts = Array.from({ length: 40 }, (_, i) => add(s, scale(fromAngle((i / 40) * Math.PI * 2), rr)));
+      this.stroke(ctx, pts, true, color, 1.6, 0.85);
+    } else if (mark === 'brackets') {
+      const h = Math.max(r * 1.5, 20 * d);
+      const l = h * 0.4;
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const c = vec(s.x + sx * h, s.y + sy * h);
+        this.stroke(ctx, [vec(c.x - sx * l, c.y), c, vec(c.x, c.y - sy * l)], false, color, 2, 0.9);
+      }
+    } else {
+      const y = s.y - Math.max(r * 1.5, 20 * d) - 6 * d;
+      const w = 7 * d;
+      ctx.globalAlpha = 0.95;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(s.x - w, y - w * 1.2);
+      ctx.lineTo(s.x + w, y - w * 1.2);
+      ctx.lineTo(s.x, y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  /** A soft glow of its side's colour under the ship (teamMark 'glow'). */
+  private glowUnder(s: V, r: number, color: string): void {
+    const ctx = this.sctx;
+    const rr = Math.max(r * 2.4, 30 * this.dpr);
+    const g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, rr);
+    g.addColorStop(0, color + 'a0');
+    g.addColorStop(0.45, color + '50');
+    g.addColorStop(1, color + '00');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, rr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  /** Another ship's shield and hull left (damageLook): bars, arcs round it, pips, figures, or wear on the ship. */
+  private drawDamage(game: Game, p: Pilot, s: V, r: number, sh: number, hu: number, ctx: CanvasRenderingContext2D): void {
+    const d = this.dpr;
+    const HULL = hu < 0.3 ? '#ff3a2a' : hu < 0.6 ? '#ffb020' : '#7dff7a';
+    const look = tuning.visual.damageLook;
+    const below = s.y + Math.max(r * 1.25, 16 * d) + 6 * d;
+    if (look === 'bars') {
+      const w = Math.max(28 * d, r * 1.6);
+      const x = s.x - w / 2;
+      const h = 3 * d;
+      const bar = (yy: number, f: number, color: string) => {
+        ctx.globalAlpha = 0.35;
+        ctx.fillStyle = color;
+        ctx.fillRect(x, yy, w, h);
+        ctx.globalAlpha = 0.95;
+        ctx.fillRect(x, yy, w * f, h);
+        ctx.globalAlpha = 1;
+      };
+      bar(below, sh, PALETTE.shield);
+      bar(below + h + 2 * d, hu, PALETTE.hull);
+    } else if (look === 'arc') {
+      // Two arcs from the top, clockwise: the shield outside, the hull inside, over faint full tracks.
+      const arc = (rr: number, f: number, color: string, w: number) => {
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = color;
+        ctx.lineWidth = w;
+        ctx.globalAlpha = 0.18;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, rr, 0, Math.PI * 2);
+        ctx.stroke();
+        if (f > 0.005) {
+          ctx.globalAlpha = 0.95;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, rr, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        ctx.lineCap = 'butt';
+      };
+      const base = Math.max(r * 1.35, 18 * d);
+      arc(base + 5 * d, sh, PALETTE.shield, 2.5 * d);
+      arc(base, hu, HULL, 2.5 * d);
+    } else if (look === 'pips') {
+      // Five blocks each: shield then hull; a part-full one dimmer.
+      const n = 5;
+      const w = 8 * d;
+      const gap = 2 * d;
+      const x0 = s.x - (n * w + (n - 1) * gap) / 2;
+      const row = (yy: number, f: number, color: string) => {
+        for (let i = 0; i < n; i++) {
+          const fill = Math.max(0, Math.min(1, f * n - i));
+          ctx.fillStyle = color;
+          ctx.globalAlpha = 0.2;
+          ctx.fillRect(x0 + i * (w + gap), yy, w, w * 0.6);
+          if (fill > 0) {
+            ctx.globalAlpha = 0.35 + 0.6 * fill;
+            ctx.fillRect(x0 + i * (w + gap), yy, w, w * 0.6);
+          }
+        }
+        ctx.globalAlpha = 1;
+      };
+      row(below, sh, PALETTE.shield);
+      row(below + w * 0.6 + gap, hu, HULL);
+    } else if (look === 'percent') {
+      ctx.font = `bold ${Math.round(14 * d)}px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.globalAlpha = 0.95;
+      const a = `${Math.round(sh * 100)}`;
+      const b = `${Math.round(hu * 100)}`;
+      const wa = ctx.measureText(a).width;
+      const sp = ctx.measureText('  ').width;
+      const wb = ctx.measureText(b).width;
+      const x = s.x - (wa + sp + wb) / 2;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = PALETTE.shield;
+      ctx.fillText(a, x, below);
+      ctx.fillStyle = HULL;
+      ctx.fillText(b, x + wa + sp, below);
+      ctx.globalAlpha = 1;
+    } else {
+      // Wear: the shield a shimmering outline as strong as it is; the hull, as it goes, sparks and smoke off it.
+      const ship = p.ship;
+      if (sh > 0.01) this.stroke(ctx, this.bodyPts(s, ship.collider, ship.angle, 1.45), true, PALETTE.shield, 1.4, 0.15 + 0.5 * sh * (0.8 + 0.2 * Math.sin(game.time * 9 + p.id)));
+      const hurt = 1 - hu;
+      if (hurt > 0.05) {
+        const n = Math.ceil(hurt * 9);
+        for (let i = 0; i < n; i++) {
+          // (Each spot fixed on the ship, puffing and sparking on its own beat.)
+          const seed = p.id * 7.13 + i * 2.39;
+          const on = rotate(vec(Math.cos(seed * 3.1) * r * 0.6, Math.sin(seed * 1.7) * r * 0.5), ship.angle);
+          const ph = (game.time * (1.3 + (i % 3) * 0.4) + seed) % 1;
+          const at = add(s, on);
+          const back = scale(fromAngle(ship.angle + Math.PI), r * 0.9 * ph);
+          // Smoke: a grey puff drifting back and fading.
+          ctx.globalAlpha = 0.45 * (1 - ph) * Math.min(1, hurt * 2);
+          ctx.fillStyle = '#8a8f99';
+          ctx.beginPath();
+          ctx.arc(at.x + back.x, at.y + back.y, (3 + 9 * ph) * d * (0.6 + hurt), 0, Math.PI * 2);
+          ctx.fill();
+          // Sparks: short bright flecks now and then.
+          if (ph < 0.18 + hurt * 0.25) {
+            const dir = fromAngle(seed * 5 + game.time * 11);
+            this.stroke(ctx, [at, add(at, scale(dir, (6 + 10 * hurt) * d))], false, hurt > 0.6 ? '#ff6a2a' : '#ffd27a', 2, 1);
+          }
+        }
+        ctx.globalAlpha = 1;
+      }
+    }
+  }
+
+  /**
+   * Police lights: a bar of two across the middle of the ship, with a big soft glow. On patrol, both a steady blue
+   * (breathing a little); in a battle, flashing: blue one side and red the other, swapping, in quick double flashes.
+   */
+  private drawPoliceLights(game: Game, p: Pilot, s: V, r: number): void {
+    const ctx = this.sctx; // (the world's canvas: so they glow with the bloom)
+    const fighting = !!game.pilots.battleOf(p.ship);
+    const across = rotate(vec(0, Math.max(8 * this.dpr, r * 0.6)), p.ship.angle);
+    const back = rotate(vec(-r * 0.12, 0), p.ship.angle);
+    const t = game.time;
+    const phase = Math.floor(t * 3) % 2; // which side is lit
+    const strobe = (t * 3) % 1 < 0.18 || ((t * 3) % 1 > 0.3 && (t * 3) % 1 < 0.48); // a double flash
+    const lights = [
+      { at: add(add(s, back), across), color: '#3a7dff', on: !fighting || (phase === 0 && strobe) },
+      { at: sub(add(s, back), across), color: fighting ? '#ff2a3a' : '#3a7dff', on: !fighting || (phase === 1 && strobe) },
+    ];
+    // (Between flashes a light glows only faintly.)
+    const size = Math.max(4 * this.dpr, r * 0.2);
+    // (On patrol: quieter, with little bloom; in a battle, the full glare.)
+    const glow = fighting ? 1 : 0.45 + 0.1 * Math.sin(t * 2.5 + p.ship.mass);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const l of lights) {
+      const lit = l.on ? 1 : 0.15;
+      // The glow: a wide soft halo, then a tighter bright one, then the hot core.
+      for (const [k, a] of (fighting ? [[9, 0.4], [3.8, 0.7], [1.8, 1]] : [[3.2, 0.5], [1.7, 0.9]]) as [number, number][]) {
+        const g = ctx.createRadialGradient(l.at.x, l.at.y, 0, l.at.x, l.at.y, size * k);
+        g.addColorStop(0, l.color);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = Math.min(1, a * glow * lit);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(l.at.x, l.at.y, size * k, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = glow * lit;
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = l.color;
+      ctx.shadowBlur = (fighting ? 24 : 8) * this.dpr;
+      ctx.beginPath();
+      ctx.arc(l.at.x, l.at.y, size * 0.7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /**
    * Arrows at the edge of the screen pointing to things of interest that are off screen (fragments and
    * the stations), each labelled with what it points to. The longer the arrow, the further away it is.
    * Stations show their name and distance. The next thing your job needs you to go to (the cargo to grapple,
@@ -1706,7 +2013,7 @@ export class Renderer {
       const f = rotate(vec(5 * this.dpr, 0), p.ship.angle);
       const sd = rotate(vec(-3 * this.dpr, 3.5 * this.dpr), p.ship.angle);
       const sd2 = rotate(vec(-3 * this.dpr, -3.5 * this.dpr), p.ship.angle);
-      ctx.strokeStyle = NPC_PALETTE.hull;
+      ctx.strokeStyle = this.teamColor(game, p) ?? this.teamPalette(game, p).hull;
       ctx.lineWidth = 1.4 * this.dpr;
       ctx.beginPath();
       ctx.moveTo(at.x + f.x, at.y + f.y);

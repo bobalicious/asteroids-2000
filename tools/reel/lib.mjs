@@ -232,6 +232,8 @@ async function installLib() {
       restore(tuning, defaults);
       delete g.pilots.respond; // undo any shot's staging of how a pilot responds
       tuning.pilots.count = 0; // no other pilots but those a shot puts in (R.pilot) (set before the world, so the seeded rolls match)
+      tuning.pilots.police = 0; // (nor police, nor pirates)
+      tuning.pilots.pirates = 0;
       g.resetWorld();
       document.getElementById('restart').hidden = true;
       const rr = window.reelRenderer;

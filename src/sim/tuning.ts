@@ -273,6 +273,20 @@ export const tuning = {
     explosionDebris: 1,
     /** Multiplier on the number of pixel particles in explosions and impacts. */
     explosionParticles: 2,
+    /**
+     * How a ship's side in a battle shows (§7.7) — options to choose from (dev): 'hull' (the whole ship in the side's
+     * colour), 'ring', 'brackets', 'pip' (a marker above it), 'glow' (a soft glow under it), 'trim' (silver, with the
+     * cockpit, engines and guns in the side's colour).
+     */
+    teamMark: 'brackets' as 'hull' | 'ring' | 'brackets' | 'pip' | 'glow' | 'trim',
+    /**
+     * How other ships' damage shows — options to choose from (dev): 'bars' (two thin bars under it), 'arc' (rings
+     * round it that empty as it's hurt), 'pips' (blocks under it), 'wear' (on the ship: shield shimmer, sparks and
+     * smoke as the hull goes), 'percent' (figures under it).
+     */
+    damageLook: 'pips' as 'bars' | 'arc' | 'pips' | 'wear' | 'percent',
+    /** The homing missile's lock on its target — options (dev): 'box' (corner brackets), 'diamond', 'reticle', 'chevrons'. */
+    homingLook: 'chevrons' as 'box' | 'diamond' | 'reticle' | 'chevrons',
   },
   world: {
     /** Width and height (it wraps). 5× the original 6000 each way. */
@@ -419,7 +433,11 @@ export const tuning = {
     /** Room it gives a black hole or an anomaly (wu). */
     wellBerth: 1800,
     /** Damage to a ship per unit of a shot's damage to a rock (a cannon shot does 1). */
-    shotDamage: 15,
+    shotDamage: 35,
+    /** Weapons against ships (cannon shots, missile blasts, the shockwave; yours and theirs): × this (from you, 2026-12-10: tried 1.5, too brutal: back to 1). */
+    weaponShips: 1,
+    /** A bystander whose shield's just gone: this chance it flees (from you: high; the number PROPOSED). */
+    shieldGoneFlee: 0.8,
     /** Reputation lost for destroying a whole ship (shield and hull), in proportion to the damage done. */
     repPerShip: 100,
     /** Something you set moving (a rock you shot or shoved) counts as you for this long (s). */
@@ -470,6 +488,62 @@ export const tuning = {
     stillTime: 3,
     /** Crowding: this many others within this reach (wu) and one moves on. */
     clusterReach: 400,
+    /** Police ships per station (each guards its own, on patrol round it outside the shield, this far out: wu). */
+    police: 1,
+    patrolGap: 600,
+    /** Pirates: none in the game yet (for testing, on the dev panel). They attack anyone within a screen. */
+    pirates: 0,
+    /** Battles: who hit whom first, remembered this long (s), decides the aggressor; you stay in one until you've left it alone this long (s). */
+    hitMemory: 15,
+    battleCalm: 8,
+    /** Joining a battle: from within this many screens (widths) of a ship in it, timid (0) to brave (1). */
+    joinNear: 0.5,
+    joinFar: 1,
+    /** A bystander joins with this chance × (0.5 + its bravery), on the defender's side with this chance. */
+    joinChance: 0.3,
+    joinDefender: 0.8,
+    /** Police joining: the chance they decide everyone's in the wrong (and take on both sides). */
+    policeBoth: 0.25,
+    /** Police and pirates gang up: every few seconds (this) they look again, counting each of theirs already on a ship as this much nearer (wu). */
+    gangEvery: 1.5,
+    gangPull: 1500,
+    /** Bystanders are erratic: at random times (1.5–5 s) this chance they switch to another of the nearer enemies (and a new way of attacking). */
+    erratic: 0.5,
+    /** Out of a fight: a pause (s, min to max) before going about its business; then this chance at least of making for the nearest station (more if its shield's down). */
+    pauseMin: 1.5,
+    pauseMax: 3.5,
+    stationAfter: 0.6,
+    /** Fleeing, it weaves: jinking every weaveMin–weaveMax s up to this many degrees either side of straight away. */
+    weaveMin: 0.35,
+    weaveMax: 1.1,
+    weaveAngle: 55,
+    /** Shot at (a hit or a near miss) by 2 or more different ships within this many seconds, it evades at once (PROPOSED: 2, from the request). */
+    multiWindow: 2,
+    /**
+     * Pirates' nerve (PROPOSED): below this share of shield + hull, each second this chance (× 1.5 − temperament) it
+     * breaks off and runs; and when its side loses a ship, this chance (× 1.5 − temperament) each pirate on it runs.
+     */
+    pirateBreak: 0.5,
+    /** Police ships' shields: this × the standard (DECIDED, from you: +50%). */
+    policeShield: 1.5,
+    /** Police not having fired for this many s count as free to go after a pirate attacking a colleague (PROPOSED). */
+    policeBusy: 1,
+    pirateBreakRate: 0.5,
+    pirateRout: 0.35,
+    /** Evading: not fired on by more than one ship for this many s, it gets back to it (PROPOSED). */
+    evadeCalm: 1.5,
+    /** Fleeing: this chance it goes for cover behind a rock (not a small one) whose far side is within this reach (wu) and away from the shooter; it leaves cover if the shooter comes this close (wu), and once left alone this long (s), it's done. */
+    coverChance: 0.5,
+    coverReach: 900,
+    coverAbandon: 350,
+    coverCalm: 4,
+    /** Police formations: police within this reach (wu) of each other, not under fire for this long (s), form up this far apart (wu); one further than this from its leader drops out. */
+    formReach: 900,
+    formQuiet: 3,
+    formSpacing: 170,
+    formBreak: 1600,
+    /** The formation's heading swings round no faster than this (°/s) (PROPOSED). */
+    formTurn: 60,
   },
   achievements: {
     /** Old Timer: minutes in one game. */
