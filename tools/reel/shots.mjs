@@ -414,7 +414,16 @@ export const SHOTS = [
         const s = R.g.ship;
         const ships = [miner.p, ...pir, cop.p];
         let t = 0, dir = -1;
-        window.__battle = { log: [] };
+        window.__battle = { log: [], hits: '' };
+        const hit0 = P.hit.bind(P);
+        const tally = {};
+        P.hit = (from, to) => {
+          const nm = (sh) => ['miner', 'pir1', 'pir2', 'cop'][ships.findIndex((q) => q.ship === sh)] ?? (sh === s ? 'you' : '?');
+          const k = nm(from) + '>' + nm(to);
+          tally[k] = (tally[k] ?? 0) + 1;
+          window.__battle.hits = JSON.stringify(tally);
+          return hit0(from, to);
+        };
         let sec = 0;
         window.__ctl = (dt) => {
           t += dt;
@@ -435,13 +444,15 @@ export const SHOTS = [
           sec += dt;
           if (sec >= 1) {
             sec -= 1;
-            window.__battle.log.push(ships.map((q) => (q.ship.alive ? q.role[0] + ':' + q.mode + (P.battleOf(q.ship) ? '' : '-') + ' ' + Math.round(q.ship.hull + q.ship.shield) : 'X')).join(' '));
+            const nm = (sh) => ['miner', 'pir1', 'pir2', 'cop'][ships.findIndex((q) => q.ship === sh)] ?? (sh === s ? 'you' : '?');
+            window.__battle.log.push(ships.map((q, i) => (q.ship.alive ? nm(q.ship) + ':' + q.mode + '[' + (P.battleOf(q.ship)?.sides.get(q.ship) ?? '-') + ']' + (q.threat ? '>' + nm(q.threat) : '') + ' ' + Math.round(q.ship.hull + q.ship.shield) : 'X')).join(' '));
           }
         };
       });
       await pre(0.1);
       await film(12);
       console.log('    battle:\n      ' + (await page.evaluate(() => window.__battle.log.join('\n      '))));
+      console.log('    hits: ' + (await page.evaluate(() => window.__battle.hits)));
     },
   },
   {

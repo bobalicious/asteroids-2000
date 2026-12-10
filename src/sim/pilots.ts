@@ -765,6 +765,11 @@ export class Pilots {
     // (jinking across the fire, or ducking behind a rock), then gets back to it. (Not counting its own side.)
     const bb = this.battleOf(p.ship);
     const ownSide = bb && bb.sides.has(by) && bb.sides.get(by) === bb.sides.get(p.ship);
+    // A stray: another pilot's shot meant for someone else (it's going for another ship), and this one not in a
+    // battle against it. It can make a ship get out of the way, but it doesn't make it part of the fight. (Yours
+    // always count: you're answerable for where your shots go.)
+    const sp = by === g.ship ? null : this.pilotOf(by);
+    const stray = !!sp && (sp.mode === 'attack' || sp.mode === 'evade' || sp.mode === 'escape') && sp.threat !== p.ship && !(bb && bb.sides.has(by));
     if (!ownSide && !(p.role === 'police' && this.pilotOf(by)?.role === 'police')) {
       p.underFireAt = g.time;
       p.firedOn = p.firedOn.filter((f) => g.time - f.at < t().multiWindow && f.by !== by);
@@ -777,12 +782,14 @@ export class Pilots {
           p.reacting = null;
           p.threat = by;
           p.threatAt = g.time;
-          this.engage(by, p.ship);
+          if (!stray) this.engage(by, p.ship);
           this.startEvade(p);
         } else if (p.threat !== by) p.threatAt = g.time;
         return;
       }
     }
+    // Caught by a stray: no reason to fight anyone.
+    if (stray) return;
     // Police never turn on police (the damage still counts: this is only whether it reacts).
     if (p.role === 'police' && this.pilotOf(by)?.role === 'police') return;
     // On the same side in a battle: forgiven.
@@ -1100,7 +1107,9 @@ export class Pilots {
     }
     if (g.time - p.multiFireAt > t().evadeCalm) {
       p.cover = null;
-      this.respond(p, p.threat!);
+      // Out of a fight it was never part of (only strays came its way): a pause, then back to what it was doing.
+      if (!this.battleOf(p.ship)) this.endTrouble(p);
+      else this.respond(p, p.threat!);
       return zeroCmd();
     }
     const d = g.space.delta(this.fireFrom(p), s.pos);
@@ -1272,6 +1281,19 @@ export class Pilots {
   }
 
   /**
+   * Which side the police take in a battle (all of them, together): against the pirates (or invaders) if there are
+   * any in it; otherwise usually the defender's, but sometimes (policeBoth) one of their own, against everyone
+   * (a fight between bystanders, or you and a bystander: everyone's in the wrong).
+   */
+  private policeChoice(b: Battle): number {
+    for (const [s, side] of b.sides) {
+      const r = this.pilotOf(s)?.role;
+      if (r === 'pirate' || r === 'invader') return side === 0 ? 1 : 0;
+    }
+    return Math.random() < t().policeBoth ? b.nextSide++ : 1;
+  }
+
+  /**
    * An enemy in its battle that's attacking another police ship (null if none): the nearest, counting each other
    * police ship already on it as gangPull nearer (so they still gang up on one).
    */
@@ -1388,7 +1410,7 @@ export class Pilots {
         if (![...b.sides.keys()].some((s) => len(g.space.delta(p.ship.pos, s.pos)) < reach)) continue;
         b.considered.add(p);
         let side: number;
-        if (p.role === 'police') side = b.policeSide ??= Math.random() < t().policeBoth ? b.nextSide++ : 1;
+        if (p.role === 'police') side = b.policeSide ??= this.policeChoice(b);
         else if (p.role === 'pirate' || p.role === 'invader') side = 0;
         else if (Math.random() < t().joinChance * (0.5 + p.temperament)) side = Math.random() < t().joinDefender ? 1 : 0;
         else continue;
@@ -1863,7 +1885,8 @@ export class Pilots {
       p.threatAt = g.time;
       p.reacting = null;
       if (p.mode !== 'attack' && p.mode !== 'evade' && p.mode !== 'defensive') this.remember(p);
-      this.engage(by, s);
+      // (Only a fight if they were shooting at it: a stray just sends it on its way.)
+      if (by === g.ship || this.pilotOf(by)?.threat === s) this.engage(by, s);
       this.startEscape(p);
     }
     s.sinceHit = 0;
