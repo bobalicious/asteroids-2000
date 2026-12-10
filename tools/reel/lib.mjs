@@ -1,7 +1,7 @@
 // Highlights reel recorder: harness. Drives the dev build (?reel) in headless Chrome on virtual time,
 // so every frame is captured exactly, however slowly the machine renders.
 import { chromium } from 'playwright-core';
-import { mkdirSync, rmSync } from 'fs';
+import { mkdirSync, rmSync, writeFileSync } from 'fs';
 import { execFileSync } from 'child_process';
 
 export const FPS = 30;
@@ -47,6 +47,7 @@ export async function open(url = 'http://localhost:5173/?reel') {
 export async function preroll(page, seconds) {
   await page.evaluate(
     ([n, sub]) => {
+      window.__audioT = null; // (nothing is heard while skipping ahead)
       for (let i = 0; i < n; i++) window.__tick(1000 / (30 * sub));
     },
     [Math.round(seconds * FPS * SUB), SUB],
@@ -57,10 +58,16 @@ export async function preroll(page, seconds) {
 export async function film(page, dir, seconds, state) {
   const n = Math.round(seconds * FPS);
   for (let i = 0; i < n; i++) {
-    const zoom = await page.evaluate((sub) => {
-      for (let k = 0; k < sub; k++) window.__tick(1000 / (30 * sub));
-      return window.reelRenderer.zoom;
-    }, SUB);
+    const zoom = await page.evaluate(
+      ([sub, frame, fps]) => {
+        for (let k = 0; k < sub; k++) {
+          window.__audioT = (frame + k / sub) / fps; // the sound's clock: this frame's time in the shot
+          window.__tick(1000 / (30 * sub));
+        }
+        return window.reelRenderer.zoom;
+      },
+      [SUB, state.frame, FPS],
+    );
     state.zooms = state.zooms ?? new Set();
     state.zooms.add(Math.round(zoom * 1000) / 1000);
     if (process.env.DRY) state.frame++;
@@ -68,13 +75,54 @@ export async function film(page, dir, seconds, state) {
   }
 }
 
+/** The shot's sound: from now on, every sound is scheduled at its time in the shot's video (see Sfx.startOffline). */
+export async function startAudio(page, maxSeconds = 120) {
+  await page.evaluate((max) => {
+    window.__audioT = null;
+    window.reelSounds.startOffline(max, () => window.__audioT ?? null);
+  }, maxSeconds);
+}
+
+/** Render the shot's sound, `seconds` long, to a WAV file (16-bit stereo, 44.1 kHz). */
+export async function finishAudio(page, seconds, wav) {
+  const b64 = await page.evaluate(async (secs) => {
+    const [l, r] = await window.reelSounds.finishOffline(secs);
+    const pcm = new Int16Array(l.length * 2);
+    for (let i = 0; i < l.length; i++) {
+      pcm[2 * i] = Math.max(-1, Math.min(1, l[i])) * 32767;
+      pcm[2 * i + 1] = Math.max(-1, Math.min(1, r[i])) * 32767;
+    }
+    const bytes = new Uint8Array(pcm.buffer);
+    let s = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(s);
+  }, seconds);
+  const data = Buffer.from(b64, 'base64');
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0);
+  h.writeUInt32LE(36 + data.length, 4);
+  h.write('WAVEfmt ', 8);
+  h.writeUInt32LE(16, 16);
+  h.writeUInt16LE(1, 20); // PCM
+  h.writeUInt16LE(2, 22); // stereo
+  h.writeUInt32LE(44100, 24);
+  h.writeUInt32LE(44100 * 4, 28);
+  h.writeUInt16LE(4, 32);
+  h.writeUInt16LE(16, 34);
+  h.write('data', 36);
+  h.writeUInt32LE(data.length, 40);
+  writeFileSync(wav, Buffer.concat([h, data]));
+}
+
 export function freshDir(dir) {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
 }
 
-export function encode(dir, out) {
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', `${dir}/%05d.jpg`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-preset', 'medium', out]);
+/** Frames (and the shot's sound, if given) to an mp4. */
+export function encode(dir, out, wav) {
+  const audio = wav ? ['-i', wav, '-c:a', 'aac', '-b:a', '192k', '-ar', '44100', '-ac', '2', '-shortest'] : [];
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', `${dir}/%05d.jpg`, ...audio, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-preset', 'medium', out]);
 }
 
 // ---------- page-side helpers (window.R) ----------

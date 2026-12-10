@@ -195,6 +195,8 @@ export class Pilot {
   /** Seconds sat still (not docked, not waiting for a port, not firing): too long and it moves on. Last shot fired (game time). */
   still = 0;
   firedAt = -99;
+  /** When it last fired on you (for the under-attack warning). */
+  firedOnYouAt?: number;
   /** (Police: when next to look for someone attacking a colleague.) */
   coverAt = 0;
 
@@ -697,6 +699,10 @@ export class Pilots {
     g.space.wrap(pos);
     const w = rapid ? tuning.weapons.rapid : tuning.gun;
     g.bullets.push({ pos, vel: add(scale(dir, w.bulletSpeed), s.vel), life: w.bulletLife, damage: w.damage, kind, owner: s });
+    g.sound(rapid ? 'weapon.rapid' : 'weapon.cannon', pos);
+    // Opening fire on you (not since a while): the warning.
+    if (p.threat === g.ship && g.time - (p.firedOnYouAt ?? -99) > 10) g.sound('npc.underAttack');
+    if (p.threat === g.ship) p.firedOnYouAt = g.time;
     p.firedAt = g.time;
     // Firing on someone in a battle: from now on its side shows.
     if (p.threat && (p.mode === 'attack' || p.mode === 'evade' || p.mode === 'escape')) this.battleOf(s)?.fired.add(s);
@@ -1926,6 +1932,7 @@ export class Pilots {
     const s = p.ship;
     s.alive = false;
     this.game.shipExplosion(s, 1, p.role === 'police' ? '#2a70ff' : '#c8d0e0');
+    this.game.sound('boom.ship', s.pos, Math.cbrt(s.mass / 7));
     // A replacement turns up later.
     this.spawnIn = Math.max(this.spawnIn, rand(t().respawnMin, t().respawnMax));
   }

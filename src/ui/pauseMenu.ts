@@ -83,13 +83,17 @@ export class PauseMenu {
         if (k === 'Escape' || k === 'KeyP') this.close();
         else if (k === 'KeyW' || k === 'ArrowUp') this.select((this.sel + this.options.length - 1) % this.options.length);
         else if (k === 'KeyS' || k === 'ArrowDown') this.select((this.sel + 1) % this.options.length);
-        else if (k === 'Enter' || k === 'Space') this.options[this.sel].run();
+        else if (k === 'Enter' || k === 'Space') {
+          this.game.sound('ui.choose');
+          this.options[this.sel].run();
+        }
       },
       true,
     );
   }
 
   private openMenu(): void {
+    this.game.sound('ui.pause');
     this.open = true;
     this.el.hidden = false;
     this.sel = 0;
@@ -98,12 +102,14 @@ export class PauseMenu {
   }
 
   close(): void {
+    this.game.sound('ui.resume');
     this.open = false;
     this.el.hidden = true;
     this.onClose();
   }
 
   private select(i: number): void {
+    if (i !== this.sel) this.game.sound('ui.move');
     this.sel = i;
     this.el.querySelectorAll('.options button').forEach((b, j) => b.classList.toggle('sel', j === i));
   }
@@ -122,7 +128,10 @@ export class PauseMenu {
         const b = document.createElement('button');
         b.textContent = o.label();
         b.addEventListener('mouseenter', () => this.select(i));
-        b.addEventListener('click', () => o.run());
+        b.addEventListener('click', () => {
+          this.game.sound('ui.choose');
+          o.run();
+        });
         list.appendChild(b);
       });
       this.select(this.sel);

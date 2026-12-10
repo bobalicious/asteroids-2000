@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Delta-V sound lab</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root { --cyan: #39f6ff; --pink: #ff6ad5; --gold: #ffd25a; --green: #46ff9a; --dim: #5a7a99; --line: #12345f; --bg: #02060f; --panel: #050d1c; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; background: var(--bg); color: #bfe9ff; font: 13px "Courier New", ui-monospace, monospace; }
+      body { display: flex; flex-direction: column; }
+      button, select, input { font: inherit; color: inherit; }
+      button { background: #0b2547; border: 1px solid #1a4a80; color: #9fe8ff; padding: 3px 9px; cursor: pointer; }
+      button:hover { background: #12345f; color: #fff; }
+      button.hot { border-color: var(--gold); color: var(--gold); }
+      button.on { background: #1a4a80; color: #fff; }
+      select, input[type=number], input[type=text] { background: #061226; border: 1px solid var(--line); padding: 2px 4px; }
+      input[type=number] { width: 70px; }
+      input[type=range] { accent-color: var(--cyan); }
+      header { display: flex; align-items: center; gap: 18px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+      header h1 { margin: 0; font-size: 16px; color: var(--cyan); letter-spacing: 3px; text-shadow: 0 0 8px var(--cyan); }
+      header label { display: flex; align-items: center; gap: 6px; color: var(--dim); }
+      header .save { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+      #status { color: var(--dim); min-width: 120px; text-align: right; }
+      #status.dirty { color: var(--gold); }
+      main { flex: 1; display: grid; grid-template-columns: 290px 360px 1fr; min-height: 0; }
+      main > section { overflow-y: auto; border-right: 1px solid var(--line); padding: 10px; }
+      h2 { margin: 14px 0 6px; font-size: 12px; color: var(--pink); letter-spacing: 2px; text-transform: uppercase; }
+      h2:first-child { margin-top: 0; }
+      #list input { width: 100%; margin-bottom: 6px; }
+      .ev { display: flex; gap: 6px; align-items: baseline; padding: 3px 6px; cursor: pointer; border: 1px solid transparent; }
+      .ev:hover { background: #071a33; }
+      .ev.sel { border-color: var(--cyan); background: #0a2140; }
+      .ev .n { flex: 1; }
+      .ev .c { color: var(--dim); font-size: 11px; }
+      .ev .c.picked { color: var(--green); }
+      .ev .c.none { color: #a05050; }
+      .ev .l { color: var(--gold); font-size: 11px; }
+      .ev.unwired .n { color: #7790aa; font-style: italic; }
+      .meta { color: var(--dim); margin: 4px 0 10px; line-height: 1.5; }
+      .meta b { color: #bfe9ff; font-weight: normal; }
+      .cand { border: 1px solid var(--line); padding: 6px; margin-bottom: 6px; background: #040b18; }
+      .cand.sel { border-color: var(--cyan); }
+      .cand .row { display: flex; gap: 5px; align-items: center; }
+      .cand .row input[type=text] { flex: 1; min-width: 0; }
+      .cand .pick { color: var(--dim); cursor: pointer; font-size: 16px; width: 20px; text-align: center; }
+      .cand .pick.on { color: var(--gold); text-shadow: 0 0 6px var(--gold); }
+      .cand canvas { width: 100%; height: 34px; display: block; margin-top: 5px; background: #01040a; cursor: pointer; }
+      .tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+      #edit .card { border: 1px solid var(--line); padding: 8px; margin-bottom: 8px; background: #040b18; }
+      #edit .card .top { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; color: var(--cyan); }
+      #edit .card .top .sp { flex: 1; }
+      .f { display: grid; grid-template-columns: 92px 1fr 74px; gap: 6px; align-items: center; margin: 2px 0; }
+      .f span { color: var(--dim); }
+      .opt { margin-top: 6px; border-top: 1px dashed #0c2442; padding-top: 4px; }
+      .opt > label { color: var(--pink); display: flex; gap: 6px; align-items: center; cursor: pointer; }
+      .opt.off > :not(label) { display: none; }
+      .help { color: var(--dim); line-height: 1.5; font-size: 12px; }
+      textarea { width: 100%; height: 120px; background: #01040a; color: #9fe8ff; border: 1px solid var(--line); font: 11px ui-monospace, monospace; }
+      .unhooked { color: #ff9a2e; }
+      .hint { color: var(--dim); font-size: 11px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>DELTA-V SOUND LAB</h1>
+      <label>VOLUME <input id="vol" type="range" min="0" max="1" step="0.05" /></label>
+      <label title="The size of the thing: 1 normal, 2 twice as big (a big rock, a heavy hull, a hard knock)">SIZE k <input id="k" type="range" min="0.3" max="3" step="0.1" value="1" /><b id="kv">1.0</b></label>
+      <label title="How far away, as a share of the sound's range (only for sounds out in the world)">DISTANCE <input id="dist" type="range" min="0" max="1" step="0.02" value="0" /><b id="dv">0%</b></label>
+      <label title="How steeply sounds fade with distance (the game uses this too): 1 a straight fade, 3+ drops away fast">FALLOFF <input id="falloff" type="range" min="1" max="6" step="0.1" /><b id="fv"></b></label>
+      <label title="Left or right of you">SIDE <input id="side" type="range" min="-1" max="1" step="0.1" value="0" /></label>
+      <label title="Everything through an arcade cabinet's speaker: boomy, boxy, a little overdriven (the game too)">CABINET <input id="cab" type="checkbox" /></label>
+      <button id="battle" title="8 seconds of a busy fight, with the chosen sounds">▶ BATTLE TEST</button>
+      <div class="save"><span id="status"></span><button id="save" class="hot">SAVE TO GAME</button></div>
+    </header>
+    <main>
+      <section id="list"></section>
+      <section id="cands"></section>
+      <section id="edit"></section>
+    </main>
+    <script type="module" src="/src/lab/soundLab.ts"></script>
+  </body>
+</html>

@@ -7,6 +7,7 @@ import { tuning } from './sim/tuning';
 import { DockMenu } from './ui/dockMenu';
 import { AchievementToasts } from './ui/achievementToast';
 import { PauseMenu } from './ui/pauseMenu';
+import { GameSounds } from './audio/gameSounds';
 
 const STEP = 1 / 120; // fixed simulation timestep
 
@@ -22,13 +23,24 @@ if (reel) Object.assign(ui, { showHelp: false, hideHint: true });
 
 // The dev tuning panel only exists in dev builds (npm run dev); the live game doesn't have it.
 let panel: { toggle(): void; readonly isOpen: boolean } | undefined;
-if (import.meta.env.DEV) import('./ui/devPanel').then(({ DevPanel }) => (panel = new DevPanel(game)));
+if (import.meta.env.DEV)
+  import('./ui/devPanel').then(({ DevPanel }) => {
+    const p = new DevPanel(game);
+    panel = p;
+    // Sound (docs/SOUND.md): the volume, and the sound lab to make and choose the sounds.
+    const f = p.gui.addFolder('Sound').close();
+    f.add(sounds.sfx, 'volume', 0, 1, 0.05).name('Volume');
+    f.add(sounds.sfx, 'cabinet').name('Arcade cabinet');
+    f.add(sounds.sfx, 'falloff', 1, 6, 0.1).name('Distance falloff').onChange((v: number) => sounds.sfx.setFalloff(v));
+    f.add({ lab: () => window.open('./sound-lab.html', 'sound-lab') }, 'lab').name('Open the sound lab');
+  });
 // Dev builds: J opens a window to build any kind of job and take it straight away.
 let jobs: { toggle(): void } | undefined;
 if (import.meta.env.DEV) import('./ui/devJobs').then(({ DevJobs }) => (jobs = new DevJobs(game)));
 
 input.onPress = (a) => {
   if (a === 'help') ui.showHelp = !ui.showHelp;
+  if (a === 'mute') sounds.sfx.setMuted(!sounds.sfx.muted);
   if (a === 'panel') panel?.toggle();
   if (a === 'devJob') jobs?.toggle();
   // Dev shortcuts: only with the dev panel open.
@@ -58,6 +70,7 @@ const pause = new PauseMenu(
   () => canvas.focus(),
 );
 const fade = document.getElementById('fade') as HTMLDivElement;
+const sounds = new GameSounds(game, !!reel);
 
 let last = performance.now();
 let acc = 0;
@@ -74,6 +87,7 @@ function frame(now: number): void {
   ui.devOpen = !!panel?.isOpen;
   game.devView = ui.devOpen;
   renderer.render(game, pause.open ? 0 : dt, ui);
+  sounds.update(pause.open);
   dockMenu.update();
   toasts.update(dt);
   fade.style.opacity = String(game.fade);
@@ -86,5 +100,5 @@ function frame(now: number): void {
 requestAnimationFrame(frame);
 
 // Dev builds only: expose the game for console poking and automated screenshots.
-if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game;
-if (reel) Object.assign(window, { reelUi: ui, reelRenderer: renderer, reelTuning: tuning, reelHulls: HULLS });
+if (import.meta.env.DEV) Object.assign(window, { game, sounds: sounds.sfx });
+if (reel) Object.assign(window, { reelUi: ui, reelRenderer: renderer, reelTuning: tuning, reelHulls: HULLS, reelSounds: sounds.sfx });

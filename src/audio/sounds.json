@@ -1,0 +1,270 @@
+{
+ "achievement": {"pick": 0, "candidates": [
+   {"name":"Low fanfare","def":{"layers":[{"wave":"square","freq":196,"decay":0.6,"vol":0.3,"hold":0.9,"arp":{"steps":[0,4,7,12,7,12],"rate":6},"filter":{"type":"lowpass","f":1600}},{"wave":"triangle","freq":98,"decay":0.6,"vol":0.45,"hold":1,"arp":{"steps":[0,7],"rate":3}},{"wave":"sine","freq":49,"decay":0.6,"vol":0.4,"hold":1}],"drive":0.5,"space":0.35,"vol":0.65}},
+   {"name":"Fanfare","def":{"layers":[{"wave":"square","freq":523,"decay":0.4,"vol":0.2,"hold":0.55,"arp":{"steps":[0,4,7,12,7,12],"rate":9}},{"wave":"triangle","freq":261,"decay":0.5,"vol":0.25,"hold":0.6,"arp":{"steps":[0,7],"rate":4.5}}],"space":0.25}}
+ ]},
+ "blackhole.hum": {"pick": 0, "candidates": [
+   {"name":"Drone","def":{"layers":[{"wave":"sine","freq":45,"decay":0.8,"vol":0.5,"attack":0.8,"vib":{"rate":0.2,"depth":0.6}},{"wave":"rumble","freq":1,"decay":0.8,"vol":0.5,"attack":0.8,"filter":{"type":"lowpass","f":200}},{"wave":"saw","freq":90,"decay":0.8,"vol":0.15,"attack":0.8,"filter":{"type":"lowpass","f":250},"trem":{"rate":0.3,"depth":0.4}}],"release":1}},
+   {"name":"Abyss","def":{"layers":[{"wave":"triangle","freq":55,"decay":0.8,"vol":0.4,"attack":0.8},{"wave":"sine","freq":57,"decay":0.8,"vol":0.4,"attack":0.8},{"wave":"hiss","freq":1,"decay":0.8,"vol":0.2,"attack":0.8,"filter":{"type":"bandpass","f":300,"q":4}}],"release":1}}
+ ]},
+ "boom.fragment": {"pick": 0, "candidates": [
+   {"name":"Crystal crunch","def":{"layers":[{"wave":"sine","freq":140,"decay":0.2,"vol":0.6,"to":60},{"wave":"triangle","freq":1600,"decay":0.25,"vol":0.15,"to":2400,"repeat":{"n":3,"every":0.05,"fade":0.6}},{"wave":"noise","freq":800,"decay":0.2,"vol":0.4,"to":200}],"drive":0.4,"vary":{"pitch":2,"time":0.1,"vol":0.1},"vol":0.6}},
+   {"name":"Shatter","def":{"layers":[{"wave":"triangle","freq":2400,"decay":0.2,"vol":0.2,"to":3200,"repeat":{"n":3,"every":0.04,"fade":0.6}},{"wave":"noise","freq":4000,"decay":0.15,"vol":0.3,"to":1500}],"vary":{"pitch":2}}}
+ ]},
+ "boom.missile": {"pick": 0, "candidates": [
+   {"name":"Big blast","def":{"layers":[{"wave":"sine","freq":70,"decay":1,"vol":1,"to":20},{"wave":"noise","freq":450,"decay":1.2,"vol":0.8,"to":50},{"wave":"rumble","freq":1,"decay":1.6,"vol":0.8,"filter":{"type":"lowpass","f":400,"to":70}},{"wave":"noise","freq":2000,"decay":0.2,"vol":0.3,"to":300}],"drive":0.7,"vary":{"pitch":1.5,"time":0.15,"vol":0.1},"size":{"pitch":0.6,"time":0.7,"vol":0.3},"space":0.55,"vol":0.95}},
+   {"name":"Blast","def":{"layers":[{"wave":"noise","freq":1800,"decay":0.8,"vol":0.8,"to":120},{"wave":"sine","freq":110,"decay":0.5,"vol":0.8,"to":30},{"wave":"rumble","freq":1,"decay":1.1,"vol":0.6,"filter":{"type":"lowpass","f":500}}],"vary":{"pitch":1.5,"time":0.15},"size":{"pitch":0.6,"time":0.6,"vol":0.3},"space":0.5}},
+   {"name":"8-bit blast","def":{"layers":[{"wave":"noise","freq":1000,"decay":0.9,"vol":0.8,"to":80,"crush":4},{"wave":"square","freq":120,"decay":0.3,"vol":0.35,"to":30}],"vary":{"pitch":1.5,"time":0.15},"size":{"pitch":0.6,"time":0.6,"vol":0.3},"space":0.4}}
+ ]},
+ "boom.rock": {"pick": 0, "candidates": [
+   {"name":"Rock boom","def":{"layers":[{"wave":"sine","freq":80,"decay":0.7,"vol":1,"to":22},{"wave":"noise","freq":500,"decay":0.9,"vol":0.8,"to":60},{"wave":"rumble","freq":1,"decay":1.4,"vol":0.8,"filter":{"type":"lowpass","f":400,"to":80}},{"wave":"noise","freq":1800,"decay":0.25,"vol":0.3,"at":0.02,"to":300}],"drive":0.6,"vary":{"pitch":2,"time":0.2,"vol":0.15},"size":{"pitch":0.6,"time":0.6,"vol":0.35},"space":0.4,"vol":0.85}},
+   {"name":"Arcade explosion","def":{"layers":[{"wave":"noise","freq":260,"decay":1,"vol":1,"to":40,"crush":5},{"wave":"sine","freq":60,"decay":0.6,"vol":0.8,"to":25}],"drive":0.7,"vary":{"pitch":2,"time":0.2,"vol":0.15},"size":{"pitch":0.6,"time":0.6,"vol":0.35},"space":0.3,"vol":0.85}},
+   {"name":"Crunch","def":{"layers":[{"wave":"noise","freq":2200,"decay":0.5,"vol":0.7,"to":200},{"wave":"rumble","freq":1,"decay":0.7,"vol":0.6,"filter":{"type":"lowpass","f":400}},{"wave":"sine","freq":80,"decay":0.25,"vol":0.5,"to":30}],"vary":{"pitch":2,"time":0.2,"vol":0.15},"size":{"pitch":0.8,"time":0.7,"vol":0.4},"space":0.3}},
+   {"name":"8-bit pop","def":{"layers":[{"wave":"noise","freq":1200,"decay":0.4,"vol":0.7,"to":100,"crush":4},{"wave":"square","freq":160,"decay":0.2,"vol":0.3,"to":40}],"vary":{"pitch":2,"time":0.2,"vol":0.15},"size":{"pitch":0.8,"time":0.7,"vol":0.4},"space":0.2}},
+   {"name":"Gravel","def":{"layers":[{"wave":"hiss","freq":1,"decay":0.6,"vol":0.5,"filter":{"type":"bandpass","f":1200,"to":300,"q":1.5}},{"wave":"noise","freq":800,"decay":0.35,"vol":0.5,"to":150,"trem":{"rate":30,"depth":0.6,"shape":"square"}},{"wave":"rumble","freq":1,"decay":0.9,"vol":0.5,"filter":{"type":"lowpass","f":300}}],"vary":{"pitch":2,"time":0.2,"vol":0.15},"size":{"pitch":0.8,"time":0.7,"vol":0.4},"space":0.3}}
+ ]},
+ "boom.ship": {"pick": 0, "candidates": [
+   {"name":"Big boom","def":{"layers":[{"wave":"sine","freq":60,"decay":1.6,"vol":1,"to":18,"attack":0.005},{"wave":"rumble","freq":1,"decay":2.5,"vol":1,"filter":{"type":"lowpass","f":500,"to":60}},{"wave":"noise","freq":400,"decay":1.8,"vol":0.8,"to":40},{"wave":"noise","freq":1500,"decay":0.5,"vol":0.35,"at":0.03,"to":200},{"wave":"hiss","freq":1,"decay":1.5,"vol":0.2,"at":0.3,"filter":{"type":"bandpass","f":1500,"to":400},"trem":{"rate":22,"depth":0.8,"shape":"square"}}],"drive":0.7,"vary":{"pitch":1,"time":0.15,"vol":0.1},"size":{"pitch":0.6,"time":0.7,"vol":0.3},"space":0.6,"vol":1}},
+   {"name":"Arcade big bang","def":{"layers":[{"wave":"noise","freq":200,"decay":2,"vol":1,"to":30,"crush":4},{"wave":"sine","freq":50,"decay":1.2,"vol":1,"to":20},{"wave":"noise","freq":300,"decay":1.2,"vol":0.6,"at":0.35,"to":40,"crush":4}],"drive":0.8,"vary":{"pitch":1,"time":0.15,"vol":0.1},"size":{"pitch":0.6,"time":0.7,"vol":0.3},"space":0.5,"vol":1}},
+   {"name":"Whoomp","def":{"layers":[{"wave":"sine","freq":120,"decay":0.9,"vol":0.9,"to":28,"attack":0.01},{"wave":"rumble","freq":1,"decay":1.6,"vol":0.8,"filter":{"type":"lowpass","f":600,"to":100}},{"wave":"noise","freq":2500,"decay":1,"vol":0.6,"to":150},{"wave":"hiss","freq":1,"decay":1.2,"vol":0.25,"at":0.05,"filter":{"type":"bandpass","f":3000,"to":500},"trem":{"rate":25,"depth":0.7,"shape":"square"}}],"vary":{"pitch":1,"time":0.15},"size":{"pitch":0.7,"time":0.8,"vol":0.3},"space":0.5}},
+   {"name":"Big 8-bit","def":{"layers":[{"wave":"noise","freq":900,"decay":1.3,"vol":0.8,"to":60,"crush":5},{"wave":"square","freq":110,"decay":0.5,"vol":0.4,"to":30},{"wave":"noise","freq":600,"decay":0.8,"vol":0.4,"at":0.25,"to":80}],"vary":{"pitch":1,"time":0.15},"size":{"pitch":0.7,"time":0.8,"vol":0.3},"space":0.4}},
+   {"name":"Deep boom and debris","def":{"layers":[{"wave":"sine","freq":70,"decay":1.4,"vol":1,"to":25},{"wave":"noise","freq":400,"decay":1.5,"vol":0.5,"to":60},{"wave":"pulse","freq":900,"decay":0.06,"vol":0.15,"at":0.1,"to":300,"duty":0.1,"repeat":{"n":5,"every":0.09,"fade":0.7}}],"vary":{"pitch":1,"time":0.15},"size":{"pitch":0.7,"time":0.8,"vol":0.3},"space":0.6}}
+ ]},
+ "bump": {"pick": 0, "candidates": [
+   {"name":"Heavy thud","def":{"layers":[{"wave":"sine","freq":55,"decay":0.45,"vol":1,"to":20},{"wave":"rumble","freq":1,"decay":0.5,"vol":0.8,"filter":{"type":"lowpass","f":200}},{"wave":"noise","freq":250,"decay":0.3,"vol":0.6,"to":60,"filter":{"type":"lowpass","f":700}}],"drive":0.6,"vary":{"pitch":2,"time":0.15,"vol":0.15},"size":{"vol":0.5,"pitch":0.2,"time":0.3},"vol":0.9}},
+   {"name":"Thud","def":{"layers":[{"wave":"sine","freq":100,"decay":0.15,"vol":0.7,"to":50},{"wave":"noise","freq":800,"decay":0.1,"vol":0.4,"to":200}],"vary":{"pitch":2,"vol":0.15},"size":{"vol":0.5,"pitch":0.2}}},
+   {"name":"Clonk","def":{"layers":[{"wave":"triangle","freq":180,"decay":0.2,"vol":0.6,"to":90},{"wave":"noise","freq":2000,"decay":0.08,"vol":0.3,"to":400}],"vary":{"pitch":2,"vol":0.15},"size":{"vol":0.5,"pitch":0.2}}}
+ ]},
+ "cargo.hit": {"pick": 0, "candidates": [
+   {"name":"Cargo knock","def":{"layers":[{"wave":"sine","freq":100,"decay":0.2,"vol":0.8,"to":45},{"wave":"noise","freq":700,"decay":0.15,"vol":0.4,"to":200,"crush":6}],"drive":0.5,"vary":{"pitch":2,"vol":0.1},"vol":0.6}}
+ ]},
+ "cargo.lost": {"pick": 0, "candidates": [
+   {"name":"Break-up","def":{"layers":[{"wave":"noise","freq":350,"decay":0.7,"vol":0.7,"to":60},{"wave":"sine","freq":90,"decay":0.4,"vol":0.7,"to":30}],"drive":0.5,"vary":{"pitch":1.5,"time":0.1,"vol":0.1},"space":0.3,"vol":0.7}}
+ ]},
+ "dock.capture": {"pick": 0, "candidates": [
+   {"name":"Lock-on","def":{"layers":[{"wave":"triangle","freq":440,"decay":0.2,"vol":0.2,"hold":0.15,"arp":{"steps":[0,12],"rate":16}},{"wave":"sine","freq":60,"decay":0.6,"vol":0.3,"attack":0.2}],"space":0.3}}
+ ]},
+ "dock.clamp": {"pick": 2, "candidates": [
+   {"name":"Heavy clamp","def":{"layers":[{"wave":"sine","freq":70,"decay":0.35,"vol":1,"to":35},{"wave":"noise","freq":600,"decay":0.15,"vol":0.5,"to":150,"crush":6},{"wave":"square","freq":110,"decay":0.2,"vol":0.2,"at":0.15,"filter":{"type":"lowpass","f":700}}],"drive":0.5,"space":0.35,"vol":0.7}},
+   {"name":"Clamp","def":{"layers":[{"wave":"sine","freq":90,"decay":0.25,"vol":0.6,"to":45},{"wave":"noise","freq":2000,"decay":0.12,"vol":0.4,"to":300,"crush":6},{"wave":"square","freq":220,"decay":0.15,"vol":0.12,"at":0.12}],"space":0.3}},
+   {"name":"Hiss and clunk","def":{"layers":[{"wave":"hiss","freq":1,"decay":3.07,"vol":0.22,"attack":0.02,"filter":{"type":"bandpass","f":2000},"hold":0.28},{"wave":"hiss","freq":1,"decay":0.275,"vol":0.24,"attack":0.02,"filter":{"type":"bandpass","f":470},"hold":0.125},{"wave":"sine","freq":120,"decay":0.2,"vol":0.6,"at":0.3,"to":55}],"space":0.3}}
+ ]},
+ "dock.undock": {"pick": 0, "candidates": [
+   {"name":"Release","def":{"layers":[{"wave":"hiss","freq":1,"decay":0.5,"vol":0.25,"filter":{"type":"bandpass","f":1500}},{"wave":"sine","freq":70,"decay":0.3,"vol":0.4,"to":110}],"space":0.3}}
+ ]},
+ "grapple.off": {"pick": 0, "candidates": [
+   {"name":"Release","def":{"layers":[{"wave":"sine","freq":60,"decay":0.25,"vol":0.7,"to":90},{"wave":"hiss","freq":1,"decay":0.3,"vol":0.25,"filter":{"type":"bandpass","f":800}}],"drive":0.4,"vol":0.6}}
+ ]},
+ "grapple.on": {"pick": 0, "candidates": [
+   {"name":"Heavy clunk","def":{"layers":[{"wave":"sine","freq":80,"decay":0.25,"vol":1,"to":40},{"wave":"noise","freq":600,"decay":0.1,"vol":0.4,"to":150},{"wave":"square","freq":110,"decay":0.15,"vol":0.2,"at":0.08,"filter":{"type":"lowpass","f":700}}],"drive":0.5,"vol":0.7}},
+   {"name":"Clunk","def":{"layers":[{"wave":"sine","freq":140,"decay":0.15,"vol":0.5,"to":70},{"wave":"square","freq":1200,"decay":0.05,"vol":0.12,"at":0.06}]}}
+ ]},
+ "hit.hull": {"pick": 0, "candidates": [
+   {"name":"Hull crunch","def":{"layers":[{"wave":"sine","freq":75,"decay":0.4,"vol":1,"to":28},{"wave":"noise","freq":500,"decay":0.45,"vol":0.7,"to":70,"crush":6},{"wave":"square","freq":110,"decay":0.25,"vol":0.3,"to":40,"filter":{"type":"lowpass","f":800}}],"drive":0.7,"vary":{"pitch":1.5,"time":0.15,"vol":0.1},"size":{"vol":0.3,"time":0.3},"space":0.2,"vol":0.8}},
+   {"name":"Crunch","def":{"layers":[{"wave":"noise","freq":1500,"decay":0.3,"vol":0.6,"to":250,"crush":5},{"wave":"sine","freq":110,"decay":0.2,"vol":0.7,"to":45}],"vary":{"pitch":1.5,"time":0.15},"size":{"vol":0.3,"time":0.3},"space":0.2}},
+   {"name":"Metal thud","def":{"layers":[{"wave":"square","freq":140,"decay":0.25,"vol":0.5,"to":70,"filter":{"type":"lowpass","f":1200}},{"wave":"noise","freq":600,"decay":0.3,"vol":0.4,"to":200},{"wave":"triangle","freq":900,"decay":0.3,"vol":0.12,"at":0.02,"vib":{"rate":7,"depth":0.3}}],"vary":{"pitch":1.5,"time":0.15},"size":{"vol":0.3,"time":0.3}}}
+ ]},
+ "hit.rock": {"pick": 0, "candidates": [
+   {"name":"Clonk","def":{"layers":[{"wave":"sine","freq":160,"decay":0.1,"vol":0.6,"to":60},{"wave":"noise","freq":1000,"decay":0.08,"vol":0.4,"to":250}],"drive":0.5,"vary":{"pitch":3,"time":0.15,"vol":0.2},"vol":0.5}},
+   {"name":"Tink","def":{"layers":[{"wave":"triangle","freq":1800,"decay":0.06,"vol":0.3,"to":1400},{"wave":"noise","freq":5000,"decay":0.03,"vol":0.2}],"vary":{"pitch":3,"vol":0.2}}},
+   {"name":"Chip","def":{"layers":[{"wave":"noise","freq":3000,"decay":0.05,"vol":0.35,"to":1500,"crush":6},{"wave":"square","freq":500,"decay":0.04,"vol":0.15,"to":300}],"vary":{"pitch":3,"vol":0.2}}}
+ ]},
+ "hit.shield": {"pick": 0, "candidates": [
+   {"name":"Sizzle crackle","def":{"layers":[{"wave":"noise","freq":9000,"decay":0.875,"vol":0.5,"to":3000,"filter":{"type":"bandpass","f":3500,"q":1.5},"trem":{"rate":37,"depth":0.9,"shape":"square"}},{"wave":"noise","freq":5000,"decay":1.25,"vol":0.25,"at":0.05,"trem":{"rate":23,"depth":1,"shape":"square"}},{"wave":"saw","freq":60,"decay":0.75,"vol":0.35,"vib":{"rate":55,"depth":4,"shape":"square"},"filter":{"type":"lowpass","f":2500}},{"wave":"sine","freq":90,"decay":0.2,"vol":0.5,"to":45},{"wave":"hiss","freq":1,"at":0.1,"decay":1.6,"vol":0.25,"filter":{"type":"bandpass","f":3000,"to":500,"q":1.3},"trem":{"rate":21,"depth":0.85,"shape":"square"}}],"drive":0.6,"vary":{"pitch":2,"time":0.2,"vol":0.1},"size":{"vol":0.3,"time":0.4},"vol":0.7}},
+   {"name":"Arc zap","def":{"layers":[{"wave":"saw","freq":180,"decay":0.625,"vol":0.35,"to":90,"vib":{"rate":70,"depth":7,"shape":"square"},"filter":{"type":"bandpass","f":2200,"q":2}},{"wave":"hiss","freq":1,"decay":1,"vol":0.35,"filter":{"type":"highpass","f":3000},"trem":{"rate":29,"depth":0.9,"shape":"square"}},{"wave":"sine","freq":80,"decay":0.2,"vol":0.5,"to":40},{"wave":"hiss","freq":1,"at":0.1,"decay":1.6,"vol":0.25,"filter":{"type":"bandpass","f":3000,"to":500,"q":1.3},"trem":{"rate":21,"depth":0.85,"shape":"square"}}],"drive":0.5,"vary":{"pitch":2,"time":0.2,"vol":0.1},"size":{"vol":0.3,"time":0.4},"vol":0.7}},
+   {"name":"Shield thump","def":{"layers":[{"wave":"sine","freq":90,"decay":0.3,"vol":0.8,"to":40},{"wave":"saw","freq":160,"decay":0.35,"vol":0.35,"to":80,"filter":{"type":"lowpass","f":900},"trem":{"rate":30,"depth":0.6,"shape":"square"}},{"wave":"rumble","freq":1,"decay":0.3,"vol":0.4,"filter":{"type":"lowpass","f":400}}],"drive":0.5,"vary":{"pitch":1,"time":0.15,"vol":0.1},"size":{"vol":0.3,"time":0.3},"vol":0.7}},
+   {"name":"Fizz","def":{"layers":[{"wave":"saw","freq":400,"decay":0.25,"vol":0.45,"to":1200,"filter":{"type":"bandpass","f":1500,"to":3000,"q":3}},{"wave":"hiss","freq":1,"decay":0.2,"vol":0.3,"filter":{"type":"highpass","f":2500},"trem":{"rate":40,"depth":0.7,"shape":"square"}}],"vary":{"pitch":1,"time":0.15},"size":{"vol":0.3,"time":0.3}}},
+   {"name":"Electric","def":{"layers":[{"wave":"square","freq":180,"decay":0.3,"vol":0.3,"to":90,"vib":{"rate":60,"depth":3,"shape":"square"}},{"wave":"hiss","freq":1,"decay":0.25,"vol":0.3,"filter":{"type":"bandpass","f":3000}}],"vary":{"pitch":1,"time":0.15},"size":{"vol":0.3,"time":0.3}}}
+ ]},
+ "hit.shieldDown": {"pick": 0, "candidates": [
+   {"name":"Short circuit","def":{"layers":[{"wave":"saw","freq":400,"decay":1,"vol":0.35,"to":40,"vib":{"rate":45,"depth":5,"shape":"square"},"filter":{"type":"lowpass","f":3000,"to":200}},{"wave":"hiss","freq":1,"decay":1,"vol":0.35,"filter":{"type":"bandpass","f":3000,"to":800},"trem":{"rate":25,"depth":0.9,"shape":"square"}},{"wave":"noise","freq":6000,"decay":0.6,"vol":0.3,"to":400,"trem":{"rate":13,"depth":1,"shape":"square"}},{"wave":"sine","freq":70,"decay":0.5,"vol":0.6,"to":25}],"drive":0.6,"space":0.3,"vol":0.8}},
+   {"name":"Power down","def":{"layers":[{"wave":"saw","freq":900,"decay":0.9,"vol":0.45,"to":60,"filter":{"type":"lowpass","f":3000,"to":200}},{"wave":"square","freq":450,"decay":0.9,"vol":0.15,"to":30,"crush":8}]}}
+ ]},
+ "hit.shieldUp": {"pick": 0, "candidates": [
+   {"name":"Charge-up hum","def":{"layers":[{"wave":"saw","freq":50,"decay":0.8,"vol":0.25,"to":120,"vib":{"rate":60,"depth":2,"shape":"square"},"filter":{"type":"lowpass","f":400,"to":2500}},{"wave":"hiss","freq":1,"decay":0.4,"vol":0.15,"attack":0.3,"filter":{"type":"bandpass","f":4000},"trem":{"rate":30,"depth":0.8,"shape":"square"}}],"drive":0.4,"vol":0.5}},
+   {"name":"Power up","def":{"layers":[{"wave":"triangle","freq":200,"decay":0.5,"vol":0.25,"to":800},{"wave":"sine","freq":400,"decay":0.3,"vol":0.15,"at":0.3,"to":1600}]}}
+ ]},
+ "hit.ship": {"pick": 0, "candidates": [
+   {"name":"Shield crackle","def":{"layers":[{"wave":"noise","freq":8000,"decay":0.15,"vol":0.4,"to":3000,"filter":{"type":"bandpass","f":3500,"q":1.5},"trem":{"rate":41,"depth":0.9,"shape":"square"}},{"wave":"saw","freq":70,"decay":0.12,"vol":0.25,"vib":{"rate":60,"depth":4,"shape":"square"},"filter":{"type":"lowpass","f":2000}},{"wave":"sine","freq":110,"decay":0.1,"vol":0.5,"to":50}],"drive":0.6,"vary":{"pitch":2.5,"time":0.2,"vol":0.2},"vol":0.5}},
+   {"name":"Armour hit","def":{"layers":[{"wave":"square","freq":130,"decay":0.12,"vol":0.4,"to":60,"filter":{"type":"lowpass","f":1500}},{"wave":"sine","freq":100,"decay":0.12,"vol":0.6,"to":45},{"wave":"noise","freq":1500,"decay":0.08,"vol":0.35,"to":300}],"drive":0.6,"vary":{"pitch":2,"time":0.15,"vol":0.2},"vol":0.5}},
+   {"name":"Shield zap","def":{"layers":[{"wave":"saw","freq":900,"decay":0.08,"vol":0.3,"to":1600,"filter":{"type":"bandpass","f":2000,"q":2}},{"wave":"hiss","freq":1,"decay":0.05,"vol":0.2,"filter":{"type":"highpass","f":4000}}],"vary":{"pitch":2,"vol":0.2}}},
+   {"name":"Clang","def":{"layers":[{"wave":"square","freq":620,"decay":0.12,"vol":0.25,"vib":{"rate":40,"depth":0.5}},{"wave":"noise","freq":4000,"decay":0.04,"vol":0.2}],"vary":{"pitch":2,"vol":0.2}}}
+ ]},
+ "job.bonus": {"pick": 0, "candidates": [
+   {"name":"Bonus","def":{"layers":[{"wave":"square","freq":220,"decay":0.4,"vol":0.3,"hold":0.5,"arp":{"steps":[0,4,7,11,12],"rate":9},"filter":{"type":"lowpass","f":1500}},{"wave":"sine","freq":110,"decay":0.5,"vol":0.5,"hold":0.5}],"drive":0.4,"space":0.3,"vol":0.6}}
+ ]},
+ "job.failed": {"pick": 0, "candidates": [
+   {"name":"Low wah-wah","def":{"layers":[{"wave":"square","freq":147,"decay":0.4,"vol":0.35,"hold":0.7,"arp":{"steps":[0,-1,-3],"rate":3},"filter":{"type":"lowpass","f":900},"vib":{"rate":5,"depth":0.3}},{"wave":"sine","freq":73,"decay":0.4,"vol":0.5,"hold":0.7,"arp":{"steps":[0,-1,-3],"rate":3}}],"drive":0.5,"vol":0.6}},
+   {"name":"Wah-wah","def":{"layers":[{"wave":"square","freq":330,"decay":0.35,"vol":0.2,"hold":0.3,"to":220,"arp":{"steps":[0,-1,-2],"rate":4},"vib":{"rate":6,"depth":0.3}}]}}
+ ]},
+ "job.stop": {"pick": 0, "candidates": [
+   {"name":"Drop","def":{"layers":[{"wave":"square","freq":147,"decay":0.3,"vol":0.35,"hold":0.15,"arp":{"steps":[0,5],"rate":8},"filter":{"type":"lowpass","f":1000}},{"wave":"sine","freq":73,"decay":0.3,"vol":0.5}],"drive":0.4,"vol":0.6}}
+ ]},
+ "job.taken": {"pick": 0, "candidates": [
+   {"name":"Low accept","def":{"layers":[{"wave":"square","freq":165,"decay":0.25,"vol":0.35,"hold":0.12,"arp":{"steps":[0,7],"rate":9},"filter":{"type":"lowpass","f":1200}},{"wave":"sine","freq":82,"decay":0.3,"vol":0.5}],"drive":0.5,"vol":0.6}},
+   {"name":"Accept","def":{"layers":[{"wave":"square","freq":660,"decay":0.15,"vol":0.18,"hold":0.08,"arp":{"steps":[0,7,12],"rate":24}}]}}
+ ]},
+ "knock": {"pick": 0, "candidates": [
+   {"name":"Rock knock","def":{"layers":[{"wave":"sine","freq":90,"decay":0.2,"vol":0.8,"to":40},{"wave":"noise","freq":500,"decay":0.15,"vol":0.5,"to":120}],"drive":0.4,"vary":{"pitch":3,"time":0.2,"vol":0.2},"size":{"vol":0.5,"pitch":0.2,"time":0.3},"vol":0.55}},
+   {"name":"Thock","def":{"layers":[{"wave":"sine","freq":140,"decay":0.12,"vol":0.5,"to":70},{"wave":"noise","freq":1200,"decay":0.07,"vol":0.3,"to":300}],"vary":{"pitch":3,"vol":0.2},"size":{"vol":0.5,"pitch":0.2}}}
+ ]},
+ "money.mineral": {"pick": 0, "candidates": [
+   {"name":"Low chime","def":{"layers":[{"wave":"triangle","freq":330,"decay":0.35,"vol":0.4,"hold":0.08,"arp":{"steps":[0,7],"rate":10}},{"wave":"sine","freq":165,"decay":0.3,"vol":0.5}],"drive":0.4,"size":{"pitch":-0.4},"space":0.3,"vol":0.6}},
+   {"name":"Coin","def":{"layers":[{"wave":"square","freq":988,"decay":0.25,"vol":0.25,"hold":0.1,"arp":{"steps":[0,5],"rate":12}}],"size":{"pitch":-0.4}}},
+   {"name":"Sparkle","def":{"layers":[{"wave":"triangle","freq":1320,"decay":0.2,"vol":0.3,"hold":0.1,"arp":{"steps":[0,4,7,12],"rate":30}}],"size":{"pitch":-0.4},"echo":{"time":0.08,"feedback":0.35,"mix":0.35}}},
+   {"name":"Chime","def":{"layers":[{"wave":"sine","freq":1568,"decay":0.6,"vol":0.35},{"wave":"sine","freq":2349,"decay":0.5,"vol":0.2,"at":0.06}],"size":{"pitch":-0.4},"space":0.3}}
+ ]},
+ "money.paid": {"pick": 0, "candidates": [
+   {"name":"Deep payout","def":{"layers":[{"wave":"square","freq":196,"decay":0.6,"vol":0.35,"hold":0.5,"arp":{"steps":[0,4,7,12],"rate":7},"filter":{"type":"lowpass","f":1500}},{"wave":"sine","freq":98,"decay":0.7,"vol":0.6,"hold":0.5},{"wave":"noise","freq":2000,"decay":0.1,"vol":0.2,"to":500}],"drive":0.5,"space":0.4,"vol":0.7}},
+   {"name":"Cash fanfare","def":{"layers":[{"wave":"square","freq":523,"decay":0.3,"vol":0.22,"hold":0.35,"arp":{"steps":[0,4,7,12],"rate":10}},{"wave":"triangle","freq":1046,"decay":0.5,"vol":0.25,"at":0.4,"hold":0.1}],"echo":{"time":0.12,"feedback":0.3,"mix":0.3}}},
+   {"name":"Ka-ching","def":{"layers":[{"wave":"noise","freq":6000,"decay":0.05,"vol":0.3},{"wave":"pulse","freq":1568,"decay":0.4,"vol":0.2,"at":0.05,"duty":0.25},{"wave":"pulse","freq":2093,"decay":0.6,"vol":0.2,"at":0.12,"duty":0.25}],"space":0.3}},
+   {"name":"Level up","def":{"layers":[{"wave":"square","freq":392,"decay":0.4,"vol":0.2,"hold":0.4,"arp":{"steps":[0,4,7,12,16,19,24],"rate":16}},{"wave":"triangle","freq":196,"decay":0.7,"vol":0.25,"hold":0.3,"arp":{"steps":[0,7,12],"rate":5}}]}}
+ ]},
+ "npc.siren": {"pick": 1, "candidates": [
+   {"name":"Wail","def":{"layers":[{"wave":"saw","freq":700,"decay":0.3,"vol":0.25,"attack":0.2,"vib":{"rate":0.8,"depth":5},"filter":{"type":"lowpass","f":2500}}],"vol":0.338,"release":0.6}},
+   {"name":"Nee-naw","def":{"layers":[{"wave":"square","freq":660,"decay":0.3,"vol":0.2,"attack":0.1,"vib":{"rate":1.4,"depth":4,"shape":"square"},"filter":{"type":"lowpass","f":2200}}],"vol":0.338,"release":0.6}},
+   {"name":"Yelp","def":{"layers":[{"wave":"pulse","freq":900,"decay":0.3,"vol":0.18,"attack":0.1,"duty":0.25,"vib":{"rate":5,"depth":6,"shape":"sawtooth"},"filter":{"type":"lowpass","f":3000}}],"vol":0.338,"release":0.6}}
+ ]},
+ "npc.underAttack": {"pick": 0, "candidates": [
+   {"name":"Alert","def":{"layers":[{"wave":"pulse","freq":1000,"decay":0.08,"vol":0.15,"duty":0.25,"repeat":{"n":3,"every":0.1}}]}}
+ ]},
+ "rift.jump": {"pick": 0, "candidates": [
+   {"name":"Zap-jump","def":{"layers":[{"wave":"saw","freq":200,"decay":0.4,"vol":0.3,"to":2400,"filter":{"type":"bandpass","f":1500,"q":2}},{"wave":"noise","freq":6000,"decay":0.3,"vol":0.3,"to":800}],"echo":{"time":0.09,"feedback":0.4,"mix":0.4}}}
+ ]},
+ "scrape": {"pick": 0, "candidates": [
+   {"name":"Heavy grind","def":{"layers":[{"wave":"noise","freq":220,"decay":0.15,"vol":0.7,"attack":0.05,"filter":{"type":"bandpass","f":500,"q":1.5},"trem":{"rate":18,"depth":0.5,"shape":"square"}},{"wave":"rumble","freq":1,"decay":0.15,"vol":0.7,"attack":0.05,"filter":{"type":"lowpass","f":250}},{"wave":"saw","freq":55,"decay":0.15,"vol":0.2,"attack":0.05,"filter":{"type":"lowpass","f":300},"vib":{"rate":7,"depth":0.5}}],"drive":0.6,"vol":0.55,"release":0.25}},
+   {"name":"Grind","def":{"layers":[{"wave":"noise","freq":900,"decay":0.15,"vol":0.5,"attack":0.05,"filter":{"type":"bandpass","f":1200,"q":2},"trem":{"rate":23,"depth":0.6,"shape":"square"}},{"wave":"rumble","freq":1,"decay":0.15,"vol":0.4,"attack":0.05,"filter":{"type":"lowpass","f":500}}],"release":0.25}},
+   {"name":"Screech","def":{"layers":[{"wave":"saw","freq":210,"decay":0.15,"vol":0.25,"attack":0.05,"vib":{"rate":13,"depth":0.6},"filter":{"type":"bandpass","f":1800,"q":4}},{"wave":"hiss","freq":1,"decay":0.15,"vol":0.3,"attack":0.05,"filter":{"type":"bandpass","f":2500,"q":2}}],"release":0.25}}
+ ]},
+ "shield.pass": {"pick": 0, "candidates": [
+   {"name":"Through the field","def":{"layers":[{"wave":"hiss","freq":1,"decay":0.7,"vol":0.25,"attack":0.1,"filter":{"type":"bandpass","f":2500,"to":5000,"q":2},"trem":{"rate":27,"depth":0.7,"shape":"square"}},{"wave":"saw","freq":60,"decay":0.6,"vol":0.15,"attack":0.1,"vib":{"rate":50,"depth":2,"shape":"triangle"},"filter":{"type":"lowpass","f":1500},"crush":2,"arp":{"steps":[0,4,7,12],"rate":10.5},"repeat":{"n":2,"every":0.105,"fade":0.64}}],"drive":0.4,"space":0.4,"vol":0.5}},
+   {"name":"Shimmer","def":{"layers":[{"wave":"triangle","freq":800,"decay":0.6,"vol":0.12,"attack":0.1,"to":1600,"vib":{"rate":12,"depth":1}},{"wave":"hiss","freq":1,"decay":0.5,"vol":0.1,"attack":0.1,"filter":{"type":"bandpass","f":3000,"to":6000,"q":3}}],"space":0.4}}
+ ]},
+ "shield.station": {"pick": 0, "candidates": [
+   {"name":"Station shield crackle","def":{"layers":[{"wave":"hiss","freq":1,"decay":1.54,"vol":0.45,"filter":{"type":"bandpass","f":3000,"to":1500,"q":1.2},"trem":{"rate":31,"depth":0.9,"shape":"square"}},{"wave":"noise","freq":7000,"decay":1.1,"vol":0.3,"at":0.03,"to":2500,"trem":{"rate":19,"depth":1,"shape":"square"}},{"wave":"saw","freq":50,"decay":1.32,"vol":0.3,"vib":{"rate":60,"depth":3,"shape":"square"},"filter":{"type":"lowpass","f":1800}},{"wave":"sine","freq":120,"decay":0.4,"vol":0.4,"to":60},{"wave":"hiss","freq":1,"at":0.1,"decay":2,"vol":0.3,"filter":{"type":"bandpass","f":3000,"to":500,"q":1.3},"trem":{"rate":21,"depth":0.85,"shape":"square"}}],"drive":0.6,"vary":{"pitch":2,"time":0.2,"vol":0.1},"size":{"vol":0.4,"time":0.3},"space":0.5,"vol":0.7}},
+   {"name":"Shield boom","def":{"layers":[{"wave":"sine","freq":120,"decay":0.6,"vol":0.7,"to":55,"vib":{"rate":14,"depth":1}},{"wave":"triangle","freq":240,"decay":0.4,"vol":0.25,"to":160},{"wave":"rumble","freq":1,"decay":0.6,"vol":0.4,"filter":{"type":"lowpass","f":300}}],"drive":0.3,"vary":{"pitch":1.5,"time":0.1,"vol":0.1},"size":{"vol":0.4},"space":0.5,"vol":0.7}},
+   {"name":"Bwong","def":{"layers":[{"wave":"sine","freq":300,"decay":0.5,"vol":0.35,"to":180,"vib":{"rate":18,"depth":1}},{"wave":"triangle","freq":600,"decay":0.3,"vol":0.12,"to":900}],"vary":{"pitch":1.5},"size":{"vol":0.4},"space":0.4}}
+ ]},
+ "ship.destroyed": {"pick": 0, "candidates": [
+   {"name":"Huge boom","def":{"layers":[{"wave":"sine","freq":55,"decay":2,"vol":1,"to":16,"attack":0.005},{"wave":"rumble","freq":1,"decay":3,"vol":1,"filter":{"type":"lowpass","f":600,"to":50}},{"wave":"noise","freq":350,"decay":2.2,"vol":0.9,"to":35},{"wave":"noise","freq":1500,"decay":0.6,"vol":0.4,"at":0.03,"to":200},{"wave":"hiss","freq":1,"decay":2,"vol":0.25,"at":0.3,"filter":{"type":"bandpass","f":1500,"to":300},"trem":{"rate":20,"depth":0.8,"shape":"square"}}],"drive":0.8,"space":0.7,"vol":1}},
+   {"name":"Whoomp (close)","def":{"layers":[{"wave":"sine","freq":110,"decay":1.2,"vol":1,"to":25,"attack":0.01},{"wave":"rumble","freq":1,"decay":2,"vol":0.9,"filter":{"type":"lowpass","f":800,"to":80}},{"wave":"noise","freq":2500,"decay":1.3,"vol":0.7,"to":100},{"wave":"hiss","freq":1,"decay":1.5,"vol":0.3,"at":0.05,"filter":{"type":"bandpass","f":3000,"to":400},"trem":{"rate":25,"depth":0.7,"shape":"square"}}],"space":0.6}}
+ ]},
+ "ship.jets": {"pick": 0, "candidates": [
+   {"name":"Low hiss","def":{"layers":[{"wave":"hiss","freq":1,"decay":0.08,"vol":0.35,"attack":0.02,"filter":{"type":"bandpass","f":1500,"q":0.7}},{"wave":"rumble","freq":1,"decay":0.08,"vol":0.3,"attack":0.02,"filter":{"type":"lowpass","f":300}}],"drive":0.3,"vol":0.1,"release":0.35}},
+   {"name":"Puff hiss","def":{"layers":[{"wave":"hiss","freq":1,"decay":0.06,"vol":0.3,"attack":0.02,"filter":{"type":"bandpass","f":4000,"q":0.7}}],"vol":0.115,"release":0.35}},
+   {"name":"Psst","def":{"layers":[{"wave":"noise","freq":7000,"decay":0.06,"vol":0.2,"attack":0.02,"filter":{"type":"highpass","f":3000},"trem":{"rate":18,"depth":0.4}}],"vol":0.115,"release":0.35}}
+ ]},
+ "ship.partLost": {"pick": 0, "candidates": [
+   {"name":"Snap and sputter","def":{"layers":[{"wave":"sine","freq":90,"decay":0.3,"vol":0.9,"to":30},{"wave":"noise","freq":400,"decay":0.5,"vol":0.6,"to":60,"crush":5},{"wave":"square","freq":120,"decay":0.5,"vol":0.25,"to":40,"filter":{"type":"lowpass","f":800},"trem":{"rate":18,"depth":0.8,"shape":"square"}}],"drive":0.6,"vary":{"pitch":1,"time":0.1,"vol":0.1},"space":0.3,"vol":0.8}},
+   {"name":"Crack and sputter","def":{"layers":[{"wave":"noise","freq":2500,"decay":0.25,"vol":0.6,"to":300,"crush":5},{"wave":"square","freq":300,"decay":0.4,"vol":0.2,"to":60,"trem":{"rate":20,"depth":0.8,"shape":"square"}}],"vary":{"pitch":1},"space":0.2}}
+ ]},
+ "ship.pod": {"pick": 0, "candidates": [
+   {"name":"Heavy eject","def":{"layers":[{"wave":"sine","freq":100,"decay":0.25,"vol":0.9,"to":40},{"wave":"rumble","freq":1,"decay":0.9,"vol":0.6,"attack":0.05,"filter":{"type":"lowpass","f":600,"to":200}},{"wave":"hiss","freq":1,"decay":0.7,"vol":0.3,"at":0.05,"filter":{"type":"bandpass","f":900,"to":300}}],"drive":0.4,"space":0.4,"vol":0.7}},
+   {"name":"Eject","def":{"layers":[{"wave":"sine","freq":160,"decay":0.15,"vol":0.6,"to":60},{"wave":"hiss","freq":1,"decay":0.7,"vol":0.4,"at":0.05,"attack":0.03,"filter":{"type":"bandpass","f":1500,"to":400,"q":1}}],"space":0.3}}
+ ]},
+ "ship.thrust": {"pick": 0, "candidates": [
+   {"name":"Deep burn","def":{"layers":[{"wave":"rumble","freq":1,"decay":0.2,"vol":1,"attack":0.1,"filter":{"type":"lowpass","f":350}},{"wave":"noise","freq":180,"decay":0.2,"vol":0.35,"attack":0.1,"filter":{"type":"lowpass","f":500}},{"wave":"saw","freq":45,"decay":0.2,"vol":0.25,"attack":0.1,"filter":{"type":"lowpass","f":200},"trem":{"rate":11,"depth":0.2}}],"drive":0.5,"vol":0.248,"release":0.6}},
+   {"name":"Rumble","def":{"layers":[{"wave":"rumble","freq":1,"decay":0.15,"vol":0.8,"attack":0.08,"filter":{"type":"lowpass","f":700}},{"wave":"hiss","freq":1,"decay":0.15,"vol":0.25,"attack":0.08,"filter":{"type":"lowpass","f":1800}},{"wave":"noise","freq":300,"decay":0.15,"vol":0.15,"attack":0.08,"filter":{"type":"lowpass","f":600}}],"vol":0.27,"release":0.6}},
+   {"name":"8-bit engine","def":{"layers":[{"wave":"noise","freq":500,"decay":0.12,"vol":0.35,"attack":0.05,"crush":6,"filter":{"type":"lowpass","f":1500}},{"wave":"square","freq":55,"decay":0.12,"vol":0.2,"attack":0.05,"filter":{"type":"lowpass","f":300}}],"vol":0.27,"release":0.6}},
+   {"name":"Jet roar","def":{"layers":[{"wave":"hiss","freq":1,"decay":0.15,"vol":0.5,"attack":0.08,"filter":{"type":"bandpass","f":900,"q":0.8}},{"wave":"rumble","freq":1,"decay":0.15,"vol":0.6,"attack":0.08,"filter":{"type":"lowpass","f":300},"trem":{"rate":9,"depth":0.15}}],"vol":0.27,"release":0.6}}
+ ]},
+ "ui.back": {"pick": 0, "candidates": [
+   {"name":"Bleep down","def":{"layers":[{"wave":"square","freq":660,"decay":0.06,"vol":0.13,"hold":0.04,"arp":{"steps":[7,0],"rate":25}}]}},
+   {"name":"Fall","def":{"layers":[{"wave":"pulse","freq":1480,"decay":0.08,"vol":0.13,"to":990,"duty":0.25}]}}
+ ]},
+ "ui.buy": {"pick": 0, "candidates": [
+   {"name":"Ka-chunk","def":{"layers":[{"wave":"noise","freq":3000,"decay":0.04,"vol":0.2},{"wave":"square","freq":784,"decay":0.15,"vol":0.13,"hold":0.08,"arp":{"steps":[0,4,7],"rate":20}}]}}
+ ]},
+ "ui.choose": {"pick": 0, "candidates": [
+   {"name":"Bleep up","def":{"layers":[{"wave":"square","freq":660,"decay":0.06,"vol":0.13,"hold":0.04,"arp":{"steps":[0,7],"rate":25}}]}},
+   {"name":"Rise","def":{"layers":[{"wave":"pulse","freq":990,"decay":0.08,"vol":0.13,"to":1480,"duty":0.25}]}}
+ ]},
+ "ui.denied": {"pick": 0, "candidates": [
+   {"name":"Buzz","def":{"layers":[{"wave":"square","freq":140,"decay":0.05,"vol":0.18,"hold":0.12,"crush":4},{"wave":"square","freq":146,"decay":0.05,"vol":0.12,"hold":0.12}]}},
+   {"name":"Double low","def":{"layers":[{"wave":"square","freq":220,"decay":0.06,"vol":0.18,"repeat":{"n":2,"every":0.1}}]}}
+ ]},
+ "ui.fit": {"pick": 0, "candidates": [
+   {"name":"Clunk","def":{"layers":[{"wave":"sine","freq":160,"decay":0.1,"vol":0.4,"to":80},{"wave":"noise","freq":1500,"decay":0.06,"vol":0.25,"to":600},{"wave":"triangle","freq":1200,"decay":0.1,"vol":0.1,"at":0.08}]}}
+ ]},
+ "ui.move": {"pick": 0, "candidates": [
+   {"name":"Blip","def":{"layers":[{"wave":"square","freq":1500,"decay":0.03,"vol":0.1}]}},
+   {"name":"Tick","def":{"layers":[{"wave":"triangle","freq":2200,"decay":0.02,"vol":0.15}]}}
+ ]},
+ "ui.pause": {"pick": 0, "candidates": [
+   {"name":"Down","def":{"layers":[{"wave":"triangle","freq":880,"decay":0.12,"vol":0.15,"to":440}]}}
+ ]},
+ "ui.resume": {"pick": 0, "candidates": [
+   {"name":"Up","def":{"layers":[{"wave":"triangle","freq":440,"decay":0.12,"vol":0.15,"to":880}]}}
+ ]},
+ "warn.approach": {"pick": 0, "candidates": [
+   {"name":"Fast beeps","def":{"layers":[{"wave":"square","freq":1200,"decay":0.05,"vol":0.08,"trem":{"rate":6,"depth":1,"shape":"square"}}]}},
+   {"name":"Warble","def":{"layers":[{"wave":"sine","freq":900,"decay":0.05,"vol":0.1,"vib":{"rate":6,"depth":2},"trem":{"rate":6,"depth":1,"shape":"square"}}]}}
+ ]},
+ "warn.shieldLow": {"pick": 0, "candidates": [
+   {"name":"Soft pulse","def":{"layers":[{"wave":"sine","freq":660,"decay":0.1,"vol":0.1,"trem":{"rate":1.2,"depth":1,"shape":"square"}}]}},
+   {"name":"Low hum","def":{"layers":[{"wave":"triangle","freq":520,"decay":0.1,"vol":0.12,"trem":{"rate":1.5,"depth":0.9}}]}}
+ ]},
+ "warn.shieldOut": {"pick": 0, "candidates": [
+   {"name":"Klaxon","def":{"layers":[{"wave":"square","freq":330,"decay":0.1,"vol":0.15,"trem":{"rate":2,"depth":1,"shape":"square"},"filter":{"type":"lowpass","f":1500}},{"wave":"square","freq":335,"decay":0.1,"vol":0.1,"trem":{"rate":2,"depth":1,"shape":"square"},"filter":{"type":"lowpass","f":1500}}]}},
+   {"name":"Alarm beep","def":{"layers":[{"wave":"pulse","freq":880,"decay":0.1,"vol":0.12,"duty":0.25,"trem":{"rate":4,"depth":1,"shape":"square"}}]}}
+ ]},
+ "warn.volatile": {"pick": 0, "candidates": [
+   {"name":"Geiger","def":{"layers":[{"wave":"hiss","freq":1,"decay":0.05,"vol":0.25,"filter":{"type":"bandpass","f":3000,"q":2},"trem":{"rate":14,"depth":1,"shape":"square"}}],"release":0.15}}
+ ]},
+ "weapon.cannon": {"pick": 0, "candidates": [
+   {"name":"Thoom","def":{"layers":[{"wave":"sine","freq":110,"decay":0.22,"vol":0.9,"to":38},{"wave":"square","freq":180,"decay":0.14,"vol":0.35,"to":55,"filter":{"type":"lowpass","f":1400,"to":250}},{"wave":"noise","freq":900,"decay":0.12,"vol":0.35,"to":150}],"drive":0.5,"vary":{"pitch":1.5,"time":0.1,"vol":0.1},"space":0.25,"vol":0.65}},
+   {"name":"Arcade blaster","def":{"layers":[{"wave":"square","freq":300,"decay":0.18,"vol":0.45,"to":60,"crush":8,"filter":{"type":"lowpass","f":2000,"to":200}},{"wave":"sine","freq":80,"decay":0.2,"vol":0.8,"to":35}],"drive":0.6,"vary":{"pitch":1.5,"time":0.1,"vol":0.1},"space":0.2,"vol":0.65}},
+   {"name":"Classic zap","def":{"layers":[{"wave":"square","freq":1100,"decay":0.13,"vol":0.35,"to":180},{"wave":"noise","freq":6000,"decay":0.04,"vol":0.25,"to":1500}],"vary":{"pitch":1.2,"time":0.1,"vol":0.1},"space":0.15}},
+   {"name":"Thump-pew","def":{"layers":[{"wave":"pulse","freq":600,"decay":0.16,"vol":0.35,"to":120,"duty":0.125},{"wave":"sine","freq":140,"decay":0.08,"vol":0.5,"to":50}],"vary":{"pitch":1,"time":0.1,"vol":0.1},"space":0.2}},
+   {"name":"Laser chirp","def":{"layers":[{"wave":"saw","freq":1800,"decay":0.09,"vol":0.3,"to":300,"filter":{"type":"lowpass","f":5000,"to":800}}],"vary":{"pitch":1.5,"time":0.15},"echo":{"time":0.07,"feedback":0.3,"mix":0.3}}}
+ ]},
+ "weapon.denied": {"pick": 0, "candidates": [
+   {"name":"Low buzz","def":{"layers":[{"wave":"square","freq":70,"decay":0.08,"vol":0.5,"hold":0.1,"filter":{"type":"lowpass","f":600}},{"wave":"saw","freq":73,"decay":0.08,"vol":0.3,"hold":0.1,"filter":{"type":"lowpass","f":600}}],"drive":0.6,"vol":0.5}},
+   {"name":"Dud","def":{"layers":[{"wave":"square","freq":150,"decay":0.08,"vol":0.18,"hold":0.04,"crush":4}]}}
+ ]},
+ "weapon.homing": {"pick": 2, "candidates": [
+   {"name":"Heavy launch and lock","def":{"layers":[{"wave":"sine","freq":70,"decay":0.35,"vol":1,"to":30},{"wave":"rumble","freq":1,"decay":0.9,"vol":0.8,"attack":0.04,"hold":0.15,"filter":{"type":"lowpass","f":500,"to":150}},{"wave":"noise","freq":500,"decay":0.8,"vol":0.35,"to":120,"attack":0.03,"filter":{"type":"lowpass","f":1200}},{"wave":"square","freq":440,"decay":0.07,"vol":0.15,"repeat":{"n":2,"every":0.1},"filter":{"type":"lowpass","f":1500}}],"drive":0.5,"vary":{"pitch":1,"time":0.1,"vol":0.1},"space":0.35,"vol":0.8}},
+   {"name":"Whoosh and lock tone","def":{"layers":[{"wave":"sine","freq":90,"decay":0.15,"vol":0.6,"to":40},{"wave":"hiss","freq":1,"decay":0.6,"vol":0.4,"attack":0.05,"hold":0.1,"filter":{"type":"bandpass","f":900,"to":3500,"q":1.2}},{"wave":"pulse","freq":1200,"decay":0.05,"vol":0.18,"duty":0.25,"repeat":{"n":2,"every":0.08}}],"vary":{"pitch":1,"time":0.1},"space":0.3}},
+   {"name":"Whoosh","def":{"layers":[{"wave":"sine","freq":90,"decay":0.52,"vol":0.6,"to":40},{"wave":"hiss","freq":1,"decay":1.975,"vol":0.39,"attack":0.076,"hold":0.46,"filter":{"type":"bandpass","f":800,"to":3000,"q":1.2}},{"wave":"noise","freq":3000,"decay":0.5,"vol":0.15,"to":800}],"vary":{"pitch":1,"time":0.1},"space":0.3,"drive":0.15}}
+ ]},
+ "weapon.lock": {"pick": 0, "candidates": [
+   {"name":"Lock","def":{"layers":[{"wave":"pulse","freq":1600,"decay":0.04,"vol":0.12,"duty":0.25,"repeat":{"n":2,"every":0.06}}]}}
+ ]},
+ "weapon.missile": {"pick": 1, "candidates": [
+   {"name":"Heavy launch","def":{"layers":[{"wave":"sine","freq":70,"decay":0.35,"vol":1,"to":30},{"wave":"rumble","freq":1,"decay":0.9,"vol":0.8,"attack":0.04,"hold":0.15,"filter":{"type":"lowpass","f":500,"to":150}},{"wave":"noise","freq":500,"decay":0.8,"vol":0.4,"to":120,"attack":0.03,"filter":{"type":"lowpass","f":1200}}],"drive":0.5,"vary":{"pitch":1,"time":0.1,"vol":0.1},"space":0.35,"vol":0.8}},
+   {"name":"Whoosh","def":{"layers":[{"wave":"sine","freq":90,"decay":0.52,"vol":0.6,"to":40},{"wave":"hiss","freq":1,"decay":1.975,"vol":0.39,"attack":0.076,"hold":0.46,"filter":{"type":"bandpass","f":800,"to":3000,"q":1.2}},{"wave":"noise","freq":3000,"decay":0.5,"vol":0.15,"to":800}],"vary":{"pitch":1,"time":0.1},"space":0.3,"drive":0.15}},
+   {"name":"Retro rocket","def":{"layers":[{"wave":"noise","freq":1500,"decay":0.7,"vol":0.4,"to":300,"attack":0.02},{"wave":"square","freq":220,"decay":0.1,"vol":0.3,"to":110}],"vary":{"pitch":1,"time":0.1},"space":0.2}}
+ ]},
+ "weapon.missileOut": {"pick": 0, "candidates": [
+   {"name":"Sputter","def":{"layers":[{"wave":"noise","freq":300,"decay":0.4,"vol":0.4,"to":80,"trem":{"rate":18,"depth":0.8,"shape":"square"}},{"wave":"sine","freq":60,"decay":0.2,"vol":0.4,"to":30}],"drive":0.4,"vary":{"pitch":1,"time":0.1,"vol":0.1},"vol":0.5}}
+ ]},
+ "weapon.rapid": {"pick": 0, "candidates": [
+   {"name":"Thud gun","def":{"layers":[{"wave":"sine","freq":120,"decay":0.08,"vol":0.7,"to":45},{"wave":"noise","freq":700,"decay":0.06,"vol":0.4,"to":200,"filter":{"type":"lowpass","f":1500}},{"wave":"square","freq":200,"decay":0.05,"vol":0.2,"to":70}],"drive":0.5,"vary":{"pitch":2,"time":0.2,"vol":0.2},"vol":0.45}},
+   {"name":"Chain gun","def":{"layers":[{"wave":"noise","freq":400,"decay":0.07,"vol":0.6,"to":120,"crush":6},{"wave":"sine","freq":90,"decay":0.07,"vol":0.6,"to":40}],"drive":0.7,"vary":{"pitch":2,"time":0.2,"vol":0.2},"vol":0.45}},
+   {"name":"Tick","def":{"layers":[{"wave":"pulse","freq":1400,"decay":0.05,"vol":0.25,"to":700,"duty":0.25},{"wave":"noise","freq":8000,"decay":0.02,"vol":0.15}],"vary":{"pitch":2,"time":0.2,"vol":0.2}}},
+   {"name":"Chug","def":{"layers":[{"wave":"square","freq":300,"decay":0.06,"vol":0.3,"to":120,"crush":6},{"wave":"hiss","freq":1,"decay":0.03,"vol":0.2,"filter":{"type":"highpass","f":3000}}],"vary":{"pitch":1.5,"time":0.2,"vol":0.2}}},
+   {"name":"Needle","def":{"layers":[{"wave":"triangle","freq":2400,"decay":0.04,"vol":0.3,"to":1200},{"wave":"sine","freq":200,"decay":0.04,"vol":0.3,"to":80}],"vary":{"pitch":2,"time":0.2,"vol":0.2}}}
+ ]},
+ "weapon.scanCount": {"pick": 0, "candidates": [
+   {"name":"Beep","def":{"layers":[{"wave":"square","freq":880,"decay":0.08,"vol":0.15,"hold":0.05}],"size":{"pitch":0.3}}}
+ ]},
+ "weapon.scanDone": {"pick": 0, "candidates": [
+   {"name":"Low confirm","def":{"layers":[{"wave":"square","freq":220,"decay":0.4,"vol":0.4,"hold":0.3,"arp":{"steps":[0,7,12],"rate":8},"filter":{"type":"lowpass","f":1200}},{"wave":"sine","freq":110,"decay":0.5,"vol":0.5,"hold":0.2}],"drive":0.5,"space":0.3,"vol":0.6}},
+   {"name":"Done","def":{"layers":[{"wave":"square","freq":880,"decay":0.3,"vol":0.18,"hold":0.2,"arp":{"steps":[0,4,7,12],"rate":20}}],"space":0.2}}
+ ]},
+ "weapon.scanner": {"pick": 0, "candidates": [
+   {"name":"Sweep","def":{"layers":[{"wave":"sine","freq":1200,"decay":0.1,"vol":0.08,"vib":{"rate":3,"depth":5,"shape":"sawtooth"}},{"wave":"triangle","freq":300,"decay":0.1,"vol":0.08,"trem":{"rate":6,"depth":0.8}}],"release":0.2}}
+ ]},
+ "weapon.select": {"pick": 0, "candidates": [
+   {"name":"Click","def":{"layers":[{"wave":"square","freq":900,"decay":0.03,"vol":0.12},{"wave":"noise","freq":5000,"decay":0.02,"vol":0.1}]}}
+ ]},
+ "weapon.shockwave": {"pick": 1, "candidates": [
+   {"name":"Deep pulse","def":{"layers":[{"wave":"sine","freq":70,"decay":0.5,"vol":1,"to":25},{"wave":"rumble","freq":1,"decay":0.5,"vol":0.6,"filter":{"type":"lowpass","f":250}},{"wave":"saw","freq":90,"decay":0.4,"vol":0.3,"to":40,"filter":{"type":"lowpass","f":600,"to":100,"q":4}}],"drive":0.4,"vary":{"pitch":1,"time":0.1,"vol":0.1},"space":0.5,"vol":0.75}},
+   {"name":"Pulse","def":{"layers":[{"wave":"sine","freq":180,"decay":0.35,"vol":0.5,"to":40},{"wave":"hiss","freq":1,"decay":0.3,"vol":0.25,"filter":{"type":"bandpass","f":600,"to":200,"q":2}}],"vary":{"pitch":1,"time":0.1},"space":0.4}},
+   {"name":"Wub","def":{"layers":[{"wave":"saw","freq":120,"decay":0.3,"vol":0.35,"to":50,"filter":{"type":"lowpass","f":1500,"to":150,"q":6}}],"vary":{"pitch":0.5},"space":0.3}}
+ ]},
+ "weapon.tractor": {"pick": 1, "candidates": [
+   {"name":"Hum","def":{"layers":[{"wave":"sine","freq":110,"decay":0.15,"vol":0.3,"attack":0.08,"vib":{"rate":5,"depth":0.3}},{"wave":"saw","freq":220,"decay":0.15,"vol":0.12,"attack":0.08,"filter":{"type":"lowpass","f":700},"trem":{"rate":7,"depth":0.5}}],"release":0.3}},
+   {"name":"Warble beam","def":{"layers":[{"wave":"triangle","freq":330,"decay":0.15,"vol":0.2,"attack":0.05,"vib":{"rate":9,"depth":2}},{"wave":"pulse","freq":110,"decay":0.15,"vol":0.1,"duty":0.1,"filter":{"type":"lowpass","f":900}}],"release":0.3}}
+ ]}
+}

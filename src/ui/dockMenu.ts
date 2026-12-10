@@ -923,6 +923,7 @@ export class DockMenu {
   // ---------- selection and keys ----------
 
   private selectSection(i: number): void {
+    if (i !== this.sec) this.game.sound('ui.move');
     this.sec = i;
     const s = this.sections[i];
     if (s.build) s.items = s.build();
@@ -963,12 +964,14 @@ export class DockMenu {
     if (s.layout === 'jobs') this.game.achievements.boardLooked();
     const first = s.items.findIndex((_, i) => this.navigable(i));
     if (first < 0) return;
+    this.game.sound('ui.choose');
     this.focus = 'items';
     this.el.classList.toggle('in-items', true);
     this.selectItem(first);
   }
 
   private leaveItems(): void {
+    if (this.focus === 'items') this.game.sound('ui.back');
     this.focus = 'nav';
     this.el.classList.toggle('in-items', false);
     this.els.forEach((b) => b.classList.remove('sel'));
@@ -1037,6 +1040,7 @@ export class DockMenu {
   }
 
   private selectItem(i: number): void {
+    if (i !== this.item) this.game.sound('ui.move');
     this.item = i;
     this.els.forEach((b, j) => b.classList.toggle('sel', j === i));
     this.els[i]?.scrollIntoView({ block: 'nearest' });
@@ -1064,7 +1068,16 @@ export class DockMenu {
     if (!it || !this.navigable(i)) return;
     this.selectItem(i);
     this.nextSelect = null;
+    // Its sound: bought, fitted, taken (the job's own), refused, or just chosen.
+    const g = this.game;
+    const was = { creds: g.credits, fitted: g.loadout.fitted.join(), job: g.missions.active, ok: it.enabled() };
     const msg = it.run();
+    if (g.credits < was.creds) g.sound('ui.buy');
+    else if (g.loadout.fitted.join() !== was.fitted) g.sound('ui.fit');
+    else if (g.missions.active !== was.job) {
+      // (The job's own sound.)
+    } else if (!was.ok) g.sound('ui.denied');
+    else g.sound('ui.choose');
     // Sections built from the ship and loadout can change shape (a new hardpoint fitting, a repaired part): rebuild.
     if (s.build) this.rebuild(this.nextSelect ?? i);
     this.note.textContent = msg;

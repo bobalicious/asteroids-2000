@@ -104,6 +104,7 @@ export class CargoSystem {
   /** Put cargo on the grapple. */
   attach(c: Cargo): void {
     this.towed = c;
+    this.game.sound('grapple.on');
     this.game.missions.onGrapple(c);
   }
 
@@ -175,7 +176,8 @@ export class CargoSystem {
       this.game.achievements.cargoSmashed(c);
       this.destroy(c, c.volatile ? 'EXPLODED' : 'DESTROYED');
     }
-    else if (dmg >= 3) this.game.announce(`${CARGO[c.type].name} HIT: ${Math.round((100 * c.hp) / CARGO[c.type].hp)}%`, 'warn', 1.6);
+    else if (dmg >= 3) this.game.sound('cargo.hit');
+    if (c.hp > 0 && dmg >= 3) this.game.announce(`${CARGO[c.type].name} HIT: ${Math.round((100 * c.hp) / CARGO[c.type].hp)}%`, 'warn', 1.6);
   }
 
   /** Each step: volatile strain, knock flashes. `quiet`: the ship is docked or being docked (nothing strains). */
@@ -228,7 +230,10 @@ export class CargoSystem {
     if (c.type === 'astronaut') this.game.achievements.astronautLost();
     const t = tuning.cargo;
     if (explode) this.game.weapons.explode(c.pos, t.blastRadius, t.blastDamage, t.blastImpulse, '#ff5050');
-    else this.game.burst(c.pos, 40, 220, ['#5cff8a', '#ffffff', '#b0ffc8'], 1.3, false);
+    else {
+      this.game.burst(c.pos, 40, 220, ['#5cff8a', '#ffffff', '#b0ffc8'], 1.3, false);
+      this.game.sound('cargo.lost', c.pos);
+    }
     if (notify) this.game.missions.cargoLost(c.jobId, `${CARGO[c.type].name} ${how}`);
   }
 }

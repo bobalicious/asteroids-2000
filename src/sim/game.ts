@@ -187,6 +187,8 @@ export class Game {
   fragments: Fragment[] = [];
   pickups: Pickup[] = [];
   lossAlerts: LossAlert[] = [];
+  /** Sound events since main.ts last played them (docs/SOUND.md): an event id, where (none: yours or the interface's), and its size. */
+  sounds: { id: string; at?: V; k: number }[] = [];
   /** What you own and have fitted (DESIGN §5.11). */
   loadout = new Loadout();
   /** Firing, missiles, shockwaves, the tractor beam. */
@@ -368,6 +370,7 @@ export class Game {
       if (input.pressed('release') && this.cargo.towed) {
         this.achievements.cargoFlung(this.cargo.towed);
         this.cargo.release();
+        this.sound('grapple.off');
         this.announce('GRAPPLE RELEASED', 'info');
       }
     } else if (free) this.autopilot(dt);
@@ -541,12 +544,14 @@ export class Game {
       this.space.wrap(at);
       st.react(n, 0.3);
       this.burst(at, 14, 160, ['#e8b0ff', '#ffffff'], 1.1, false);
+      this.sound('shield.station', at, 0.5);
       return at;
     }
     if (d1 < st.extent) {
       for (const part of st.parts) {
         if (insideConvex(part.collider, rotate(d, -st.angle))) {
           this.burst(after, 10, 140, ['#ffffff', '#ffd25a'], 1, false);
+          this.sound('hit.rock', after);
           return vec(after.x, after.y);
         }
       }
@@ -606,6 +611,7 @@ export class Game {
           if (this.pointInBody(s, b.pos)) {
             this.pilots.damage(this.pilots.pilotOf(s)!, b.damage * tuning.pilots.shotDamage * tuning.pilots.weaponShips, rotate(this.space.delta(s.pos, b.pos), -s.angle), true, by);
             this.burst(b.pos, 12, 200, ['#ffffff', '#4a8cff'], 1, false);
+            this.sound('hit.ship', b.pos);
             hit = true;
             break;
           }
@@ -654,6 +660,7 @@ export class Game {
     else {
       a.hitFlash = 1;
       this.burst(at, 16, 220, ['#ffffff', '#fff4b0', '#ffd25a'], 1, false);
+      this.sound('hit.rock', at);
     }
   }
 
@@ -664,6 +671,7 @@ export class Game {
     this.fragments.splice(i, 1);
     this.achievements.fragmentLost(f.type, yours);
     this.explode(f.pos, f.vel, f.radius, 2);
+    this.sound('boom.fragment', f.pos);
   }
 
   /** `yours`: you destroyed it (reputation, achievements); otherwise another pilot did. */
@@ -675,6 +683,7 @@ export class Game {
       this.achievements.rockDestroyed();
     }
     this.explode(a.pos, a.vel, a.radius, a.size);
+    this.sound('boom.rock', a.pos, [2, 1.3, 0.8][a.size]);
     if (Math.random() < tuning.fragments.dropChance) this.dropFragment(a.pos, a.vel);
     this.maybeRespawnRock();
     if (a.size === 2) return;
@@ -743,6 +752,7 @@ export class Game {
           b.vel = sub(b.vel, scale(n, (1 + e) * vn));
           st.react(n, Math.min(1.5, (-vn * b.mass) / 4000));
           this.burst(add(st.pos, scale(n, R)), clamp(Math.round(-vn / 6), 4, 30), -vn * 0.6, ['#e8b0ff', '#ffffff'], 1.2, false);
+          this.sound('shield.station', add(st.pos, scale(n, R)), clamp((-vn * b.mass) / 4000, 0.3, 2));
         }
       }
     }
@@ -770,6 +780,7 @@ export class Game {
           this.onImpact(ship, st.parts[0], at, -vn, (1 + e) * -vn, rotate(sub(at, ship.pos), -ship.angle));
         } else if (vn < 0) {
           this.insideShield = true;
+          this.sound('shield.pass');
         }
       }
 
@@ -803,10 +814,12 @@ export class Game {
       if (busy && this.time - this.portBusyAt > 3) {
         this.portBusyAt = this.time;
         this.announce('PORT BUSY', 'warn', 2);
+        this.sound('dock.busy');
       }
       if (ready && !busy) {
         this.autoDock = 1;
         this.autoDockTime = 0;
+        this.sound('dock.capture');
         ship.cmd = { fwd: 0, rev: 0, strafe: 0, rot: 0 };
       }
     }
@@ -867,6 +880,7 @@ export class Game {
     const ship = this.ship;
     ship.nozzleLevels.fill(0);
     this.burst(this.station.portMouth, 40, 200, ['#e8b0ff', '#ffffff', '#39f6ff'], 1.2, false);
+    this.sound('dock.clamp');
     this.missions.onDock(this.station);
   }
 
@@ -1027,6 +1041,12 @@ export class Game {
     this.burst(ship.pos, 40, 260, ['#ff6ad5', '#ffffff', '#b080ff'], 1.3, false);
     this.shake = Math.min(1.5, this.shake + 0.5);
     this.announce('RIFT JUMP', 'info', 1.4);
+    this.sound('rift.jump');
+  }
+
+  /** Make a sound (docs/SOUND.md, src/audio/catalogue.ts): at a place in the world, or (no `at`) your own or the interface's. */
+  sound(id: string, at?: V, k = 1): void {
+    if (this.sounds.length < 128) this.sounds.push({ id, at: at && vec(at.x, at.y), k });
   }
 
   /** Grow a message across the screen (not while docked: the station menu is up). */
@@ -1050,6 +1070,7 @@ export class Game {
     this.dockGrace = tuning.station.redockDelay;
     this.ship.vel = scale(this.station.portDir, tuning.station.undockSpeed);
     this.achievements.undocked();
+    this.sound('dock.undock');
     const c = this.cargo.towed;
     if (c) this.announce(`${CARGO[c.type].name} ON THE GRAPPLE`, 'info');
   }
@@ -1124,6 +1145,7 @@ export class Game {
       this.credits += value;
       this.collected[f.type]++;
       this.achievements.fragmentCollected(f.type);
+      this.sound('money.mineral', undefined, f.type + 1);
       const color = MINERALS[f.type].color;
       this.burst(f.pos, 70, 420, [color, '#ffffff', color], 1.4, false);
       this.burst(f.pos, 30, 260, [color], 1.8, false);
@@ -1234,9 +1256,12 @@ export class Game {
       const other = A === ship ? B : A;
       const dmg = Math.max(0, jolt - tuning.shield.threshold) * tuning.shield.damageScale;
       this.burst(p, clamp(Math.round(speed / 4), 6, 90), speed, ['#ffd25a', '#ffffff', '#4a8cff'], 1.4, false);
+      if (!this.touching.has(other) && speed > 15) this.sound('bump', undefined, clamp(speed / 150, 0.2, 3));
       this.damageShip(dmg, shipLocal, !this.touching.has(other));
     } else if (speed > 30) {
       this.burst(p, clamp(Math.round(speed / 8), 3, 30), speed * 0.6, ['#ffb020', '#ffd25a'], 1.2, false);
+      // (Only a real knock: rocks resting against each other nudge all the time.)
+      if (speed > 60) this.sound('knock', p, clamp(speed / 150, 0.2, 3));
     }
   }
 
@@ -1255,6 +1280,9 @@ export class Game {
     if (absorbed > 0) ship.shieldStorm = 1;
     const overflow = dmg - absorbed;
     if (overflow > 0) ship.hull = Math.max(0, ship.hull - overflow);
+    if (absorbed > 0) this.sound('hit.shield', undefined, clamp(0.5 + absorbed / 20, 0.5, 3));
+    if (overflow > 0) this.sound('hit.hull', undefined, clamp(0.5 + overflow / 20, 0.5, 3));
+    if (!shieldWasOut && ship.shield <= 0) this.sound('hit.shieldDown');
     // (Not on the hit that destroys the ship: the escape pod, if fitted, still gets you out.)
     if (shieldWasOut && newHit && ship.hull > 0) this.destroyEngineNear(shipLocal);
     ship.sinceHit = 0;
@@ -1297,6 +1325,7 @@ export class Game {
     this.space.wrap(at);
     this.burst(at, 40, 300, ['#ffffff', '#aef6ff', '#39f6ff'], 1.4, false);
     this.burst(at, 30, 220, ['#ff9a2e'], 2, true);
+    this.sound('ship.partLost');
     this.shake = Math.min(1.5, this.shake + 0.4);
     return true;
   }
@@ -1310,6 +1339,8 @@ export class Game {
     ship.shieldFlash = 0;
     ship.shieldStorm = 0;
     this.shipExplosion(ship, 1, '#39f6ff');
+    this.sound('ship.destroyed', undefined, Math.cbrt(ship.mass / 7));
+    if (podHp === undefined) this.sound('ship.gameOver');
     this.shake = 1.5;
     this.pushAlert('SHIP DESTROYED', 'warn', 3);
     if (podHp !== undefined) this.eject(podHp);
@@ -1392,6 +1423,7 @@ export class Game {
       orbiting: 0,
     };
     this.podPuff(this.escape, 22);
+    this.sound('ship.pod');
     this.pushAlert('ESCAPE POD LAUNCHED', 'info', 2.4);
     // Losing the ship costs you reputation, on a job or not.
     this.rep.lose(tuning.missions.repEscape);
@@ -1503,6 +1535,7 @@ export class Game {
     this.missions.addNotice('THE ESCAPE POD SAVED YOUR LIFE...', true, 10);
     this.wake = 1;
     this.cuts++;
+    this.sound('ship.wake');
   }
 
   // ---------- particles ----------

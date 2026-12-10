@@ -105,10 +105,16 @@ Every manoeuvre shows on the ship:
 - **[OPEN]** Dynamic zoom: pull out at high speed or near large bodies?
 - **Scanner/radar:** a minimap strip or circle showing the wider world (rocks, enemies, objectives, planets).
 
-### 3.5 Audio **[OPEN — low priority]**
+### 3.5 Audio **[DECIDED direction, 2026-12-10; the sounds themselves OPEN]**
 
-- Synthesised retro sound effects (Web Audio): thrust hum that rises and falls with throttle, laser zaps, crunchy explosions, shield-hit warble.
-- Music: driving electronic, original. Not needed in Phase 1.
+The full design, the catalogue of every sound, and the sound lab are in **docs/SOUND.md**.
+
+- **8-bit at heart, higher fidelity:** synthesised live (Web Audio, no files), layered, filtered, in stereo.
+- **Sparse until it gets busy:** quiet flying is quiet; a battle piles up, and overwhelming is good.
+- **By distance:** sounds out in the world fade with distance, and loud ones (sirens, explosions) carry off the screen.
+- **Variation:** every play is a little different (collisions, explosions, shield hits, scrapes).
+- **Big, deep and booming** through an arcade machine's speaker, not pew-pew; **shields are electric** (crackle and sizzle).
+- **No music.**
 
 ---
 
@@ -1197,6 +1203,8 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-10 | Sides shown by corner brackets (the ship stays silver); damage shown by shield and hull pips. Police shields +50%, police always have the rapid-fire cannon, and police go after a pirate attacking a colleague when not firing or evading. Pirates left as they are. The defender's side is green. The homing lock is chevrons moving in. The ring round a ship attacking you is removed | See §7.7 |
 | 2026-12-10 | Weapons a further 50% more effective against ships: tried, too brutal, set back to as it was. Bystanders flee when their shield goes. Bigger ship explosions (bits of the ship, a whoomp, by hull size). Side marks only once a ship has fired | See §7.7 |
 | 2026-12-10 | Police never go for an innocent bystander. Stray shots don't drag a ship into a battle. With pirates in it, the police side against the pirates (their own side against everyone only in fights without pirates) | See §7.7 |
+| 2026-12-10 | Sound: 8-bit at heart, higher fidelity; sparse until combat, where overwhelming is good; volume by distance, loud sounds heard off-screen; variation on every play; no music. Built: the synthesiser, the catalogue (PROPOSED), first-draft sounds, the sound lab | See §3.5, docs/SOUND.md |
+| 2026-12-10 | Sound: big, deep and booming through an arcade machine's speaker (less pew-pew); shields are an electric crackle and sizzle (yours, other ships', the stations'). Built: drive (overdrive) per sound, the arcade-cabinet speaker on the whole mix (PROPOSED), new drafts | See docs/SOUND.md |
 | 2026-12-09 | Police lights less bloomy on patrol. Police and pirates gang up on one ship; bystanders more erratic. Brutal combat: a cannon shot does 35 to a ship (was 15, PROPOSED) | See §7.7 |
 | 2026-12-09 | Out of a fight: a pause, then more likely the nearest station. Fleeing ships weave erratically | See §7.7 |
 | 2026-12-09 | A police ship never targets another police ship | See §7.7 |

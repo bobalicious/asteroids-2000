@@ -140,6 +140,7 @@ export class AnomalySystem {
     if (!a.warned && shipFree && dist < t.warnDist) {
       a.warned = true;
       this.game.announce(text, 'warn', 2.4);
+      this.game.sound('event.near');
     } else if (a.warned && dist > t.warnDist * 1.4) a.warned = false;
   }
 

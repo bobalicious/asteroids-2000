@@ -441,6 +441,7 @@ export class Missions {
     job.acceptedAt = this.clock;
     this.active = job;
     this.game.achievements.jobTaken();
+    this.game.sound('job.taken');
     const g = this.game;
     if (job.kind === 'scan') g.anomalies.spawn(job.scan!, job.pickup!, job.id);
     else if (job.kind === 'capture') g.cargo.spawn(job.cargo as TowKind, job.pickup!, isVolatile(job), job.id, true);
@@ -465,6 +466,7 @@ export class Missions {
   onScanned(job: Job): void {
     if (this.active !== job || job.scanned) return;
     job.scanned = true;
+    this.game.sound('weapon.scanDone');
     this.game.achievements.scanned(job.scan!);
     const dest = this.destination()!.name;
     const a = this.game.anomalies.forJob(job.id);
@@ -475,6 +477,7 @@ export class Missions {
       job.bonus = true;
       this.say(`SCAN COMPLETE: TAKE THE DATA TO ${dest}. BONUS: BRING THE ARTIFACT ON THE GRAPPLE FOR ×${m().artifactBonusPay} PAY`, true, 'SCAN COMPLETE');
       this.game.announce(`BONUS: ×${m().artifactBonusPay} FOR RECOVERY`, 'good', 3);
+      this.game.sound('job.bonus');
       return;
     }
     this.say(`SCAN COMPLETE: TAKE THE DATA TO ${dest}`, true);
@@ -506,6 +509,7 @@ export class Missions {
   /** A job failed (or given up): it costs a share of the reputation it would have earned. */
   private failed(job: Job): void {
     this.game.rep.lose(Math.round(job.rep * m().repFail), JOB_REP[job.kind]);
+    this.game.sound('job.failed');
     this.game.achievements.failed();
   }
 
@@ -574,6 +578,7 @@ export class Missions {
         this.say(`BRING THE ${CARGO[job.cargo].name} ON THE GRAPPLE`, false);
       } else if (job.next + 1 < job.stops.length) {
         job.next++;
+        this.game.sound('job.stop');
         this.say(`DROPPED AT ${station.name}: NEXT ${this.game.stationById(job.stops[job.next]).name}`, true);
       } else {
         let pay = job.pay;
@@ -590,6 +595,7 @@ export class Missions {
           notes.push(`ARTIFACT RECOVERED ×${m().artifactBonusPay}`);
         }
         this.game.credits += pay;
+        this.game.sound('money.paid');
         this.game.rep.gain(job.rep, JOB_REP[job.kind]);
         this.game.achievements.delivered(job, bonus);
         this.endJob();

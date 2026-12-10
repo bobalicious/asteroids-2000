@@ -2,7 +2,7 @@
 // Needs the dev server on :5173 (npm run dev), ffmpeg, Chrome and playwright-core. Output: tools/reel/out/ (not committed).
 import { execFileSync } from 'child_process';
 import { existsSync, writeFileSync } from 'fs';
-import { encode, film, freshDir, open, preroll } from './lib.mjs';
+import { encode, film, finishAudio, freshDir, FPS, open, preroll, startAudio } from './lib.mjs';
 import { SHOTS } from './shots.mjs';
 
 const OUT = new URL('./out/', import.meta.url).pathname;
@@ -37,8 +37,12 @@ for (const shot of SHOTS) {
   freshDir(dir);
   const state = { frame: 0 };
   const t0 = Date.now();
+  // The shot's sound is rendered alongside it (docs/SOUND.md): every sound at its frame's time.
+  await startAudio(page);
   await shot.run(page, (s) => film(page, dir, s, state), (s) => preroll(page, s));
-  if (!process.env.DRY) encode(dir, `${OUT}${shot.id}.mp4`);
+  const wav = `${OUT}${shot.id}.wav`;
+  await finishAudio(page, state.frame / FPS, wav);
+  if (!process.env.DRY) encode(dir, `${OUT}${shot.id}.mp4`, wav);
   const osc = await oscillation();
   if (osc.length && !shot.oscillationOk) console.log(`    WARNING: oscillating (left-right-left-right): ${osc.join('; ')}`);
   console.log(`${shot.id}  zoom ${[...(state.zooms ?? [])].length > 3 ? 'varies' : [...(state.zooms ?? [])].join(',')}  ${state.frame} frames  ${((Date.now() - t0) / 1000).toFixed(0)}s  ${shot.title}`);
@@ -52,6 +56,6 @@ if (!process.env.DRY && (!only.length || join)) {
   writeFileSync(`${OUT}list.txt`, list);
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', `${OUT}list.txt`, '-c', 'copy', `${OUT}joined.mp4`]);
   const dur = parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', `${OUT}joined.mp4`]).toString());
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', `${OUT}joined.mp4`, '-vf', `fade=t=in:st=0:d=1.2,fade=t=out:st=${(dur - 1.2).toFixed(2)}:d=1.2`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', `${OUT}delta-v-reel.mp4`]);
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', `${OUT}joined.mp4`, '-vf', `fade=t=in:st=0:d=1.2,fade=t=out:st=${(dur - 1.2).toFixed(2)}:d=1.2`, '-af', `afade=t=in:st=0:d=1.2,afade=t=out:st=${(dur - 1.2).toFixed(2)}:d=1.2`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-c:a', 'aac', '-b:a', '192k', `${OUT}delta-v-reel.mp4`]);
   console.log('reel:', `${OUT}delta-v-reel.mp4`, dur.toFixed(1) + 's', existsSync(`${OUT}delta-v-reel.mp4`));
 }

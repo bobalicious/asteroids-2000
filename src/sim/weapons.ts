@@ -112,9 +112,11 @@ export class Weapons {
     this.msgLife = 0;
   }
 
-  private say(text: string): void {
+  /** A short HUD message; `denied`: it's a can't-fire (with its sound). */
+  private say(text: string, denied = true): void {
     this.msg = text;
     this.msgLife = 1;
+    if (denied) this.game.sound('weapon.denied');
   }
 
   /** The kind on the selected hardpoint (what FIRE uses), if any. */
@@ -142,14 +144,17 @@ export class Weapons {
     if (input.pressed('cycleWeapon')) {
       lo.cycleSelected();
       const k = this.selectedKind();
-      if (k) this.say(WEAPONS[k].name);
+      this.game.sound('weapon.select');
+      if (k) this.say(WEAPONS[k].name, false);
     }
     const kind = this.selectedKind();
     if (kind === 'homing') {
       // Homing selected: always locked on the nearest thing in the cone unless the player has switched.
+      const had = this.lock;
       this.checkLock();
       if (!this.lock) this.lock = this.coneTargets()[0] ?? null;
       if (input.pressed('cycleTarget')) this.cycleTarget();
+      if (this.lock && this.lock !== had) game.sound('weapon.lock');
     }
 
     this.tractorOn = false;
@@ -216,6 +221,7 @@ export class Weapons {
     const { pos, dir } = this.muzzle(hp);
     const vel = add(scale(dir, g.bulletSpeed), g.inheritShipVelocity ? ship.vel : vec());
     this.game.bullets.push({ pos, vel, life: g.bulletLife, damage: g.damage, kind: 'pea' });
+    this.game.sound('weapon.cannon', pos);
   }
 
   private fireRapid(hp: number): void {
@@ -227,6 +233,7 @@ export class Weapons {
     const d = rotate(dir, rand(-r.spreadDeg, r.spreadDeg) * DEG);
     const vel = add(scale(d, r.bulletSpeed), tuning.gun.inheritShipVelocity ? ship.vel : vec());
     this.game.bullets.push({ pos, vel, life: r.bulletLife, damage: r.damage, kind: 'rapid' });
+    this.game.sound('weapon.rapid', pos);
   }
 
   private fireMissile(kind: 'missile' | 'homing', hp: number): void {
@@ -254,6 +261,7 @@ export class Weapons {
     // Recoil: the launch kicks the ship back (an impulse, so light hulls feel it more).
     ship.vel = sub(ship.vel, scale(dir, t.recoil / ship.mass));
     this.game.burst(pos, 10, 120, ['#ffffff', '#ffd25a'], 1, false);
+    this.game.sound(kind === 'homing' ? 'weapon.homing' : 'weapon.missile', pos);
   }
 
   /** Shockwave, while FIRE is held: a stream of waves, draining energy. Run it dry and it locks out for a cooldown. */
@@ -268,13 +276,15 @@ export class Weapons {
     this.shockEnergy = Math.max(0, this.shockEnergy - s.drainRate * dt);
     if (this.shockEnergy <= 0) {
       this.shockCooldown = s.cooldown;
-      this.say('SHOCKWAVE DRAINED');
+      this.say('SHOCKWAVE DRAINED', false);
+      this.game.sound('weapon.drained');
     }
     this.shockPulse -= dt;
     if (this.shockPulse > 0) return;
     this.shockPulse = 1 / s.pulseRate;
     const { pos, dir } = this.muzzle(hp);
     this.waves.push({ origin: pos, angle: Math.atan2(dir.y, dir.x), r: 0, hit: new Set(), phase: rand(0, Math.PI * 2) });
+    this.game.sound('weapon.shockwave', pos);
   }
 
   /**
@@ -362,6 +372,7 @@ export class Weapons {
     if (left > 0 && left !== this.scanCalled) {
       this.scanCalled = left;
       game.announce(String(left), 'info', 0.9);
+      game.sound('weapon.scanCount', undefined, left);
     }
     if (this.scanProgress >= 1) {
       this.scanProgress = 0;
@@ -518,6 +529,7 @@ export class Weapons {
       if (m.age >= t.life) {
         // Out of time: fizzles out harmlessly.
         game.burst(m.pos, 8, 80, ['#8a8a8a', '#ffd25a'], 1, false);
+        game.sound('weapon.missileOut', m.pos);
         ms.splice(i, 1);
         continue;
       }
@@ -557,6 +569,7 @@ export class Weapons {
   explode(at: V, radius: number, damage: number, impulse: number, color: string, vsShips = 1): void {
     const game = this.game;
     this.blasts.push({ pos: vec(at.x, at.y), radius, life: 0.5, maxLife: 0.5, color });
+    game.sound('boom.missile', at, radius / tuning.weapons.missile.blastRadius);
     game.burst(at, 50, radius * 2.5, ['#ffffff', '#fff4b0', color], 1.5, false);
     game.burst(at, 30, radius * 1.8, ['#ff9a2e'], 2, true);
     game.shake = Math.min(1.5, game.shake + radius / 400);

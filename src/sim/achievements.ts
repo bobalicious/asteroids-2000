@@ -89,6 +89,7 @@ export class Achievements {
     if (this.have.has(id) || !ACHIEVEMENTS[id]) return;
     this.have.add(id);
     this.unlocked.push(id);
+    this.game.sound('achievement');
     this.save();
   }
 

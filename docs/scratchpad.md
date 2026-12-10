@@ -3,10 +3,12 @@
 ## Highlights reel changes
 
 ## Minor fixes
-- Bigger explosions for destroyed ships - based on the hull size too
+
+- The icons in the job board no longer line up
 - Ships sometimes appear to spawn at the space stations
 - Ships don't always show their damage bars - either they should be always on, or only on in combat.
-
+- Pirates should tend to follow ships that have split off from the group - unless they're under direct fire
+- A short time after a police or bystander ship is destroyed a new one should be generated some way off screen, to keep the number of ships fairly static.
 
 ## Next up...
 - Add missions and achievements for destroying things

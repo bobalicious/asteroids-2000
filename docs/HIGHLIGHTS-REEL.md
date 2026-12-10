@@ -12,7 +12,11 @@ This is the script for a short highlights reel of the game. It's written so the 
 - **Every which way [DECIDED]:** no two shots have the ship pointing and moving the same way, and never just sat pointing left to right: each shot has its own heading, real speed, and turns within it.
 - **Frame:** 16:9, captured from the running game at 1920 × 1080. No overlays added afterwards: everything on screen is the game itself.
 - **Titles:** the game's own expanding text (the fly-through messages), staged in-game, so the titles match the game. **No play address** [DECIDED].
-- **Sound [DECIDED]:** silent for now. The game's own sounds go in when the game has them.
+- **Sound [DECIDED, from you, 2026-12-10]:** the game's own sounds, as chosen in the sound lab (docs/SOUND.md).
+  - The recorder renders each shot's sound alongside its frames: every sound is scheduled at its frame's time in
+    an offline render, through the same engine as the game (distance, loops, the arcade cabinet).
+  - Each shot's mp4 carries its sound; the joined reel fades the sound in and out with the picture.
+  - What's skipped between filmed stretches (prerolls) is silent.
 - **Ships [DECIDED]:** different ships in different shots, so the reel shows off the range of hulls. Each shot names its hull (the Shipyard's five: Dart, Standard, Corvette, Gunship, Hulk).
 - **Tone:** early-80s arcade attract mode. Vector glow, fast cuts in the action, a breath before each new idea.
 - **Rule:** only show what's in the build. Nothing mocked up.
