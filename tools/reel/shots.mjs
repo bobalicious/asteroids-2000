@@ -365,6 +365,86 @@ export const SHOTS = [
     },
   },
   {
+    id: '06c',
+    title: 'Pirates and police: two pirates jump a miner, a police ship joins in, and they fight it out while you look on (Gunship)',
+    async run(page, film, pre) {
+      await ctl(page, () => {
+        R.reset(4, ['pea', 'missile']);
+        const p = R.openSpace(7000, 2200);
+        // Ahead and to the right: a miner (a Standard) working a rock. Two pirates come in from the far side and
+        // open fire on it; a police ship, passing nearer to you, joins in on the miner's side. The Gunship stays
+        // out of it, drifting round the fight at a distance, nose on it.
+        const th = 0.35;
+        const X = R.axes(p, th);
+        const ore = R.rock(1, X.w(900, 80), X.vec(4, -3), 0.2);
+        [[1300, -420, 2], [600, 520, 2], [1500, 380, 1], [420, -480, 2], [1150, 620, 2]].forEach(([u, v, sz], i) =>
+          R.rock(sz, X.w(u, v), X.vec(((i * 37) % 20) - 10, ((i * 53) % 16) - 8), 0.3 * (i % 2 ? 1 : -1)));
+        const P = R.g.pilots;
+        const miner = R.pilot(2, ['pea'], 0.6).mining(X.w(760, 40), th, X.w(900, 80));
+        miner.p.rock = ore;
+        const st = R.g.nearestStation(X.w(700, 0));
+        const pir = [];
+        for (const [u, v] of [[1250, -230], [1300, 200]]) {
+          const a = R.pilot(1, ['pea'], 0.7); // (Darts: quick, and light enough to go down in the shot)
+          a.p.role = 'pirate';
+          a.place(X.w(u, v), th + Math.PI, X.vec(-120, 0));
+          a.p.station = st;
+          a.attacking(miner.p.ship, 'tentative');
+          pir.push(a.p);
+        }
+        P.engage(pir[0].ship, miner.p.ship);
+        P.engage(pir[1].ship, miner.p.ship);
+        // The police ship: on patrol, passing between you and the fight; it joins (police always do) when it's near.
+        const cop = R.pilot(4, ['rapid'], 0.9); // (a Gunship: the police send something heavy)
+        cop.p.role = 'police';
+        cop.p.home = cop.p.station = st;
+        cop.place(X.w(250, 650), th - 0.6, X.vec(120, -130));
+        P.setMode(cop.p, 'patrol');
+        // Staged: the miner fights back rather than fleeing (a roll in the game).
+        R.g.pilots.respond = function (q, by) {
+          this.remember(q);
+          q.rock = q.reflexRock = null;
+          this.engage(by, q.ship);
+          q.threat = by;
+          q.threatAt = R.g.time;
+          this.startAttack(q);
+        };
+        R.place(X.w(100, 120), th, X.vec(110, 10));
+        R.snap();
+        const s = R.g.ship;
+        const ships = [miner.p, ...pir, cop.p];
+        let t = 0, dir = -1;
+        window.__battle = { log: [] };
+        let sec = 0;
+        window.__ctl = (dt) => {
+          t += dt;
+          R.deflect(dt, [], 1.2, 40); // staging: no rock blindsides you while you watch
+          // The middle of the fight (those still in it, not running from it).
+          let live = ships.filter((q) => q.ship.alive && q.mode !== 'escape' && P.battleOf(q.ship));
+          if (!live.length) live = ships.filter((q) => q.ship.alive);
+          let cx = 0, cy = 0;
+          for (const q of live) {
+            const d = R.d(s.pos, q.ship.pos);
+            cx += d.x;
+            cy += d.y;
+          }
+          const mid = live.length ? { x: s.pos.x + cx / live.length, y: s.pos.y + cy / live.length } : X.w(900, 0);
+          R.aim(R.angleTo(mid));
+          // Drifting in, then round the fight at a respectful distance.
+          R.translate(t < 1.5 ? X.vec(110, 10) : R.orbitVel(mid, 620, 60, dir));
+          sec += dt;
+          if (sec >= 1) {
+            sec -= 1;
+            window.__battle.log.push(ships.map((q) => (q.ship.alive ? q.role[0] + ':' + q.mode + (P.battleOf(q.ship) ? '' : '-') + ' ' + Math.round(q.ship.hull + q.ship.shield) : 'X')).join(' '));
+          }
+        };
+      });
+      await pre(0.1);
+      await film(12);
+      console.log('    battle:\n      ' + (await page.evaluate(() => window.__battle.log.join('\n      '))));
+    },
+  },
+  {
     id: '07-08',
     title: 'Docking: sliding in sideways on the jets, then the Armoury (buy and fit a missile launcher) and the Job Centre (Hulk)',
     async run(page, film, pre) {

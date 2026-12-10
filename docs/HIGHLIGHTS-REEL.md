@@ -1,6 +1,6 @@
 # Delta-V: Highlights Reel Script
 
-**Status:** fifth draft (2026-12-08): other pilots added (a dogfight shot, and traffic in shots 7, 9 and 10), the flying made more human in the way the user described, and JOB FAILED shown at the black hole's collapse. Fourth draft was after the user saw the second recording (2026-12-05). The user decided: the black hole climax, silence, a different ship in different shots, 60–90 seconds, **things shown in the game**, **the ship never still**, **open docked and reversing out**, **a near-miss run through rocks**, **every shot moving in its own direction**, and the shot-by-shot changes marked below. Which ship goes in which shot is a proposal.
+**Status:** sixth draft (2026-12-10): shot 6c, pirates and police, added; side brackets and damage pips in the dogfight. Fifth draft (2026-12-08): other pilots added (a dogfight shot, and traffic in shots 7, 9 and 10), the flying made more human in the way the user described, and JOB FAILED shown at the black hole's collapse. Fourth draft was after the user saw the second recording (2026-12-05). The user decided: the black hole climax, silence, a different ship in different shots, 60–90 seconds, **things shown in the game**, **the ship never still**, **open docked and reversing out**, **a near-miss run through rocks**, **every shot moving in its own direction**, and the shot-by-shot changes marked below. Which ship goes in which shot is a proposal.
 
 This is the script for a short highlights reel of the game. It's written so the reel can be captured again whenever the game changes. Each shot says what we see, how to stage it, and what the game shows on screen. When a feature changes, update its shot here first, then re-capture.
 
@@ -67,8 +67,12 @@ Moving fast, straight at a crowd of rocks: rippling wave fronts roll out ahead a
 ## Act 2½: Other pilots
 
 **6b. Dogfight (8 s)** · *Corvette* (rapid cannon) against a *Standard* [DECIDED 2026-12-08: two ships firing at each other, strafing round rocks]
-Up and to the right among a scatter of rocks, another pilot (silver) is working a rock with its cannon. The Corvette slides in from the left and opens up with the rapid cannon. The miner turns on it: the pulsing red rings go up round it, and it holds off, strafing from side to side, firing back. The two circle and strafe round the rocks between them, shots breaking on the rocks, shields crackling where they land, the shield and hull bars showing under the damaged ship.
+Up and to the right among a scatter of rocks, another pilot (silver) is working a rock with its cannon. The Corvette slides in from the left and opens up with the rapid cannon. The miner turns on it, green brackets going up round it as it fires back (you started it), and holds off, strafing from side to side. The two circle and strafe round the rocks between them, shots breaking on the rocks, shields crackling where they land, the damage pips running down under the miner.
 *Stage:* the other pilot is the game's own pilot code (a Standard with a cannon, bold), set mining a medium rock, with rocks round it and some in the ring the two will circle in. The Corvette holds fire for 1.4 s so the miner is seen at work, then fires when its (leading) aim is on. Whether a pilot reacts at all, and whether it fights or flees, are rolls in the game; here it always reacts and always fights (the tentative attack). It still takes the game's own reflex time to turn on you (about half a second after it's first shot at). The Corvette circles it at about 560 wu on its jets, nose on it, changing direction every couple of seconds. Staging eases rocks off a collision course with the Corvette. It stays unresolved: both damaged, neither destroyed.
+
+**6c. Pirates and police (12 s)** · *Gunship*, looking on [from the user, 2026-12-10: "a battle with a few ships: two pirates attacking a bystander and a police ship gets involved"]
+Ahead and to the right, a miner (silver) is working a rock. Two pirates (Darts) come in from the far side and open fire on it, and red brackets go up round them as they shoot. The miner fights back, green brackets round it, until its shield goes, then runs. A police ship, a Gunship with its lights flashing blue and red, comes in from the side and takes them on, in blue brackets. The ships evade each other's crossfire, damage pips running down under them. Your Gunship stays out of it, drifting round the fight at a distance with its nose on it.
+*Stage:* all the other ships fly on the game's own pilot code. The miner is set mining a medium rock, with a few rocks scattered round. The pirates are set attacking it (holding off and strafing). The police ship is on patrol, passing about 650 wu to the side; it joins as police do. Staged: the miner fights back rather than fleeing at first (a roll in the game). Your ship drifts in, then circles the middle of the fight (those still in it, not the one running) at about 620 wu, nose on it. Staging eases rocks off a collision course with you. Like the dogfight, it may end unresolved.
 
 ## Act 3: Stations
 
@@ -132,4 +136,4 @@ The centrepiece. The swirl and the black core, with rocks clearly in orbit round
 
 - The anomaly push, and the artifact recovery bonus.
 - In-game sound, when it arrives.
-- Planets and gravity slingshots, pirates and aliens, mission progression, reputation.
+- Planets and gravity slingshots, aliens, mission progression, reputation. (Pirates and police: in, shot 6c.)
