@@ -529,7 +529,7 @@ export class DockMenu {
         html: () => {
           const p = ms.parts(job);
           const st = ms.status(job);
-          return `<span class="tag gold" style="width:96px;text-align:center">YOUR JOB</span><div class="grow"><div>${ms.destination()?.name ?? ''}</div><div class="tiny mute" style="margin-top:3px">${p.what}</div></div>${st ? `<span class="small ${st.warn ? 'red' : 'white'}">${st.text}</span>` : ''}<span class="gold">${job.pay}</span>`;
+          return `<span class="tag gold" style="width:96px;text-align:center">YOUR JOB</span><div class="grow jtext"><div>${ms.destination()?.name ?? ''}</div><div class="tiny mute" style="margin-top:3px">${p.what}</div></div>${st ? `<span class="small ${st.warn ? 'red' : 'white'}">${st.text}</span>` : ''}<span class="gold jpay">${job.pay}</span>`;
         },
         enabled: () => true,
         run: () => `${this.nextStep(job)}`,
@@ -556,7 +556,7 @@ export class DockMenu {
           // One fixed slot each, so they line up down the list (\ufe0e: drawn as text, not as an emoji).
           const slot = (on: boolean, cls: string, ch: string) => `<span class="${on ? cls : ''}">${on ? ch + '\ufe0e' : ''}</span>`;
           const icons = slot(!!p.time, 'white', '⏱') + slot(p.warnings.length > 0, 'amber', '⚠') + slot(!!ms.blocker(j), 'red', '✕');
-          return `${kindTag(p.type)}<div class="grow"><div>${j.stops.map((id) => game.stationById(id).name).join(' → ')}</div><div class="tiny mute" style="margin-top:3px">${p.what}</div></div><span class="jicons">${icons}</span><span class="gold">${j.pay}</span>`;
+          return `${kindTag(p.type)}<div class="grow jtext"><div>${j.stops.map((id) => game.stationById(id).name).join(' → ')}</div><div class="tiny mute" style="margin-top:3px">${p.what}</div></div><span class="jicons">${icons}</span><span class="gold jpay">${j.pay}</span>`;
         },
         enabled: () => !ms.active && !ms.blocker(j),
         warn: () => !!ms.weight(j)?.warn,

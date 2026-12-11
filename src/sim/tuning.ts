@@ -285,6 +285,8 @@ export const tuning = {
      * smoke as the hull goes), 'percent' (figures under it).
      */
     damageLook: 'pips' as 'bars' | 'arc' | 'pips' | 'wear' | 'percent',
+    /** When other ships' damage shows [PROPOSED]: 'combat' (while it's in a fight), or 'always'. */
+    damageWhen: 'combat' as 'combat' | 'always',
     /** The homing missile's lock on its target — options (dev): 'box' (corner brackets), 'diamond', 'reticle', 'chevrons'. */
     homingLook: 'chevrons' as 'box' | 'diamond' | 'reticle' | 'chevrons',
   },
@@ -422,9 +424,9 @@ export const tuning = {
     /** Seconds docked, from min to max (random). */
     dockMin: 10,
     dockMax: 30,
-    /** Seconds before a lost ship is replaced, min to max. */
-    respawnMin: 20,
-    respawnMax: 60,
+    /** Seconds before a lost ship (a bystander or police) is replaced, out of sight, min to max [PROPOSED: "a short time"]. */
+    respawnMin: 5,
+    respawnMax: 12,
     /** Steering: how far ahead it looks (s), and the room it leaves round things (wu). */
     lookAhead: 2.5,
     margin: 60,
@@ -507,6 +509,15 @@ export const tuning = {
     /** Police and pirates gang up: every few seconds (this) they look again, counting each of theirs already on a ship as this much nearer (wu). */
     gangEvery: 1.5,
     gangPull: 1500,
+    /**
+     * Pirates go for ships that have split off from their group [PROPOSED]: a ship over strayFrom wu from its nearest
+     * friend in the battle starts to count, fully at strayFull; fully split off, it's strayPull wu "nearer". Not while
+     * the pirate is under fire (shot at in the last underFireFor s). They don't give up on one either.
+     */
+    strayFrom: 450,
+    strayFull: 1400,
+    strayPull: 1800,
+    underFireFor: 1.5,
     /** Bystanders are erratic: at random times (1.5–5 s) this chance they switch to another of the nearer enemies (and a new way of attacking). */
     erratic: 0.5,
     /** Out of a fight: a pause (s, min to max) before going about its business; then this chance at least of making for the nearest station (more if its shield's down). */

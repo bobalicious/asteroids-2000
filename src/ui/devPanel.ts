@@ -196,6 +196,10 @@ export class DevPanel {
     pl.add(tp, 'policeBoth', 0, 1, 0.05).name('Police take on both sides');
     pl.add(tp, 'gangEvery', 0.25, 10, 0.25).name('Ganging up: look again every s');
     pl.add(tp, 'gangPull', 0, 5000, 100).name('Ganging up: pull per ally (wu)');
+    pl.add(tp, 'strayFrom', 0, 3000, 50).name('Pirates: split off from (wu)');
+    pl.add(tp, 'strayFull', 0, 4000, 50).name('Pirates: fully split off (wu)');
+    pl.add(tp, 'strayPull', 0, 5000, 100).name('Pirates: pull to a straggler (wu)');
+    pl.add(tp, 'underFireFor', 0, 5, 0.1).name('Pirates: under fire for (s)');
     pl.add(tp, 'erratic', 0, 1, 0.05).name('Bystanders: switch target chance');
     pl.add(tp, 'pauseMin', 0, 10, 0.25).name('After a fight: pause min s');
     pl.add(tp, 'pauseMax', 0, 10, 0.25).name('After a fight: pause max s');
@@ -328,6 +332,7 @@ export class DevPanel {
     v.add(t.visual, 'teamMark', ['hull', 'ring', 'brackets', 'pip', 'glow', 'trim']).name('Battle sides shown as');
     v.add(t.visual, 'homingLook', ['box', 'diamond', 'reticle', 'chevrons']).name('Homing lock shown as');
     v.add(t.visual, 'damageLook', ['bars', 'arc', 'pips', 'wear', 'percent']).name('Ship damage shown as');
+    v.add(t.visual, 'damageWhen', ['combat', 'always']).name('Ship damage shown when');
     v.add(t.visual, 'exhaust').name('Exhaust particles');
     v.add(t.visual, 'explosionDebris', 0, 4, 0.1).name('Explosion chunks ×');
     v.add(t.visual, 'explosionParticles', 0, 4, 0.1).name('Explosion pixels ×');

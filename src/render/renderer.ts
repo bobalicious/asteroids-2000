@@ -487,10 +487,11 @@ export class Renderer {
       this.drawShip(game, p.ship, (i) => p.fitted[i] ?? undefined, this.teamPalette(game, p));
       if (team && mark !== 'hull' && mark !== 'trim' && mark !== 'glow') this.overlay.push(() => this.drawTeamMark(s, r, team, mark));
       if (p.role === 'police') this.drawPoliceLights(game, p, s, r);
-      // Damaged (or in a fight): how much shield and hull it has left.
+      // How much shield and hull it has left: always, or (the default) while it's in a fight, from the moment the
+      // fight starts (whether it has fired or been hit yet or not).
       const sh = p.ship.shield / p.ship.shieldMax;
       const hu = p.ship.hull / p.ship.hullMax;
-      if (sh < 0.999 || hu < 0.999 || team) {
+      if (tuning.visual.damageWhen === 'always' || game.pilots.battleOf(p.ship)) {
         const ds = this.drawDamage.bind(this, game, p, s, r, Math.max(0, sh), Math.max(0, hu));
         // (Wear is on the ship, so in the glowing scene; gauges over it, crisp.)
         if (tuning.visual.damageLook === 'wear') ds(this.sctx);

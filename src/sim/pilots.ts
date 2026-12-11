@@ -302,9 +302,12 @@ export class Pilots {
   private spawn(how: 'docked' | 'flying', role: Role = 'bystander'): boolean {
     const g = this.game;
     const p = this.make(role);
-    if (how === 'docked') {
-      const free = g.stations.flatMap((st) => st.layout.ports.map((_, i) => ({ st, i }))).filter(({ st, i }) => !this.portBusy(st, i, p.ship));
-      if (!free.length) return false;
+    // Docked: at a free port of a station well out of sight (a ship never pops into view at a port). None: flying.
+    const free = g.stations
+      .filter((st) => !this.inSight(st.pos, st.extent))
+      .flatMap((st) => st.layout.ports.map((_, i) => ({ st, i })))
+      .filter(({ st, i }) => !this.portBusy(st, i, p.ship));
+    if (how === 'docked' && free.length) {
       const { st, i } = free[Math.floor(Math.random() * free.length)];
       p.station = st;
       p.port = i;
@@ -330,11 +333,44 @@ export class Pilots {
     return true;
   }
 
-  /** A police ship for `st`: on patrol round it (`flying`), or undocking from it (a replacement). */
-  private spawnPolice(st: Station, how: 'docked' | 'flying'): void {
+  /** Could you see something at `pos` (within `r`)? With a margin: "out of sight" is some way off the screen. */
+  private inSight(pos: V, r = 0): boolean {
+    return len(this.game.space.delta(this.game.ship.pos, pos)) - r < tuning.camera.viewHeight * 1.6;
+  }
+
+  /**
+   * A police ship for `st`: on patrol round it (`flying`), or undocking from it. A replacement (`arriving`) turns up
+   * on its patrol out of sight; if all of its patrol is in sight, it comes in from out of sight.
+   */
+  private spawnPolice(st: Station, how: 'docked' | 'flying' | 'arriving'): void {
     const g = this.game;
     const p = this.make('police');
     const port = st.layout.ports.findIndex((_, i) => !this.portBusy(st, i, p.ship));
+    if (how === 'arriving') {
+      p.home = p.station = st;
+      const ring = st.shieldRadius + t().patrolGap;
+      const a0 = Math.random() * Math.PI * 2;
+      let at: V | null = null;
+      for (let k = 0; k < 16 && !at; k++) {
+        const q = add(st.pos, fromAngle(a0 + (k * Math.PI * 2) / 16, ring));
+        g.space.wrap(q);
+        if (!this.inSight(q, p.ship.radius)) at = q;
+      }
+      if (!at) {
+        // (You're right by the station: it comes in from beyond the edge of the screen, out from the station.)
+        const out = g.space.delta(st.pos, g.ship.pos);
+        const dir = len(out) > 1 ? Math.atan2(out.y, out.x) : Math.random() * Math.PI * 2;
+        at = add(g.ship.pos, fromAngle(dir + rand(-0.6, 0.6), tuning.camera.viewHeight * 2));
+        g.space.wrap(at);
+      }
+      p.ship.pos = at;
+      const toward = g.space.delta(at, st.pos);
+      p.ship.angle = Math.atan2(toward.y, toward.x);
+      p.ship.vel = fromAngle(p.ship.angle, 120);
+      this.setMode(p, 'patrol');
+      this.list.push(p);
+      return;
+    }
     if (how === 'docked' && port >= 0) {
       p.home = p.station = st;
       p.port = port;
@@ -402,24 +438,23 @@ export class Pilots {
   control(dt: number): void {
     const g = this.game;
     // Keep the numbers up: a replacement now and then undocks from a station.
-    const traffic = this.list.filter((p) => p.role === 'bystander');
+    const traffic = this.list.filter((p) => p.role === 'bystander' && p.ship.alive);
     if (traffic.length < Math.round(t().count)) {
+      // (A short while after each loss, a replacement turns up out of sight, flying in to a station.)
       this.spawnIn -= dt;
       if (this.spawnIn <= 0) {
-        this.spawnIn = rand(5, 15);
-        if (this.spawn('docked')) {
-          const p = this.list[this.list.length - 1];
-          p.timer = rand(0, 3);
-        }
+        this.spawnIn = rand(t().respawnMin, t().respawnMax);
+        this.spawn('flying');
       }
     } else if (traffic.length > Math.round(t().count)) {
       // Fewer wanted (the dev panel): the ones out of sight go first.
       const far = traffic.find((p) => len(g.space.delta(g.ship.pos, p.ship.pos)) > tuning.camera.viewHeight * 3);
       if (far) this.list.splice(this.list.indexOf(far), 1);
-    }
-    // Police: each station keeps its own (a lost one is replaced after a while, undocking there).
+      this.spawnIn = 0;
+    } else this.spawnIn = 0;
+    // Police: each station keeps its own (a lost one is replaced a short while later, on its patrol out of sight).
     for (const st of g.stations) {
-      const have = this.list.filter((p) => p.role === 'police' && p.home === st).length;
+      const have = this.list.filter((p) => p.role === 'police' && p.home === st && p.ship.alive).length;
       if (have >= Math.round(t().police)) {
         this.policeDue.delete(st);
         continue;
@@ -427,7 +462,7 @@ export class Pilots {
       if (!this.policeDue.has(st)) this.policeDue.set(st, g.time + rand(t().respawnMin, t().respawnMax));
       else if (g.time >= this.policeDue.get(st)!) {
         this.policeDue.delete(st);
-        this.spawnPolice(st, 'docked');
+        this.spawnPolice(st, 'arriving');
       }
     }
     this.battleIn -= dt;
@@ -973,7 +1008,9 @@ export class Pilots {
     const calm = g.time - p.threatAt;
     const leaving = dot(sub(th.vel, s.vel), dir) > 30;
     // (Brave pilots are slower to back down.)
-    if (dist > t().followMax || (leaving && calm > 3 && Math.random() < (t().giveUp * (calm - 3) * (1.5 - p.temperament)) / 120)) {
+    // (Pirates don't let a ship that's split off from its group get away, unless they're under fire themselves.)
+    const hunting = p.role === 'pirate' && !this.underFire(p) && this.straggler(th) > 0.5;
+    if (dist > t().followMax || (leaving && !hunting && calm > 3 && Math.random() < (t().giveUp * (calm - 3) * (1.5 - p.temperament)) / 120)) {
       // Police and pirates in a battle stay in it: on to someone else, if there's anyone. (Police with other police
       // in it don't give up at all: if there's nobody else, they stay on this one.)
       const other = p.role !== 'bystander' ? this.otherEnemy(p, th) : null;
@@ -1342,6 +1379,29 @@ export class Pilots {
     return best;
   }
 
+  /** Is it being shot at right now (fired on in the last moment, by a ship still flying)? */
+  private underFire(p: Pilot): boolean {
+    const g = this.game;
+    return p.firedOn.some((f) => g.time - f.at < t().underFireFor && f.by.alive);
+  }
+
+  /**
+   * How far `s` has split off from its group in its battle, 0..1: 0 within strayFrom of the nearest ship on its side
+   * (or with nobody on its side at all: it never had a group), 1 at strayFull or more.
+   */
+  private straggler(s: Ship): number {
+    const b = this.battleOf(s);
+    if (!b) return 0;
+    const side = b.sides.get(s);
+    let nearest = Infinity;
+    for (const [o, os] of b.sides) {
+      if (o === s || os !== side || !this.inPlay(o)) continue;
+      nearest = Math.min(nearest, len(this.game.space.delta(s.pos, o.pos)));
+    }
+    if (nearest === Infinity) return 0;
+    return clamp((nearest - t().strayFrom) / Math.max(1, t().strayFull - t().strayFrom), 0, 1);
+  }
+
   /** The nearest ship on another side of its battle, if any. */
   private nearestEnemy(p: Pilot): Ship | null {
     const b = this.battleOf(p.ship);
@@ -1359,12 +1419,14 @@ export class Pilots {
       const near = enemies.filter((e) => e.d <= nearest * 1.6 + 300);
       return near[Math.floor(Math.random() * near.length)].s;
     }
-    // Police and pirates gang up: each of their side already on a ship makes it that much "nearer".
+    // Police and pirates gang up: each of their side already on a ship makes it that much "nearer". Pirates (not under
+    // fire themselves) also go for a ship that's split off from its group: the further from its nearest friend, the nearer.
     const on = (s: Ship) => this.list.filter((q) => q !== p && q.role === p.role && q.mode === 'attack' && q.threat === s && b.sides.get(q.ship) === mine).length;
+    const hunt = p.role === 'pirate' && !this.underFire(p);
     let best: Ship | null = null;
     let bestScore = Infinity;
     for (const e of enemies) {
-      const score = e.d - on(e.s) * t().gangPull;
+      const score = e.d - on(e.s) * t().gangPull - (hunt ? this.straggler(e.s) * t().strayPull : 0);
       if (score < bestScore) [best, bestScore] = [e.s, score];
     }
     return best;
@@ -1933,8 +1995,9 @@ export class Pilots {
     s.alive = false;
     this.game.shipExplosion(s, 1, p.role === 'police' ? '#2a70ff' : '#c8d0e0');
     this.game.sound('boom.ship', s.pos, Math.cbrt(s.mass / 7));
-    // A replacement turns up later.
-    this.spawnIn = Math.max(this.spawnIn, rand(t().respawnMin, t().respawnMax));
+    // A replacement turns up a short while later, out of sight (police: see control).
+    const r = rand(t().respawnMin, t().respawnMax);
+    if (p.role === 'bystander') this.spawnIn = this.spawnIn > 0 ? Math.min(this.spawnIn, r) : r;
   }
 
   /** On the radar (within the fog of war) and drawn: the ships in flight or at a port. */
