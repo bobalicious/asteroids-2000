@@ -534,7 +534,7 @@ export class Weapons {
         continue;
       }
       // What it hit, if anything: the station's shield or structure, a rock, a fragment, or your ship.
-      const stop = game.projectileBlocked(before, m.pos);
+      const stop = game.projectileBlocked(before, m.pos, t.directDamage * 0.3);
       let hit = stop !== null;
       if (!hit) {
         for (const a of game.asteroids) {

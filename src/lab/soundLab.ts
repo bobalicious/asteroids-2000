@@ -534,6 +534,7 @@ function renderEdit() {
       box.append(field('pitch ±st', 0, 12, 0.1, () => v.pitch ?? 0, (x) => (v.pitch = x)));
       box.append(field('length ±', 0, 0.8, 0.01, () => v.time ?? 0, (x) => (v.time = x)));
       box.append(field('volume ±', 0, 0.8, 0.01, () => v.vol ?? 0, (x) => (v.vol = x)));
+      box.append(field('glide ±st', 0, 12, 0.1, () => v.glide ?? 0, (x) => (v.glide = x)));
     }),
   );
   all.append(

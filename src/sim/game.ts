@@ -17,11 +17,11 @@ import { CargoSystem, isCargo } from './cargo';
 import { AnomalySystem } from './anomalies';
 import { CARGO } from '../data/cargo';
 import { Missions } from './missions';
-import { Ship, zeroCmd } from './ship';
+import { Ship, stormOn, zeroCmd } from './ship';
 import { Pilots } from './pilots';
 import { SHIP_SCALE } from '../data/shipDef';
 import { Weapons } from './weapons';
-import { Station } from './station';
+import { Station, shieldK } from './station';
 import { tuning } from './tuning';
 
 /** 0 = large, 1 = medium, 2 = small. Large splits into 2 medium, medium into 2 small, small is destroyed. */
@@ -217,6 +217,12 @@ export class Game {
   get autoDocking(): boolean {
     return this.autoDock > 0;
   }
+  /** Seconds the station has been drawing you in (0 while lining up). */
+  get autoDockFor(): number {
+    return this.autoDockTime;
+  }
+  /** When the "clear to dock" beeps last played. */
+  private beckonAt = -99;
   /** "Approach slowly" warning strength, 0..1: heading for the station's shield too fast to pass through. */
   approachWarning = 0;
   /** Whether the ship is inside the station's shield (it can always leave; entering needs a slow approach). No weapons in there. */
@@ -445,7 +451,7 @@ export class Game {
     // Shields regenerate after a pause.
     ship.sinceHit += dt;
     ship.shieldFlash = Math.max(0, ship.shieldFlash - dt * 3);
-    ship.shieldStorm = Math.max(0, ship.shieldStorm - dt * 2);
+    ship.shieldStorm = Math.max(0, ship.shieldStorm - (dt * 2) / Math.sqrt(ship.stormSize));
     ship.damageCooldown = Math.max(0, ship.damageCooldown - dt);
     if (this.docked) ship.shield = Math.min(tuning.shield.max, ship.shield + tuning.station.restoreRate * dt);
     else if (ship.sinceHit > tuning.shield.regenDelay) ship.shield = Math.min(tuning.shield.max, ship.shield + tuning.shield.regenRate * dt);
@@ -532,7 +538,7 @@ export class Game {
    * A projectile moving from `before` to `after`: the station's shield stops it (either way through,
    * with the shield's reaction), and so does the station's structure. Returns where it stopped, or null.
    */
-  projectileBlocked(before: V, after: V): V | null {
+  projectileBlocked(before: V, after: V, force = 0.3): V | null {
     const st = this.nearestStation(after);
     const d0 = len(this.space.delta(st.pos, before));
     const d = this.space.delta(st.pos, after);
@@ -542,9 +548,10 @@ export class Game {
       const n = scale(d, 1 / Math.max(1e-6, d1));
       const at = add(st.pos, scale(n, R));
       this.space.wrap(at);
-      st.react(n, 0.3);
-      this.burst(at, 14, 160, ['#e8b0ff', '#ffffff'], 1.1, false);
-      this.sound('shield.station', at, 0.5);
+      const k = shieldK(force * 4000);
+      st.react(n, k);
+      this.burst(at, Math.round(6 + 8 * k), 160 * Math.sqrt(k), ['#e8b0ff', '#ffffff'], 1.1, false);
+      this.sound('shield.station', at, k);
       return at;
     }
     if (d1 < st.extent) {
@@ -592,7 +599,7 @@ export class Game {
         bs.splice(i, 1);
         continue;
       }
-      let hit = this.projectileBlocked(before, b.pos) !== null;
+      let hit = this.projectileBlocked(before, b.pos, b.damage * 0.3) !== null;
       const yours = !b.owner;
       const by = b.owner ?? this.ship;
       if (!hit) {
@@ -656,7 +663,7 @@ export class Game {
     if (i < 0 || damage <= 0) return;
     if (yours) this.blameOn(a);
     a.hp -= damage;
-    if (a.hp <= 1e-6) this.destroyAsteroid(i, hitVel, yours);
+    if (a.hp <= 1e-6) this.destroyAsteroid(i, hitVel, yours, damage);
     else {
       a.hitFlash = 1;
       this.burst(at, 16, 220, ['#ffffff', '#fff4b0', '#ffd25a'], 1, false);
@@ -675,7 +682,7 @@ export class Game {
   }
 
   /** `yours`: you destroyed it (reputation, achievements); otherwise another pilot did. */
-  private destroyAsteroid(index: number, hitVel: V, yours = true): void {
+  private destroyAsteroid(index: number, hitVel: V, yours = true, damage = 1): void {
     const a = this.asteroids[index];
     this.asteroids.splice(index, 1);
     if (yours) {
@@ -683,7 +690,8 @@ export class Game {
       this.achievements.rockDestroyed();
     }
     this.explode(a.pos, a.vel, a.radius, a.size);
-    this.sound('boom.rock', a.pos, [2, 1.3, 0.8][a.size]);
+    // Its size and how hard it was hit (a cannon shot is 1): a small rock chipped apart is light and high.
+    this.sound('boom.rock', a.pos, [2, 1.3, 0.75][a.size] * clamp(Math.sqrt(damage), 0.6, 1.6));
     if (Math.random() < tuning.fragments.dropChance) this.dropFragment(a.pos, a.vel);
     this.maybeRespawnRock();
     if (a.size === 2) return;
@@ -750,9 +758,10 @@ export class Game {
         this.space.wrap(b.pos);
         if (vn < 0) {
           b.vel = sub(b.vel, scale(n, (1 + e) * vn));
-          st.react(n, Math.min(1.5, (-vn * b.mass) / 4000));
+          const k = shieldK(-vn * b.mass);
+          st.react(n, k);
           this.burst(add(st.pos, scale(n, R)), clamp(Math.round(-vn / 6), 4, 30), -vn * 0.6, ['#e8b0ff', '#ffffff'], 1.2, false);
-          this.sound('shield.station', add(st.pos, scale(n, R)), clamp((-vn * b.mass) / 4000, 0.3, 2));
+          this.sound('shield.station', add(st.pos, scale(n, R)), k);
         }
       }
     }
@@ -774,7 +783,9 @@ export class Game {
           ship.vel = sub(ship.vel, scale(n, (1 + e) * vn));
           ship.pos = add(st.pos, scale(n, R + r));
           this.space.wrap(ship.pos);
-          st.react(n, Math.min(1.5, (-vn * ship.mass) / 4000));
+          const k = shieldK(-vn * ship.mass);
+          st.react(n, k);
+          this.sound('shield.station', add(st.pos, scale(n, R)), k);
           const at = add(st.pos, scale(n, R));
           // The station is immovable, so the ship's jolt is the whole bounce.
           this.onImpact(ship, st.parts[0], at, -vn, (1 + e) * -vn, rotate(sub(at, ship.pos), -ship.angle));
@@ -811,6 +822,12 @@ export class Game {
       const facing = portDist > 1e-6 && -dot(fromPort, nose) / portDist >= Math.cos(((tuning.station.captureArc / 2) * Math.PI) / 180);
       const ready = !this.docked && !this.autoDock && this.dockGrace <= 0 && this.insideShield && portDist < cap && inFront && facing && len(ship.vel) < tuning.station.dockSpeed;
       const busy = ready && this.pilots.portBusy(st, st.port, ship);
+      // The docking lights green for you (slow enough, inside the shield): beep-beep-beep, beckoning you in, over
+      // and over with no pause (the three beeps take 0.8 s; on the beat, unless it's just started).
+      if (!this.docked && !this.autoDock && this.dockGrace <= 0 && this.insideShield && len(ship.vel) < tuning.station.dockSpeed && this.time - this.beckonAt >= 0.8) {
+        this.beckonAt = this.time - this.beckonAt < 0.9 ? this.beckonAt + 0.8 : this.time;
+        this.sound('dock.beckon');
+      }
       if (busy && this.time - this.portBusyAt > 3) {
         this.portBusyAt = this.time;
         this.announce('PORT BUSY', 'warn', 2);
@@ -1277,16 +1294,18 @@ export class Game {
     const shieldWasOut = ship.shield <= 0;
     const absorbed = Math.min(ship.shield, dmg);
     ship.shield -= absorbed;
-    if (absorbed > 0) ship.shieldStorm = 1;
+    // How big the hit was (the damage is the jolt: momentum): small hits a small, short storm and sound.
+    const k = clamp(Math.pow(dmg / 20, 0.6), 0.3, 3);
+    if (absorbed > 0) stormOn(ship, k);
     const overflow = dmg - absorbed;
     if (overflow > 0) ship.hull = Math.max(0, ship.hull - overflow);
-    if (absorbed > 0) this.sound('hit.shield', undefined, clamp(0.5 + absorbed / 20, 0.5, 3));
+    if (absorbed > 0) this.sound('hit.shield', undefined, k);
     if (overflow > 0) this.sound('hit.hull', undefined, clamp(0.5 + overflow / 20, 0.5, 3));
     if (!shieldWasOut && ship.shield <= 0) this.sound('hit.shieldDown');
     // (Not on the hit that destroys the ship: the escape pod, if fitted, still gets you out.)
     if (shieldWasOut && newHit && ship.hull > 0) this.destroyEngineNear(shipLocal);
     ship.sinceHit = 0;
-    ship.shieldFlash = 1;
+    ship.shieldFlash = clamp(0.35 + 0.35 * k, 0.4, 1);
     this.shake = Math.min(1.5, this.shake + dmg / 25);
     if (ship.hull <= 0) this.destroyShip();
   }

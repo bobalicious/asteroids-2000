@@ -46,8 +46,11 @@ export interface SoundDef {
   layers: Layer[];
   /** Overall volume, 0..1+. */
   vol?: number;
-  /** Each play varies by up to: ± semitones, ± fraction of the length, ± fraction of the volume. */
-  vary?: { pitch?: number; time?: number; vol?: number };
+  /**
+   * Each play varies by up to: ± semitones, ± fraction of the length, ± fraction of the volume; and `glide`: ±
+   * semitones the whole sound drifts by over its length (each play at random, sometimes up, sometimes down).
+   */
+  vary?: { pitch?: number; time?: number; vol?: number; glide?: number };
   /**
    * How the size of the thing (`k`: 1 is normal, 2 is twice as big) changes it: pitch × k^-pitch, length × k^time,
    * volume × k^vol. So a big explosion is lower, longer and louder.
@@ -197,6 +200,8 @@ export class Synth {
     const sz = def.size ?? {};
     const semis = (o.pitch ?? 0) + rnd(-1, 1) * (v.pitch ?? 0) - 12 * Math.log2(k) * (sz.pitch ?? 0);
     const pm = Math.pow(2, semis / 12);
+    /** This play's drift over each layer's length (vary.glide). */
+    const gm = Math.pow(2, (rnd(-1, 1) * (v.glide ?? 0)) / 12);
     const tm = (1 + rnd(-1, 1) * (v.time ?? 0)) * Math.pow(k, sz.time ?? 0);
     const vm = (def.vol ?? 1) * (1 + rnd(-1, 1) * (v.vol ?? 0)) * Math.pow(k, sz.vol ?? 0) * (o.gain ?? 1);
     const loop = !!def.loop;
@@ -250,7 +255,7 @@ export class Synth {
         const len = a + h + d;
         const amp = l.vol * Math.pow(l.repeat?.fade ?? 1, r);
         const f0 = l.freq * pm;
-        const f1 = (l.to ?? l.freq) * pm;
+        const f1 = (l.to ?? l.freq) * pm * gm;
         let src: OscillatorNode | AudioBufferSourceNode;
         let pitchParam: AudioParam;
         let hz: (f: number) => number;
@@ -274,7 +279,7 @@ export class Synth {
           const step = 1 / (l.arp.rate / tm);
           const n = loop ? 4000 : Math.ceil(len / step);
           for (let i = 0; i < n; i++) pitchParam.setValueAtTime(hz(f0 * Math.pow(2, l.arp.steps[i % l.arp.steps.length] / 12)), start + i * step);
-        } else if (!loop && l.to !== undefined && f1 !== f0) {
+        } else if (!loop && f1 !== f0) {
           if (f0 > 0 && f1 > 0) pitchParam.exponentialRampToValueAtTime(hz(f1), start + len);
           else pitchParam.linearRampToValueAtTime(hz(f1), start + len);
         }

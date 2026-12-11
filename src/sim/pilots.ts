@@ -18,8 +18,8 @@ import { WEAPONS, type WeaponKind } from '../data/weapons';
 import type { Body } from './body';
 import { flyCmd } from './flight';
 import type { Asteroid, Game } from './game';
-import { type Cmd, Ship, zeroCmd } from './ship';
-import type { Station } from './station';
+import { type Cmd, Ship, stormOn, zeroCmd } from './ship';
+import { type Station, shieldK } from './station';
 import { tuning } from './tuning';
 
 export type PilotMode =
@@ -509,7 +509,7 @@ export class Pilots {
       p.touchingNow.clear();
       s.damageCooldown = Math.max(0, s.damageCooldown - dt);
       s.shieldFlash = Math.max(0, s.shieldFlash - dt * 3);
-      s.shieldStorm = Math.max(0, s.shieldStorm - dt * 2);
+      s.shieldStorm = Math.max(0, s.shieldStorm - (dt * 2) / Math.sqrt(s.stormSize));
       s.sinceHit += dt;
       if (p.mode === 'docked') s.shield = Math.min(s.shieldMax, s.shield + tuning.station.restoreRate * dt);
       if (p.flying) this.shieldPass(p);
@@ -1891,7 +1891,9 @@ export class Pilots {
         s.vel = sub(s.vel, scale(n, (1 + e) * vn));
         s.pos = add(st.pos, scale(n, R + r));
         g.space.wrap(s.pos);
-        st.react(n, Math.min(1.5, (-vn * s.mass) / 4000));
+        const k = shieldK(-vn * s.mass);
+        st.react(n, k);
+        g.sound('shield.station', add(st.pos, scale(n, R)), k);
         const at = add(st.pos, scale(n, R));
         this.damage(p, Math.max(0, (1 + e) * -vn - tuning.shield.threshold) * tuning.shield.damageScale, rotate(sub(at, s.pos), -s.angle), true, null);
       } else if (vn < 0) p.insideShield = true;
@@ -1943,7 +1945,7 @@ export class Pilots {
     const shieldWasOut = s.shield <= 0;
     const absorbed = Math.min(s.shield, dmg);
     s.shield -= absorbed;
-    if (absorbed > 0) s.shieldStorm = 1;
+    if (absorbed > 0) stormOn(s, clamp(Math.pow(dmg / 20, 0.6), 0.3, 3));
     const toHull = Math.min(s.hull, dmg - absorbed);
     s.hull -= toHull;
     if (shieldWasOut && newHit && s.hull > 0) this.destroyPartNear(p, local);

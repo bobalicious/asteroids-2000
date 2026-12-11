@@ -555,7 +555,8 @@ export class Renderer {
       let hit = 0;
       for (const rp of st.ripples) {
         let da = Math.abs((((a0 - rp.angle) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI);
-        if (da < 0.6) hit = Math.max(hit, rp.life * (1 - da / 0.6));
+        const w = 0.6 * Math.sqrt(rp.size); // how much of the shield lights up
+        if (da < w) hit = Math.max(hit, Math.min(1, rp.life * (0.4 + 0.4 * rp.size)) * (1 - da / w));
       }
       const glow = Math.max(hit, st.pulse * 0.7);
       this.stroke(ctx, circle(R, a0, a1, 3), false, glow > 0.05 ? '#e8b0ff' : '#5a2a90', 1.2 + 2 * glow, 0.35 + 0.65 * glow);
@@ -566,24 +567,27 @@ export class Renderer {
     for (const rp of st.ripples) {
       if (rp.life < 0.3) continue;
       const k = (rp.life - 0.3) / 0.7;
-      for (let b = 0; b < 2 + Math.round(4 * k); b++) {
-        const a0 = rp.angle + (Math.random() - 0.5) * 0.5;
-        const span = (0.08 + Math.random() * 0.25) * (Math.random() < 0.5 ? -1 : 1);
+      // Bigger hits: more arcs, longer and wilder (a light shot a couple of small ones).
+      const big = Math.sqrt(rp.size);
+      for (let b = 0; b < 1 + Math.round((1 + 4 * k) * rp.size); b++) {
+        const a0 = rp.angle + (Math.random() - 0.5) * 0.5 * big;
+        const span = (0.08 + Math.random() * 0.25) * big * (Math.random() < 0.5 ? -1 : 1);
         const n = 6;
         const pts: V[] = [];
         for (let i = 0; i <= n; i++) {
           const ang = a0 + (span * i) / n;
-          const off = i === 0 || i === n ? 0 : (Math.random() - 0.5) * 26;
+          const off = i === 0 || i === n ? 0 : (Math.random() - 0.5) * 26 * big;
           pts.push(add(s, scale(vec(Math.cos(ang), Math.sin(ang)), (R + off) * z)));
         }
-        this.stroke(ctx, pts, false, '#b080ff', 2.4, 0.7 * k);
+        this.stroke(ctx, pts, false, '#b080ff', 1.4 + big, 0.7 * k);
         this.stroke(ctx, pts, false, '#ffffff', 1, k);
       }
     }
     for (const rp of st.ripples) {
       // A ripple spreading along the shield from the impact.
-      const spread = (1 - rp.life) * 0.9 + 0.1;
-      this.stroke(ctx, circle(R + 6 * rp.life, rp.angle - spread, rp.angle + spread, 10), false, '#ffffff', 1.4, rp.life * 0.8);
+      const big = Math.sqrt(rp.size);
+      const spread = ((1 - rp.life) * 0.9 + 0.1) * big;
+      this.stroke(ctx, circle(R + 6 * rp.life * big, rp.angle - spread, rp.angle + spread, 10), false, '#ffffff', 0.8 + 0.6 * big, Math.min(1, rp.life * 0.8 * big));
     }
 
     // Structure: whatever parts the station is built from (sim/stationParts.ts).
@@ -1365,13 +1369,15 @@ export class Renderer {
       pts.push(to);
       return pts;
     };
-    const count = 3 + Math.round(6 * k);
+    // Its size (the hit's): a small knock a few short sparks, a big one a storm of long bolts.
+    const size = ship.stormSize;
+    const count = Math.max(1, Math.round((1 + 6 * k) * Math.min(2, size)));
     for (let b = 0; b < count; b++) {
       // Start somewhere on the shield outline, then arc outwards.
       const e = Math.floor(Math.random() * shell.length);
       const p0 = add(shell[e], scale(sub(shell[(e + 1) % shell.length], shell[e]), Math.random()));
       const dir = rotate(scale(p0, 1 / Math.max(1e-6, len(p0))), (Math.random() - 0.5) * 1.2);
-      const reach = ship.radius * (1.8 + Math.random() * 0.9) * (0.7 + 0.3 * k);
+      const reach = ship.radius * (1.8 + Math.random() * 0.9) * (0.7 + 0.3 * k) * clamp(0.45 + 0.45 * size, 0.55, 1.8);
       const p1 = scale(dir, reach);
       const main = bolt(p0, p1, 6, ship.radius * 0.18).map(toS);
       this.stroke(ctx, main, false, PALETTE.shield, 2.2, k * 0.8);

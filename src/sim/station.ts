@@ -49,8 +49,8 @@ export class Station {
   /** Visual-only wobble: the station is knocked slightly and its thrusters pull it back. */
   wobble = vec();
   private wobbleVel = vec();
-  /** Recent shield impacts, for ripples and arcs: angle (world) and life 1 → 0. */
-  ripples: { angle: number; life: number }[] = [];
+  /** Recent shield impacts, for ripples and arcs: angle (world), life 1 → 0, and how big a hit (shieldK). */
+  ripples: { angle: number; life: number; size: number }[] = [];
   /** Whole-shield pulse after a hit, 1 → 0. */
   pulse = 0;
 
@@ -87,7 +87,7 @@ export class Station {
     return { at: add(this.pos, rotate(m.at, this.angle)), dir: rotate(m.dir, this.angle) };
   }
 
-  /** Something hit the shield at world direction `dir` (unit, from centre) with impulse strength `k` (0..1+). */
+  /** Something hit the shield at world direction `dir` (unit, from centre), `k` how big a hit (shieldK: 0.25 a light shot .. 3). */
   react(dir: V, k: number): void {
     // The push is inward (-dir); to hold position the station thrusts towards the impact,
     // so the thrusters whose exhaust points away from the impact fire.
@@ -97,8 +97,8 @@ export class Station {
       if (along > 0.3) this.thrust[i] = Math.min(1, this.thrust[i] + k * along);
     }
     this.wobbleVel = add(this.wobbleVel, scale(dir, -30 * Math.min(1.5, k)));
-    this.ripples.push({ angle: Math.atan2(dir.y, dir.x), life: 1 });
-    this.pulse = Math.min(1, this.pulse + 0.4 + 0.6 * Math.min(1, k));
+    this.ripples.push({ angle: Math.atan2(dir.y, dir.x), life: 1, size: k });
+    this.pulse = Math.min(1, this.pulse + Math.min(1, 0.1 + 0.4 * k));
   }
 
   update(dt: number): void {
@@ -116,7 +116,12 @@ export class Station {
     this.wobble = add(this.wobble, scale(this.wobbleVel, dt));
     if (len(this.wobble) < 1e-4 && len(this.wobbleVel) < 1e-4) this.wobble = vec();
     this.pulse = Math.max(0, this.pulse - dt * 2.5);
-    for (const r of this.ripples) r.life -= dt * 1.6;
+    for (const r of this.ripples) r.life -= (dt * 1.6) / Math.sqrt(r.size); // a big hit lingers
     this.ripples = this.ripples.filter((r) => r.life > 0);
   }
+}
+
+/** How big a hit on a station's shield is, from its momentum (mass × closing speed): 0.25 a light shot .. 3. */
+export function shieldK(momentum: number): number {
+  return Math.min(3, Math.max(0.25, Math.pow(momentum / 4000, 0.6)));
 }

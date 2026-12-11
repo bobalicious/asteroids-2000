@@ -65,7 +65,8 @@ export class GameSounds {
       if (w.tractorOn) sfx.hold('tractor', 'weapon.tractor', 1, undefined, w.tractorTarget ? 3 + w.tractorStrength * 5 : 0);
       if (w.scanOn) sfx.hold('scanner', 'weapon.scanner', 1, undefined, w.scanWhy ? -5 : w.scanProgress * 7);
       if (g.shipTouching) sfx.hold('scrape', 'scrape', Math.min(1, 0.3 + Math.hypot(ship.vel.x, ship.vel.y) / 200 + Math.abs(ship.angVel) / 3));
-      if (g.autoDocking) sfx.hold('pull', 'dock.pull', 1);
+      // (Rising a little as it draws you in.)
+      if (g.autoDocking) sfx.hold('pull', 'dock.pull', 1, undefined, Math.min(3, g.autoDockFor * 1.5) - 1);
       // Alarms.
       const frac = ship.shield / tuning.shield.max;
       if (ship.shield <= 0) sfx.hold('alert', 'warn.shieldOut', 1);

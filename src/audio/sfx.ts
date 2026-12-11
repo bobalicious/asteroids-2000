@@ -39,6 +39,7 @@ const MAX_VOICES = 64;
 const NEAR = 0.15;
 const VOLUME_KEY = 'deltav.volume';
 const CABINET_KEY = 'deltav.cabinet';
+const FALLOFF_KEY = 'deltav.falloff2';
 
 export class Sfx {
   ctx: AudioContext | null = null;
@@ -52,9 +53,11 @@ export class Sfx {
   muted = false;
   /**
    * How steeply a sound fades with distance [PROPOSED]: full volume close by (within NEAR screens), then
-   * (1 - how far out it is towards its range)^falloff. Higher is steeper: 1 is a straight fade, 3 drops away fast.
+   * (1 - how far out it is towards its range)^falloff. Higher is steeper: 1 is a straight fade, 5 drops away fast.
+   * (Raised from 3 on 2026-12-11, "the drop off over distance should be greater"; a new key, so the old saved
+   * setting doesn't hold it back.)
    */
-  falloff = Number(localStorage.getItem('deltav.falloff') ?? 3);
+  falloff = Number(localStorage.getItem(FALLOFF_KEY) ?? 5);
   /** The arcade cabinet (see start): on, and how hard it's driven (0..1). */
   private cab = { on: localStorage.getItem(CABINET_KEY) !== 'off', dry: null as GainNode | null, wet: null as GainNode | null };
   /** Recording the highlights reel (startOffline). */
@@ -202,7 +205,7 @@ export class Sfx {
 
   setFalloff(f: number): void {
     this.falloff = f;
-    localStorage.setItem('deltav.falloff', String(f));
+    localStorage.setItem(FALLOFF_KEY, String(f));
   }
 
   /** Gain, pan and distance (0..1) for event `id` at `at`; null if it's out of earshot. */

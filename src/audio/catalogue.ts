@@ -62,7 +62,7 @@ export const CATALOGUE: CatalogueEntry[] = [
   // ---------- hits and collisions ----------
   { id: 'hit.rock', group: 'Hits and collisions', name: 'Shot hits a rock', when: 'A shot chips a rock without breaking it', hear: NEAR, wired: true, voices: 8 },
   { id: 'hit.ship', group: 'Hits and collisions', name: 'Shot hits a ship', when: 'A shot hits another ship', hear: NEAR, wired: true, voices: 8 },
-  { id: 'hit.shield', group: 'Hits and collisions', name: 'Your shield hit', when: 'You take damage and the shield soaks it', hear: 'ui', k: 'damage', wired: true },
+  { id: 'hit.shield', group: 'Hits and collisions', name: 'Your shield hit', when: 'You take damage and the shield soaks it', hear: 'ui', k: 'how hard (the jolt or shot)', wired: true },
   { id: 'hit.hull', group: 'Hits and collisions', name: 'Your hull hit', when: 'Damage gets through to the hull', hear: 'ui', k: 'damage', wired: true },
   { id: 'hit.shieldDown', group: 'Hits and collisions', name: 'Your shield gone', when: 'The shield is knocked out', hear: 'ui', wired: true },
   { id: 'hit.shieldUp', group: 'Hits and collisions', name: 'Your shield back', when: 'The shield has fully recharged after being out', hear: 'ui', wired: true },
@@ -73,7 +73,7 @@ export const CATALOGUE: CatalogueEntry[] = [
   { id: 'shield.pass', group: 'Hits and collisions', name: 'Through the station shield', when: 'You pass slowly in through a station\'s shield', hear: 'ui', wired: true },
 
   // ---------- explosions ----------
-  { id: 'boom.rock', group: 'Explosions', name: 'Rock destroyed', when: 'A rock breaks up', hear: FAR, k: 'rock size', wired: true, voices: 8 },
+  { id: 'boom.rock', group: 'Explosions', name: 'Rock destroyed', when: 'A rock breaks up', hear: FAR, k: 'rock size and how hard it was hit', wired: true, voices: 8 },
   { id: 'boom.fragment', group: 'Explosions', name: 'Mineral shot to bits', when: 'A mineral fragment is destroyed', hear: NEAR, wired: true },
   { id: 'boom.missile', group: 'Explosions', name: 'Missile blast', when: 'A missile (or volatile cargo) goes off', hear: VERY_FAR, k: 'blast size', wired: true },
   { id: 'boom.ship', group: 'Explosions', name: 'Ship destroyed', when: 'Another pilot\'s ship blows up', hear: VERY_FAR, k: 'hull size', wired: true },
@@ -89,6 +89,7 @@ export const CATALOGUE: CatalogueEntry[] = [
   { id: 'dock.pull', group: 'Station', name: 'Drawn in', when: 'While the station draws you in to the port', hear: 'ui', loop: true, wired: true },
   { id: 'dock.clamp', group: 'Station', name: 'Docked', when: 'Latched to the port', hear: 'ui', wired: true },
   { id: 'dock.undock', group: 'Station', name: 'Undocked', when: 'Released from the port', hear: 'ui', wired: true },
+  { id: 'dock.beckon', group: 'Station', name: 'Clear to dock', when: 'Every 0.8 s (one after another) while the docking lights are green for you (inside the shield, slow enough)', hear: 'ui', wired: true },
   { id: 'dock.busy', group: 'Station', name: 'Port busy', when: 'The port you\'re at is in use', hear: 'ui', wired: true },
 
   // ---------- jobs and money ----------

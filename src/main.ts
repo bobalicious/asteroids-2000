@@ -31,7 +31,7 @@ if (import.meta.env.DEV)
     const f = p.gui.addFolder('Sound').close();
     f.add(sounds.sfx, 'volume', 0, 1, 0.05).name('Volume');
     f.add(sounds.sfx, 'cabinet').name('Arcade cabinet');
-    f.add(sounds.sfx, 'falloff', 1, 6, 0.1).name('Distance falloff').onChange((v: number) => sounds.sfx.setFalloff(v));
+    f.add(sounds.sfx, 'falloff', 1, 10, 0.1).name('Distance falloff').onChange((v: number) => sounds.sfx.setFalloff(v));
     f.add({ lab: () => window.open('./sound-lab.html', 'sound-lab') }, 'lab').name('Open the sound lab');
   });
 // Dev builds: J opens a window to build any kind of job and take it straight away.

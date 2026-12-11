@@ -23,6 +23,25 @@ Everything marked **PROPOSED** is my suggestion, waiting for your call.
   2 s, with a sizzling tail that sweeps down and dies away. The low thump stays short.
 - **Shields are electric [DECIDED, from you, 2026-12-10]:** an electric crackle and sizzle. This covers your shield's
   hits, going down and coming back, other ships' shields, and the stations' shields.
+- **Shield hits by how hard [DECIDED, from you, 2026-12-11]:** your shield and the stations' shields sound different
+  by the momentum of what hit them: soft hits lighter and shorter, big hits bigger, louder and longer. A
+  **"zzzzaaaazzzzp"** behind it (a buzz whose tone opens up and closes again, cut off with a pop) with the
+  **"zchh-chh-chh"** electric crackle over the top. The shield's animation matches: a small effect for a small hit,
+  a bigger one for a bigger hit. (This replaces the 2 s tail above for these two: their length now goes with the hit.)
+  Build notes (PROPOSED): your shield's size is the damage (the jolt: 20 is normal, from 0.3 to 3 × normal); a station's
+  is the momentum (mass × closing speed: a cannon shot about half normal, a rapid-fire shot a third, a missile about
+  normal). Your ship hitting a station's shield now plays the station's sound too.
+- **Docking [DECIDED, from you, 2026-12-11]:** a **"hrrrrruuuuurrrrmrmmmm"** while the station pulls you in, and a
+  **low, rising beep-beep-beep** while the docking lights are green for you, beckoning you in. Build notes (PROPOSED):
+  the pull is a rough, low motor drone that rises 3 semitones over its first 2 s and fades out over 0.9 s once
+  you're latched; the beeps repeat every 0.8 s, one set straight after another, while you're inside the shield and slow enough to dock (not just
+  after undocking). Changed from you, 2026-12-11: the beeps an octave higher and a touch lighter, looping with no
+  pause; then (2026-12-11) another octave higher, lighter again and half as loud, and twice the gap between beeps (0.13 s); "Station takes control" is the lock-on, then the same an octave higher just after it; "Docked" is the heavy
+  clamp and the hiss and clunk together.
+- **Rocks breaking by size and force [DECIDED, from you, 2026-12-11]:** the same boom, but a small rock hit softly is
+  lighter and higher; with a **crack** under it, the rock splitting. Build notes (PROPOSED): the size is the rock's
+  (large 2, medium 1.3, small 0.75) × √(the hit's damage, a cannon shot 1; 0.6 to 1.6), so a rapid-fire shot on a
+  small rock is about half normal and a missile on a large one about 3.
 
 ## How it works
 
@@ -61,8 +80,8 @@ The sound vocabulary so far:
 
 - **Volume by distance:** a sound out in the world is at full volume within 0.15 of a screen height, then fades
   steeply and is silent beyond its range. It also gets duller with distance, losing its top end.
-  - The fade is (1 − how far out it is towards its range)^falloff, with falloff 3 **[PROPOSED]**, so at half its range a
-    sound is at an eighth of its volume. You asked for it steeper on 2026-12-10; it was 1.6 before.
+  - The fade is (1 − how far out it is towards its range)^falloff, with falloff 5 **[PROPOSED; raised from 3 on 2026-12-11: "the drop off over distance should be greater"]**, so at half its range a
+    sound is at about a thirtieth of its volume (it was an eighth at 3). You asked for it steeper on 2026-12-10 (it was 1.6 before), and again on 2026-12-11.
   - FALLOFF in the lab and "Distance falloff" in the dev panel set it, kept in the browser.
 - **Panning:** it pans left or right by where it is.
 - **Your own sounds:** those of your ship, the alarms and the menus are always centred and full.
@@ -71,7 +90,7 @@ The sound vocabulary so far:
   - A loop rises quickly, but dies away over its own fade-out time ("fade out s" in the lab) as its level drops or it
     stops. You asked for this on 2026-12-10: the engines wind down rather than cutting out.
   - The engines take 0.6 s, the jets 0.35 s, the tractor beam 0.3 s and the siren 0.6 s.
-  - The manoeuvring jets are quieter: under half their first volume. The tractor beam rises in pitch as it pulls. The volatile-cargo alarm climbs with the strain.
+  - The manoeuvring jets are quieter: under half their first volume, then a touch quieter again (×0.75, 2026-12-11). The tractor beam rises in pitch as it pulls. The volatile-cargo alarm climbs with the strain.
 - **The arcade cabinet [PROPOSED]:** the whole mix goes through an imitation of an arcade cabinet's speaker:
   - a boomy low end at about 95 Hz (the box's resonance);
   - a little boxiness and grit in the mids;
@@ -176,21 +195,21 @@ ship's, an alarm, or the interface. This table is generated from `src/audio/cata
 |---|---|---|---|---|
 | Shot hits a rock | `hit.rock` | A shot chips a rock without breaking it | 1.4 screens | Clonk, Tink, Chip |
 | Shot hits a ship | `hit.ship` | A shot hits another ship | 1.4 screens | Shield crackle, Armour hit, Shield zap, Clang |
-| Your shield hit | `hit.shield` | You take damage and the shield soaks it (size: damage) | yours | Sizzle crackle, Arc zap, Shield thump, Fizz, Electric |
+| Your shield hit | `hit.shield` | You take damage and the shield soaks it (size: how hard (the jolt or shot)) | yours | Zzaaazzp, Sizzle crackle, Arc zap, Shield thump, Fizz, Electric |
 | Your hull hit | `hit.hull` | Damage gets through to the hull (size: damage) | yours | Hull crunch, Crunch, Metal thud |
 | Your shield gone | `hit.shieldDown` | The shield is knocked out | yours | Short circuit, Power down |
 | Your shield back | `hit.shieldUp` | The shield has fully recharged after being out | yours | Charge-up hum, Power up |
 | You hit something | `bump` | Your ship hits a rock, a ship, cargo or a station (size: how hard) | yours | Heavy thud, Thud, Clonk |
 | Scraping | `scrape` | While your ship grinds along something (loop) | yours | Heavy grind, Grind, Screech |
 | Rocks knocking | `knock` | Rocks (and other ships) hitting each other (size: how hard) | 1.4 screens | Rock knock, Thock |
-| Station shield struck | `shield.station` | Something bounces off a station's shield, or a shot is stopped by it (size: how hard) | 2.5 screens | Station shield crackle, Shield boom, Bwong |
+| Station shield struck | `shield.station` | Something bounces off a station's shield, or a shot is stopped by it (size: how hard) | 2.5 screens | Station zzaaazzp, Station shield crackle, Shield boom, Bwong |
 | Through the station shield | `shield.pass` | You pass slowly in through a station's shield | yours | Through the field, Shimmer |
 
 ### Explosions
 
 | Event | Id | When | Heard | Drafts |
 |---|---|---|---|---|
-| Rock destroyed | `boom.rock` | A rock breaks up (size: rock size) | 2.5 screens | Rock boom, Arcade explosion, Crunch, 8-bit pop, Gravel |
+| Rock destroyed | `boom.rock` | A rock breaks up (size: rock size and how hard it was hit) | 2.5 screens | Boom and crack, Rock boom, Arcade explosion, Crunch, 8-bit pop, Gravel |
 | Mineral shot to bits | `boom.fragment` | A mineral fragment is destroyed | 1.4 screens | Crystal crunch, Shatter |
 | Missile blast | `boom.missile` | A missile (or volatile cargo) goes off (size: blast size) | 4 screens | Big blast, Blast, 8-bit blast |
 | Ship destroyed | `boom.ship` | Another pilot's ship blows up (size: hull size) | 4 screens | Big boom, Arcade big bang, Whoomp, Big 8-bit, Deep boom and debris |
@@ -208,9 +227,10 @@ ship's, an alarm, or the interface. This table is generated from `src/audio/cata
 
 | Event | Id | When | Heard | Drafts |
 |---|---|---|---|---|
-| Station takes control | `dock.capture` | The station locks on and starts flying you in | yours | Lock-on |
-| Drawn in | `dock.pull` | While the station draws you in to the port (loop) | yours | — |
-| Docked | `dock.clamp` | Latched to the port | yours | Heavy clamp, Clamp, Hiss and clunk |
+| Station takes control | `dock.capture` | The station locks on and starts flying you in | yours | Lock-on twice, Lock-on |
+| Drawn in | `dock.pull` | While the station draws you in to the port (loop) | yours | Hrrruuummm |
+| Clear to dock | `dock.beckon` | Every 0.8 s (one after another) while the docking lights are green for you (inside the shield, slow enough) | yours | Rising beeps, looping; Rising beeps |
+| Docked | `dock.clamp` | Latched to the port | yours | Clamp, hiss and clunk; Heavy clamp, Clamp, Hiss and clunk |
 | Undocked | `dock.undock` | Released from the port | yours | Release |
 | Port busy | `dock.busy` | The port you're at is in use | yours | — |
 

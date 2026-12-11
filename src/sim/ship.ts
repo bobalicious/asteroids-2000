@@ -97,6 +97,8 @@ export class Ship implements Body {
   shieldFlash = 0;
   /** Lightning storm on the shield after a hit, 1 → 0. */
   shieldStorm = 0;
+  /** How big that storm is (the hit's size, 0.3..3): more, longer bolts, and it lasts longer. */
+  stormSize = 1;
   /** Seconds left before the ship can take damage again. */
   damageCooldown = 0;
 
@@ -169,4 +171,11 @@ export class Ship implements Body {
     this.mass = this.handling.mass;
     this.inertia = this.mass * this.handling.inertiaK;
   }
+}
+
+/** A hit on the shield of size `k` (0.3 small .. 3 huge): the storm, unless a bigger one is still going. */
+export function stormOn(ship: Ship, k: number): void {
+  if (ship.shieldStorm > 0.4 && ship.stormSize > k) return;
+  ship.shieldStorm = 1;
+  ship.stormSize = k;
 }
