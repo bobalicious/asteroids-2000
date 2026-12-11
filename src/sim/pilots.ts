@@ -17,7 +17,7 @@ import { SHIP_SCALE } from '../data/shipDef';
 import { WEAPONS, type WeaponKind } from '../data/weapons';
 import type { Body } from './body';
 import { flyCmd } from './flight';
-import type { Asteroid, Game } from './game';
+import type { Asteroid, Fragment, Game } from './game';
 import { type Cmd, Ship, stormOn, zeroCmd } from './ship';
 import { type Station, shieldK } from './station';
 import { tuning } from './tuning';
@@ -77,6 +77,8 @@ const isRock = (b: Body): b is Asteroid => 'size' in b && 'hp' in b && !('jobId'
 
 const t = () => tuning.pilots;
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
+/** A normal (bell-curve) random number: mean 0, spread 1. */
+const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
 /** Pick from `items` with the given weights. */
 function pick<T>(items: T[], weight: (x: T) => number): T {
   const total = items.reduce((s, x) => s + weight(x), 0);
@@ -109,6 +111,11 @@ export class Pilot {
   pace = 1;
   /** Brave (1) or timid (0): fight or flee, how far off it'll join a battle, how soon it backs down (§7.7). */
   temperament = Math.random();
+  /**
+   * How good a shot it is, drawn when the ship is made: where it falls in its role's spread (a bell curve; see
+   * `accuracy`). Bystanders are the worst shots, then pirates, then police, with overlap.
+   */
+  aimZ = gauss();
   /** Who it is (fixed), and for police, the station it guards. */
   private _role: Role = 'bystander';
   get role(): Role {
@@ -427,7 +434,9 @@ export class Pilots {
     if (who !== g.ship && g.station === st && st.port === i && (g.docked || g.autoDocking)) return true;
     for (const p of this.list) {
       if (p.ship === who || p.station !== st || p.port !== i) continue;
-      if (p.mode === 'docked' || p.mode === 'docking' || p.mode === 'approach' || (p.mode === 'leaving' && p.timer < 3)) return true;
+      if (p.mode === 'docked' || p.mode === 'docking' || (p.mode === 'leaving' && p.timer < 3)) return true;
+      // Coming in: only once its lights would be green (inside the shield and slow enough to dock), as yours.
+      if (p.mode === 'approach' && p.insideShield && len(p.ship.vel) < tuning.station.dockSpeed) return true;
     }
     const mouth = st.portMouthOf(i);
     const ships = [...(g.ship.alive && !g.docked ? [g.ship] : []), ...this.flyingShips()];
@@ -556,6 +565,11 @@ export class Pilots {
       if (g.asteroids.includes(p.reflexRock)) return this.shootRock(p, p.reflexRock);
       p.reflexRock = null;
     }
+    // On its way somewhere (not yet at the station): a fragment close by is worth a detour.
+    if ((p.mode === 'prospect' || (p.mode === 'travel' && !p.insideShield)) && g.fragments.length) {
+      const f = this.nearestFragment(p, t().fragDetour);
+      if (f) return this.fetch(p, f);
+    }
     if (p.mode === 'prospect') {
       if (len(g.space.delta(s.pos, p.mineAt)) < 300) this.startMining(p, p.mineAt);
       return this.steer(p, p.mineAt, 60, null, null);
@@ -644,19 +658,14 @@ export class Pilots {
     const g = this.game;
     const s = p.ship;
     const mining = g.time - p.since;
+    // Fragments first: it fetches them (and doesn't move on while there are any about).
+    const frag = this.nearestFragment(p, t().fragReach);
+    if (frag) return this.fetch(p, frag);
     if (Math.random() < (1 / 120) * (1 + mining / t().mineTime) / t().mineTime) {
       if (Math.random() < 0.6) this.goTo(p, this.nextStation(g.nearestStation(s.pos)));
       else this.prospect(p);
       return zeroCmd();
     }
-    // Fragments first: fly through them.
-    let frag = null;
-    let fd = t().fragReach;
-    for (const f of g.fragments) {
-      const d = len(g.space.delta(s.pos, f.pos));
-      if (d < fd) [frag, fd] = [f, d];
-    }
-    if (frag) return this.steer(p, frag.pos, 70, null, null, t().cruise * 0.7);
     if (!p.rock || !g.asteroids.includes(p.rock) || len(g.space.delta(s.pos, p.rock.pos)) > t().rockReach * 1.3) {
       p.rock = null;
       let best = t().rockReach;
@@ -688,8 +697,44 @@ export class Pilots {
     const speed = Math.min(t().cruise * 0.6, Math.sqrt(2 * this.brakeAccel(s) * Math.max(0, off - 20)));
     const want = add(a.vel, off > 1 ? scale(to, speed / off) : vec());
     const aim = this.lead(p, a.pos, a.vel);
-    this.fireWhenAimed(p, aim, dist - a.radius);
+    this.fireWhenAimed(p, aim, dist - a.radius, true);
     return this.aimFly(p, want, aim);
+  }
+
+  /** The nearest mineral fragment within `reach` (not inside a station's shield, where it won't go for one). */
+  private nearestFragment(p: Pilot, reach: number): Fragment | null {
+    const g = this.game;
+    let best: Fragment | null = null;
+    for (const f of g.fragments) {
+      const d = len(g.space.delta(p.ship.pos, f.pos));
+      if (d >= reach) continue;
+      if (g.stations.some((st) => len(g.space.delta(st.pos, f.pos)) < st.shieldRadius + 100)) continue;
+      [best, reach] = [f, d];
+    }
+    return best;
+  }
+
+  /** Fly to meet a fragment (allowing for its drift), arriving still moving a little, to fly through it. */
+  private fetch(p: Pilot, f: Fragment): Cmd {
+    const g = this.game;
+    const s = p.ship;
+    const d = g.space.delta(s.pos, f.pos);
+    const dist = len(d);
+    const speed = Math.min(t().cruise * 0.7, 60 + Math.sqrt(2 * this.brakeAccel(s) * Math.max(0, dist - 20)));
+    const want = add(f.vel, dist > 1 ? scale(d, speed / dist) : vec());
+    return this.aimFly(p, want, null);
+  }
+
+  /** A fragment on the line of fire, within `range` (it would break it up). */
+  private fragmentInLine(p: Pilot, range: number): boolean {
+    const g = this.game;
+    const s = p.ship;
+    const nose = fromAngle(s.angle);
+    return g.fragments.some((f) => {
+      const d = g.space.delta(s.pos, f.pos);
+      const along = dot(d, nose);
+      return along > 0 && along < range && Math.abs(d.x * nose.y - d.y * nose.x) < f.radius + 14;
+    });
   }
 
   /** Flying through a fragment collects it (no creds: they're theirs). */
@@ -697,7 +742,7 @@ export class Pilots {
     const g = this.game;
     const s = p.ship;
     g.fragments = g.fragments.filter((f) => {
-      if (len(g.space.delta(s.pos, f.pos)) > s.radius * 0.8 + f.radius) return true;
+      if (len(g.space.delta(s.pos, f.pos)) > s.radius + f.radius) return true; // (as near as you collect one)
       g.achievements.fragmentLost(f.type, false);
       g.burst(f.pos, 24, 200, [MINERALS[f.type].color, '#ffffff'], 1, false);
       return false;
@@ -717,10 +762,20 @@ export class Pilots {
     return Math.atan2(at.y, at.x);
   }
 
-  /** Fire if the nose is on `aim` and the target (`gap` wu off) is in range. */
-  private fireWhenAimed(p: Pilot, aim: number, gap: number): void {
+  /** How good a shot it is, 0 (worst) .. 1 (best): its role's average, and its place in the spread (DESIGN §7.7). */
+  accuracy(p: Pilot): number {
+    const mean = p.role === 'police' ? t().accPolice : p.role === 'pirate' || p.role === 'invader' ? t().accPirate : t().accBystander;
+    return clamp(mean + p.aimZ * t().accSpread, 0, 1);
+  }
+
+  /**
+   * Fire if the nose is on `aim` and the target (`gap` wu off) is in range. `spare`: not with a mineral fragment
+   * in the way (mining: it doesn't shoot what it's after).
+   */
+  private fireWhenAimed(p: Pilot, aim: number, gap: number, spare = false): void {
     const s = p.ship;
     if (!p.gun || !s.hardpointAlive[p.gunHp] || p.insideShield) return; // no weapons inside a station's shield
+    if (spare && this.fragmentInLine(p, gap + 150)) return;
     const rapid = p.gun === 'rapid';
     const range = rapid ? tuning.weapons.rapid.bulletSpeed * tuning.weapons.rapid.bulletLife : tuning.gun.bulletSpeed * tuning.gun.bulletLife;
     if (gap > range * 0.85 || Math.abs(wrapAngle(aim - s.angle)) > t().aimDeg * DEG) return;
@@ -729,7 +784,9 @@ export class Pilots {
     p.fireIn = rapid ? 1 / tuning.weapons.rapid.rate : t().fireEvery * rand(0.8, 1.3);
     const g = this.game;
     const kind = p.gun;
-    const dir = fromAngle(s.angle + (rapid ? rand(-1, 1) * tuning.weapons.rapid.spreadDeg * DEG : 0));
+    // Its aim: each shot off by a little (a good shot) or a lot (a poor one); the rapid cannon's spread on top.
+    const err = gauss() * (t().aimErrWorst + (t().aimErrBest - t().aimErrWorst) * this.accuracy(p)) * DEG;
+    const dir = fromAngle(s.angle + err + (rapid ? rand(-1, 1) * tuning.weapons.rapid.spreadDeg * DEG : 0));
     const pos = add(s.pos, rotate(add(s.hardpoints[p.gunHp], vec(WEAPONS[kind].muzzle * SHIP_SCALE, 0)), s.angle));
     g.space.wrap(pos);
     const w = rapid ? tuning.weapons.rapid : tuning.gun;

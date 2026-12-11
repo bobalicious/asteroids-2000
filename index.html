@@ -106,12 +106,14 @@
       #dock .it.disabled .gold, #dock .it.disabled .cyan, #dock .it.disabled .red, #dock .it.disabled .amber, #dock .it.disabled .green, #dock .it.disabled .white { color: inherit; text-shadow: none; }
       #dock .tag { display: inline-block; font-size: 11px; padding: 2px 7px; border: 1px solid currentColor; letter-spacing: 2px; white-space: nowrap; flex: none; }
       #dock .ktag { width: 96px; text-align: center; }
-      #dock .jicons { display: flex; width: 69px; margin-right: 2px; font-size: 22px; line-height: 1; flex: none; }
-      #dock .jicons > span { width: 23px; text-align: center; }
+      #dock .jicons { display: flex; align-items: center; width: 69px; margin-right: 2px; flex: none; }
+      #dock .jicons > span { width: 23px; height: 20px; display: flex; align-items: center; justify-content: center; }
+      #dock .jicon { width: 18px; height: 18px; display: block; filter: drop-shadow(0 0 3px currentColor); }
       /* The pay: a fixed column, so the icons before it line up whatever the number of digits. */
       #dock .jpay { width: 56px; flex: none; text-align: right; }
       #dock .jtext > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      #dock .jkey { font-size: 16px; vertical-align: -2px; }
+      #dock .jkey { display: inline-block; width: 15px; height: 15px; vertical-align: -3px; }
+      #dock .jkey .jicon { width: 15px; height: 15px; }
       #dock .bar { height: 7px; background: #2a0f26; position: relative; margin-top: 6px; }
       #dock .bar > i { position: absolute; left: 0; top: 0; bottom: 0; background: #39f6ff; box-shadow: 0 0 6px #39f6ff; }
       #dock .bar.amber > i { background: #ffb020; box-shadow: 0 0 6px #ffb020; }

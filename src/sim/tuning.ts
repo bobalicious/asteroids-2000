@@ -30,7 +30,8 @@ export const tuning = {
   weapons: {
     /** A spare cannon (e.g. for a second hardpoint). The cannon itself is tuned under `gun`. */
     peaPrice: 60,
-    rapid: { price: 250, damage: 0.5, rate: 10, bulletSpeed: 900, bulletLife: 0.8, spreadDeg: 2 },
+    /** (Damage 0.75: three-quarters of the cannon's, from you, 2026-12-11; it was 0.5.) */
+    rapid: { price: 250, damage: 0.75, rate: 10, bulletSpeed: 900, bulletLife: 0.8, spreadDeg: 2 },
     missile: {
       price: 300,
       /** Fired at this speed on top of the ship's velocity, then its own engine accelerates it. */
@@ -455,8 +456,21 @@ export const tuning = {
     rockReach: 1400,
     fragReach: 900,
     standoff: 250,
+    /** Travelling or looking for somewhere to mine: it goes out of its way for a fragment within this (wu) [PROPOSED]. */
+    fragDetour: 500,
     /** Its guns: lined up within this many degrees to fire; seconds between cannon shots. */
     aimDeg: 5,
+    /**
+     * How good a shot [DECIDED: bystanders worst, then pirates, then police, overlapping; numbers PROPOSED]: each
+     * pilot's accuracy (0..1) is its role's average plus its own draw (a bell curve) × the spread. Each shot is off by
+     * a random amount: typically aimErrWorst degrees at accuracy 0, aimErrBest at 1.
+     */
+    accBystander: 0.3,
+    accPirate: 0.55,
+    accPolice: 0.75,
+    accSpread: 0.15,
+    aimErrWorst: 8,
+    aimErrBest: 0.5,
     fireEvery: 0.45,
     /** Hit by a rock: turns and shoots it unless more than this many rocks are within this reach (wu). */
     crowdRocks: 4,

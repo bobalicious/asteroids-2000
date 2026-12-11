@@ -357,7 +357,7 @@ Five weapons, plus the tools (equipment): scanner, tractor beam and escape pod. 
   | Item | Price | Ammo | Numbers |
   |---|---|---|---|
   | Cannon | 60 (a spare) | 50 for 5 (shared with the rapid) | 1 damage; 4 shots in flight |
-  | Rapid cannon | 250 | cannon ammo | 0.5 damage, 10 shots/s, ±2° spread |
+  | Rapid cannon | 250 | cannon ammo | 0.75 damage (three-quarters of the cannon's; raised from 0.5, from you, 2026-12-11), 10 shots/s, ±2° spread |
   | Missiles | 300 | 5 for 25 | engine burns 1.5 s; +4 damage on the rock it hits; blast radius 170, up to 5 damage; recoil kicks a Class 2 ship back ~43 wu/s |
   | Homing missiles | 500 | 4 for 40 | lock lasts 3.5 s, then it coasts; +2 damage on the rock it hits; blast radius 90, up to 3 damage; target range 1800 |
   | Shockwave | 400 | none | hold FIRE: 8 waves/s, each a 60° cone reaching 700, up to 0.5 damage and a shove point-blank, falling off with distance. Energy 100: drains 60/s (about 1.7 s of use); run dry → 3 s locked out; refills 20/s (5 s from empty) starting 0.4 s after you let go. Damage sparks come from random points on the side of each rock facing the wave, so they move about over that face |
@@ -528,12 +528,13 @@ Other ships going about their business: miners and couriers first; pirates and a
 - Build notes, PROPOSED: they're **fully simulated everywhere**, like the rocks already are; it's cheap (collisions already use a grid). Ships far from you decide what to do less often.
 
 **Modes**
-- **Docked:** **full docking**, like yours, at the station's only port. **A ship in the port blocks it**, you included: an annoyance, but it happens. It stays **10–30 s** (random), then has to **undock and clear the station** before it chooses its next mode:
+- **Docked:** **full docking**, like yours, at the station's only port. **A ship in the port blocks it**, you included: an annoyance, but it happens. **Coming in, a ship only blocks the port once its lights would be green [DECIDED, from you, 2026-12-11]:** inside the shield and slow enough to dock, as for you (before, any ship on its way in through the shield blocked it). It stays **10–30 s** (random), then has to **undock and clear the station** before it chooses its next mode:
   - mine nearby,
   - travel to another station,
   - or travel to a spot in the world and start mining there.
 - **Travel:** fly to a destination (a station, or a place to mine). Arriving at a station, it docks. Arriving at a mining spot, it mines.
 - **Mining:** target nearby rocks and destroy them, and **collect the fragments**. After a while (a chance, all the time, growing the longer it's been there) it moves on: to a station, or to another place to mine.
+  - **Better at collecting fragments [from you, 2026-12-11: "not great at collecting the fragments"]:** build notes (PROPOSED): it flies to meet a fragment allowing for its drift, and picks it up as near as you do; it holds fire while a fragment is in its line of fire (it was shooting them to bits); it doesn't move on while there are fragments within reach; and travelling or looking for somewhere to mine, it fetches one within **500 wu** (dev panel). In a test (a mining pilot, three 90 s runs) it picked up 33 of the 35 fragments that dropped near it and shot 1; before, 15 of 21, shooting 4.
 - **Defensive:** keep **rocks between itself and the threat**.
 - **Escape:** leave the area until it's **far enough** from the threat. Then: if its **shield is damaged**, a growing chance it goes to a **station**; otherwise it goes **back to what it was doing**.
 - **Aggressive:** attack the player or another ship, in one of two styles:
@@ -625,6 +626,7 @@ Other ships going about their business: miners and couriers first; pirates and a
   - Size goes with the cube root of the hull's mass: a Dart is about 0.8× a Standard, a Hulk about 1.7×.
   - The whoomp is a hot flash, then a shock ring racing out to 5× the ship's radius × size and thinning as it fades.
   - The ship bits are pieces of its own outline, in its colour, hot at first, tumbling away; burning chunks and sparks go with them.
+- **How good a shot [DECIDED, from you, 2026-12-11]:** every pilot has its own accuracy, set when the ship is made. From least to most accurate on average: **bystanders, pirates, police**, with overlap (a small chance a bystander is a better shot than a police pilot). Build notes (PROPOSED, dev panel): accuracy 0..1 is the role's average (bystanders 0.3, pirates 0.55, police 0.75) plus a bell-curve draw × 0.15; each shot is off by a random angle, typically 8° at accuracy 0 down to 0.5° at 1 (about 5.7° for a typical bystander, 3.9° a pirate, 2.4° a police pilot). A bystander beats a police pilot about 1.7% of the time, a pirate 12%.
 - **Police strength [DECIDED, from you, 2026-12-10]:** police shields are **50% stronger**. Police always have **at least the rapid-fire cannon**, which in practice means the rapid-fire cannon. A police ship that isn't actively firing at someone or evading goes after a pirate that's attacking a colleague. They still gang up: of the pirates attacking colleagues, one already being attacked by other police counts as much nearer. Build note (PROPOSED): "not actively firing" means it hasn't fired for 1 s. A formation follower takes its leader's target instead.
 - **Pirates [DECIDED]:** the role exists, but **none are in the game yet** (only for testing).
 - **Evading [DECIDED, from you, 2026-12-09]:** a ship fired on (a hit or a near miss) by more than one ship within 2 s evades at once. This is not a full flee. It jinks across the line of fire, this way and that, keeping its nose on the ship it's after and firing back (PROPOSED). Or it ducks behind a rock, keeping the rock between itself and the shooter, if one is feasibly close. Build notes (PROPOSED):
@@ -1206,6 +1208,7 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-10 | Weapons a further 50% more effective against ships: tried, too brutal, set back to as it was. Bystanders flee when their shield goes. Bigger ship explosions (bits of the ship, a whoomp, by hull size). Side marks only once a ship has fired | See §7.7 |
 | 2026-12-10 | Police never go for an innocent bystander. Stray shots don't drag a ship into a battle. With pirates in it, the police side against the pirates (their own side against everyone only in fights without pirates) | See §7.7 |
 | 2026-12-10 | Sound: 8-bit at heart, higher fidelity; sparse until combat, where overwhelming is good; volume by distance, loud sounds heard off-screen; variation on every play; no music. Built: the synthesiser, the catalogue (PROPOSED), first-draft sounds, the sound lab | See §3.5, docs/SOUND.md |
+| 2026-12-11 | Job board icons drawn as matching line icons (same size, lined up). Pilots' accuracy: bystanders, then pirates, then police, overlapping. Pilots better at collecting fragments. An incoming ship only blocks a port once its lights would be green. Rapid cannon damage 0.75 (was 0.5) | See §7.7, §6.1 |
 | 2026-12-11 | Sound: steeper fall-off with distance (5, was 3; PROPOSED). Jets a touch quieter. A "hrrrruuuurrrmmm" while the station pulls you in; a low rising beep-beep-beep while the docking lights are green for you. Mineral chime softened (no grating); the shield buzz holds its note, drifting a little up or down each hit | See docs/SOUND.md |
 | 2026-12-11 | Sound: rocks breaking by size and how hard they're hit, with a crack under the boom. Shield hits (yours, the stations') by how hard: a "zzzzaaaazzzzp" with the electric crackle over it; the shield animations sized to match | See docs/SOUND.md |
 | 2026-12-10 | Job board icons line up again. Nothing spawns in sight: docked starts only at stations out of sight, replacements arrive off screen. Lost bystanders and police replaced after a short time (5–12 s, PROPOSED). Damage pips only in combat (PROPOSED; "always" an option). Pirates hunt stragglers unless under direct fire | See §7.7 |

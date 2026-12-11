@@ -15,6 +15,18 @@ import type { Job } from '../sim/missions';
 import { hullGeometry, type Nozzle, type ShapeLine } from '../sim/ship';
 import { tuning } from '../sim/tuning';
 
+/**
+ * The job icons, drawn as line icons all the same size (the text symbols came from different fonts: the clock was
+ * bigger than the others, and they sat at different heights). They take the colour of what they're in.
+ */
+const svg = (body: string) => `<svg class="jicon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+const JOB_ICON = {
+  time: svg('<circle cx="10" cy="11" r="7"/><path d="M10 7.5V11l2.5 2"/><path d="M8 2.5h4"/>'),
+  // (The triangle and the cross as big as the clock's face, and on the same middle, so all three look one size.)
+  warn: svg('<path d="M10 1.6 19.2 18.4H0.8Z"/><path d="M10 7.6v5.2"/><circle cx="10" cy="15.5" r="0.5"/>'),
+  cant: svg('<path d="M3.5 4.5l13 13M16.5 4.5l-13 13"/>'),
+};
+
 interface Item {
   /** Plain text (list sections), worked out fresh each frame (prices change). */
   label: () => string;
@@ -554,8 +566,8 @@ export class DockMenu {
         html: () => {
           const p = ms.parts(j);
           // One fixed slot each, so they line up down the list (\ufe0e: drawn as text, not as an emoji).
-          const slot = (on: boolean, cls: string, ch: string) => `<span class="${on ? cls : ''}">${on ? ch + '\ufe0e' : ''}</span>`;
-          const icons = slot(!!p.time, 'white', '⏱') + slot(p.warnings.length > 0, 'amber', '⚠') + slot(!!ms.blocker(j), 'red', '✕');
+          const slot = (on: boolean, cls: string, icon: string) => `<span class="${on ? cls : ''}">${on ? icon : ''}</span>`;
+          const icons = slot(!!p.time, 'white', JOB_ICON.time) + slot(p.warnings.length > 0, 'amber', JOB_ICON.warn) + slot(!!ms.blocker(j), 'red', JOB_ICON.cant);
           return `${kindTag(p.type)}<div class="grow jtext"><div>${j.stops.map((id) => game.stationById(id).name).join(' → ')}</div><div class="tiny mute" style="margin-top:3px">${p.what}</div></div><span class="jicons">${icons}</span><span class="gold jpay">${j.pay}</span>`;
         },
         enabled: () => !ms.active && !ms.blocker(j),
@@ -746,7 +758,7 @@ export class DockMenu {
     } else if (s.layout === 'jobs') {
       html = `<div class="jobs"><div class="jlist">${s.items.length ? '' : '<div class="small mute">NO JOBS RIGHT NOW</div>'}${s.items
         .map((it, i) => (i === 0 || it.group !== s.items[i - 1].group ? `<div class="sec" style="margin-top:${i ? 14 : 0}px">${it.group === 'held' ? 'YOUR JOB' : `ON THE BOARD · ${ix((x) => x.group === 'board').length}`}</div>` : '') + slot(it, i, 'row'))
-        .join('')}<div class="tiny mute" style="margin-top:12px;line-height:1.8"><span class="jkey">⏱\ufe0e</span> TIME LIMIT &nbsp; <span class="jkey amber">⚠\ufe0e</span> WARNING &nbsp; <span class="jkey red">✕\ufe0e</span> CAN'T TAKE YET</div></div>
+        .join('')}<div class="tiny mute" style="margin-top:12px;line-height:1.8"><span class="jkey white">${JOB_ICON.time}</span> TIME LIMIT &nbsp; <span class="jkey amber">${JOB_ICON.warn}</span> WARNING &nbsp; <span class="jkey red">${JOB_ICON.cant}</span> CAN'T TAKE YET</div></div>
         <div class="panel jdetail"><div class="jd jhead hd" style="gap:14px"></div><div class="jmid"><canvas class="map"></canvas><div class="jd jroute grow" style="border-top:none"></div></div>
         <div class="jd jtime"></div><div class="jd jcontract"></div><div class="jd jwarn"></div><div class="jd jneeds"></div><div class="grow"></div><div class="jd jfoot hd"></div></div></div>`;
     }

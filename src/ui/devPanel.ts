@@ -162,8 +162,15 @@ export class DevPanel {
     pl.add(tp, 'rockReach', 200, 4000, 50).name('Mining: rocks within');
     pl.add(tp, 'fragReach', 0, 3000, 50).name('Mining: fragments within');
     pl.add(tp, 'standoff', 50, 800, 10).name('Mining: keeps off rock');
+    pl.add(tp, 'fragDetour', 0, 2000, 50).name('Travelling: fetches fragments within');
     pl.add(tp, 'aimDeg', 1, 30, 1).name('Fires within degrees');
     pl.add(tp, 'fireEvery', 0.1, 2, 0.05).name('Cannon: s between shots');
+    pl.add(tp, 'accBystander', 0, 1, 0.05).name('Accuracy: bystanders');
+    pl.add(tp, 'accPirate', 0, 1, 0.05).name('Accuracy: pirates');
+    pl.add(tp, 'accPolice', 0, 1, 0.05).name('Accuracy: police');
+    pl.add(tp, 'accSpread', 0, 0.5, 0.01).name('Accuracy: spread');
+    pl.add(tp, 'aimErrWorst', 0, 20, 0.5).name('Aim error at worst: deg');
+    pl.add(tp, 'aimErrBest', 0, 10, 0.25).name('Aim error at best: deg');
     pl.add(tp, 'crowdRocks', 0, 20, 1).name('Rock reflex: max rocks near');
     pl.add(tp, 'nearMiss', 0, 400, 10).name('Near miss within');
     pl.add(tp, 'nearMissWeight', 0, 1, 0.05).name('Near miss weight');
