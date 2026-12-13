@@ -931,6 +931,30 @@ export class Game {
     this.ship.angVel = 0;
   }
 
+  /**
+   * Dev: switch to the Hulk with the rapid cannon, homing missiles and shockwave fitted (first, in that order; the
+   * other hardpoints empty, what was on them kept in storage), all ammo at its maximum, fully repaired.
+   */
+  devHulk(): void {
+    if (!this.ship.alive || this.gameOver) return;
+    const hulk = HULLS.find((h) => h.id === 5)!;
+    if (this.ship.hullDef !== hulk) {
+      this.ship.setHull(hulk);
+      if (this.docked) this.ship.pos = add(this.station.portMouth, scale(this.station.portDir, this.ship.noseDist));
+      this.space.wrap(this.ship.pos);
+    }
+    const lo = this.loadout;
+    lo.fitted = this.ship.hardpoints.map(() => null);
+    (['rapid', 'homing', 'shockwave'] as WeaponKind[]).forEach((k, i) => {
+      if (i < lo.fitted.length) lo.fitted[i] = (lo.stored().find((it) => it.kind === k) ?? lo.add(k)).id;
+    });
+    lo.selected = 0;
+    for (const [kind, max] of Object.entries(tuning.station.ammoMax)) lo.ammo[kind as WeaponKind] = max;
+    this.ship.repair();
+    this.ship.shield = this.ship.shieldMax;
+    this.weapons.lock = null;
+  }
+
   devDestroyRandomEngine(): void {
     const ship = this.ship;
     if (!ship.alive || this.docked) return;

@@ -8,18 +8,40 @@
 //   the grapple (sim/cargo.ts). You dock with towed cargo still on the grapple to deliver it.
 //   Traits: a time limit, and volatile. Add more by adding a type to Trait, rules to TRAITS, and a roll in rollTraits().
 //   Multiple stops: `stops` is already a list, delivered in order (the board only makes one-stop jobs for now).
+//   Pirate jobs (DESIGN §8.6): 'bounty' goes after a pirate or a gang in an area (`pickup`); 'posse' goes with
+//   a posse after a gang. Nothing to carry and no station to go to (`stops` is empty): paid on the spot.
 // You hold one job at a time.
 
 import { type V, add, clamp, fromAngle, len } from '../core/vec';
 import { CAPTURE_KINDS, CARGO, type CargoType, type TowKind } from '../data/cargo';
+import { HULLS, type HullDef } from '../data/hulls';
 import { SCAN_KINDS, SCANS, type ScanKind } from '../data/anomalies';
 import { JOB_REP } from '../data/reputation';
 import type { Cargo } from './cargo';
 import type { Game } from './game';
+import type { Pilot } from './pilots';
 import type { Station } from './station';
 import { tuning } from './tuning';
 
-export type JobKind = 'deliver' | 'capture' | 'scan';
+export type JobKind = 'deliver' | 'capture' | 'scan' | 'bounty' | 'posse';
+
+/** A pirate a job's after: its ship and skill, its share of the bounty, and (once it's out there) its pilot. */
+export interface Wanted {
+  hull: HullDef;
+  skill: number;
+  share: number;
+  pilot?: Pilot;
+  /** Gone (destroyed, by anyone). */
+  done: boolean;
+}
+
+/** One of a posse. */
+export interface Hand {
+  hull: HullDef;
+  skill: number;
+}
+
+const isPirateJob = (job: Job) => job.kind === 'bounty' || job.kind === 'posse';
 
 // ---------- traits ----------
 /**
@@ -75,6 +97,15 @@ export interface Job {
   minRep: number;
   /** Job clock (Missions.clock) when it was accepted. */
   acceptedAt: number;
+  /**
+   * Pirate jobs: the pirates (`pickup` is the middle of their area), and the posse; whether the pirates are out
+   * there yet; whether you've been in the posse's fight; the bounty earned so far.
+   */
+  wanted?: Wanted[];
+  posse?: Hand[];
+  spawned?: boolean;
+  involved?: boolean;
+  earned?: number;
 }
 
 /** How a trait reads, pays and behaves. */
@@ -283,9 +314,16 @@ export class Missions {
     this.boards.set(station.id, jobs);
   }
 
+  /** Posse jobs are on the boards once you've destroyed a pirate (by hunter reputation, so once per game). */
+  posseOpen(): boolean {
+    return this.game.rep.of('hunter') >= m().posseOpen;
+  }
+
   /** A random job from `station` (any reputation). */
   private rollJob(station: Station, others: Station[]): Job {
     const pick = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
+    if (this.posseOpen() && Math.random() < m().posseChance) return this.makePirateJob('posse', station, this.gangSize());
+    if (Math.random() < m().bountyChance) return this.makePirateJob('bounty', station, Math.random() < m().singleChance ? 1 : this.gangSize());
     const r = Math.random();
     if (r < m().smallChance) return this.makeJob('deliver', 'small', station, [pick(others)]);
     if (r < m().smallChance + m().heavyChance) return this.makeJob('deliver', 'heavy', station, [pick(others)]);
@@ -335,8 +373,59 @@ export class Missions {
     return { id: this.nextId++, kind, from: from.id, stops: stops.map((s) => s.id), next: 0, cargo, pickup, grappled: false, scan, scanned: false, bonus: false, traits, pay, distance, rep, minRep, acceptedAt: 0 };
   }
 
+  /** A gang: 2 to gangMax. */
+  private gangSize(): number {
+    return 2 + Math.floor(Math.random() * (Math.max(2, Math.round(m().gangMax)) - 1));
+  }
+
+  /**
+   * A pirate job from `from` (DESIGN §8.6): `n` pirates in an area out in the field. Each pirate's bounty is by its
+   * hull's class, its skill and the size of the gang; split equally. A posse's pay is the gang's bounty × posseCut,
+   * shared equally between the posse and you.
+   */
+  private makePirateJob(kind: 'bounty' | 'posse', from: Station, n: number, pickup?: V, posseSize?: number): Job {
+    const area = pickup ?? this.pickupNear(from);
+    const hull = () => {
+      const total = HULLS.reduce((t, h) => t + 1 / h.price, 0);
+      let r = Math.random() * total;
+      for (const h of HULLS) if ((r -= 1 / h.price) <= 0) return h;
+      return HULLS[0];
+    };
+    const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+    const cheapest = Math.min(...HULLS.map((h) => h.price));
+    const value = (h: HullDef, skill: number) => m().bountyBase * Math.max(1, Math.sqrt(h.price / cheapest)) * (1 + m().bountySkillPay * skill) * (1 + m().gangBonus * (n - 1));
+    const wanted: Wanted[] = Array.from({ length: n }, () => {
+      const h = hull();
+      const skill = clamp(m().bountySkill + gauss() * m().bountySkillSpread, 0, 1);
+      return { hull: h, skill, share: value(h, skill), done: false };
+    });
+    // Split equally.
+    const bounty = wanted.reduce((t, w) => t + w.share, 0);
+    for (const w of wanted) w.share = Math.round(bounty / n);
+    let posse: Hand[] | undefined;
+    let pay = wanted.reduce((t, w) => t + w.share, 0);
+    if (kind === 'posse') {
+      const size = posseSize ?? Math.round(m().posseMin + Math.random() * (m().posseMax - m().posseMin));
+      posse = Array.from({ length: Math.max(1, size) }, () => ({ hull: hull(), skill: m().posseSkillMin + Math.random() * (m().posseSkillMax - m().posseSkillMin) }));
+      pay = Math.round((pay * m().posseCut) / (posse.length + 1));
+    }
+    const distance = len(this.game.space.delta(from.pos, area));
+    const rep = Math.round(clamp(pay * m().repPerRisk, m().repMin, m().repMax));
+    const minRep = Math.round(Math.max(0, rep - m().repOpen) * m().repNeed);
+    // (Nothing to carry: `cargo` is unused.)
+    return { id: this.nextId++, kind, from: from.id, stops: [], next: 0, cargo: 'small', pickup: area, grappled: false, scanned: false, bonus: false, traits: [], pay, distance, rep, minRep, acceptedAt: 0, wanted, posse, spawned: false, involved: false, earned: 0 };
+  }
+
+  /** "A PIRATE", "A GANG OF 3 PIRATES". */
+  private pirates(job: Job): string {
+    const n = job.wanted!.length;
+    return n === 1 ? 'A PIRATE' : `A GANG OF ${n} PIRATES`;
+  }
+
   /** "SMALL PACKAGE → HALCYON", "CAPTURE SATELLITE → TALOS" */
   title(job: Job): string {
+    if (job.kind === 'bounty') return `BOUNTY: ${this.pirates(job)}`;
+    if (job.kind === 'posse') return `POSSE: ${this.pirates(job)}`;
     const to = job.stops.map((id) => this.game.stationById(id).name).join(' → ');
     if (job.kind === 'scan') return `SCAN ${SCANS[job.scan!].name} → ${to}`;
     return `${job.kind === 'capture' ? 'CAPTURE ' : ''}${CARGO[job.cargo].name} → ${to}`;
@@ -344,6 +433,7 @@ export class Missions {
 
   /** Board text for the job's needs and traits, e.g. "ON THE GRAPPLE · VOLATILE · WITHIN 1:05 · FAILS IF LATE". */
   terms(job: Job): string {
+    if (isPirateJob(job)) return this.parts(job).what;
     const base = job.kind === 'scan' ? ['NEEDS A SCANNER', ...(SCANS[job.scan!].effect ? [SCANS[job.scan!].effect] : [])] : job.kind === 'capture' ? ['NEEDS A TRACTOR BEAM'] : CARGO[job.cargo].towed ? ['ON THE GRAPPLE'] : [];
     const w = this.weight(job);
     if (w) base.push(w.warn ? `WEIGHT ${w.mass} (YOUR SHIP ${w.ship}): !! HEAVY FOR YOUR SHIP, ${w.accelPct}% ACCELERATION` : `WEIGHT ${w.mass} (YOUR SHIP ${w.ship})`);
@@ -352,6 +442,20 @@ export class Missions {
 
   /** The job in the board's slots (see JobParts). */
   parts(job: Job): JobParts {
+    if (isPirateJob(job)) {
+      const n = job.wanted!.length;
+      const what = n === 1 ? `1 PIRATE · ${job.wanted![0].hull.name.replace(/^CLASS \d+\s+/, '')}` : `GANG OF ${n} PIRATES`;
+      return {
+        type: job.kind === 'bounty' ? 'BOUNTY' : 'POSSE',
+        what: job.kind === 'posse' ? `${what} · POSSE OF ${job.posse!.length}` : what,
+        time: null,
+        ifLate: null,
+        lateFails: false,
+        fine: 0,
+        warnings: [],
+        needs: null,
+      };
+    }
     const towed = CARGO[job.cargo].towed;
     const p: JobParts = {
       type: job.kind === 'scan' ? 'SCAN' : job.kind === 'capture' ? 'CAPTURE' : towed ? 'HEAVY HAUL' : 'DELIVERY',
@@ -378,6 +482,7 @@ export class Missions {
    * the bar, and whether that's enough to warn about. Null for cargo in the hold.
    */
   weight(job: Job): { mass: number; ship: number; accelPct: number; warn: boolean } | null {
+    if (isPirateJob(job)) return null;
     const mass = CARGO[job.cargo].mass;
     if (!CARGO[job.cargo].towed || !mass) return null;
     const ship = this.game.ship.mass;
@@ -396,13 +501,26 @@ export class Missions {
 
   /** The station the held job goes to next. */
   destination(): Station | null {
-    return this.active ? this.game.stationById(this.active.stops[this.active.next]) : null;
+    return this.active && this.active.stops.length ? this.game.stationById(this.active.stops[this.active.next]) : null;
   }
 
   /** Where to head now: the job's cargo while it's out there and not on the grapple (or its scan target until scanned), otherwise the station. */
   waypoint(): { pos: V; name: string; cargo: boolean } | null {
     const job = this.active;
     if (!job) return null;
+    if (isPirateJob(job)) {
+      // The area until they're out there; then the nearest of them.
+      const g = this.game;
+      let best: Pilot | null = null;
+      let bestD = Infinity;
+      for (const w of job.wanted!) {
+        if (w.done || !w.pilot) continue;
+        const d = len(g.space.delta(g.ship.pos, w.pilot.ship.pos));
+        if (d < bestD) [best, bestD] = [w.pilot, d];
+      }
+      if (best) return { pos: best.ship.pos, name: 'PIRATE', cargo: true };
+      return { pos: job.pickup!, name: 'PIRATE AREA', cargo: true };
+    }
     const a = !job.scanned ? this.game.anomalies.forJob(job.id) : undefined;
     if (a) return { pos: a.pos, name: SCANS[a.kind].name, cargo: true };
     // (A scan job's cargo is a recovery bonus: optional, so it isn't where to head.)
@@ -443,6 +561,8 @@ export class Missions {
     this.game.achievements.jobTaken();
     this.game.sound('job.taken');
     const g = this.game;
+    if (job.kind === 'posse') g.pilots.spawnPosse(job.id, station, job.pickup!, job.posse!);
+    if (isPirateJob(job)) return true;
     if (job.kind === 'scan') g.anomalies.spawn(job.scan!, job.pickup!, job.id);
     else if (job.kind === 'capture') g.cargo.spawn(job.cargo as TowKind, job.pickup!, isVolatile(job), job.id, true);
     else if (CARGO[job.cargo].towed) {
@@ -524,11 +644,109 @@ export class Missions {
     const job = this.active;
     this.active = null;
     if (!job) return;
+    this.game.pilots.dismiss(job.id);
     const c = this.game.cargo.forJob(job.id);
     if (c) this.game.cargo.remove(c);
     if (this.game.cargo.hold?.jobId === job.id) this.game.cargo.hold = null;
     const a = this.game.anomalies.forJob(job.id);
     if (a && !keepEvent) this.game.anomalies.remove(a);
+  }
+
+  // ---------- pirate jobs ----------
+
+  /** Close enough to the area: the pirates appear (just out of sight), with some bystanders. */
+  private spawnPirates(job: Job): void {
+    const g = this.game;
+    if (job.spawned || g.docked || !g.ship.alive) return;
+    const near = m().bountyArea + m().bountyAppear;
+    if (len(g.space.delta(g.ship.pos, job.pickup!)) > near) return;
+    job.spawned = true;
+    const ps = g.pilots.spawnGang(job.id, job.pickup!, m().bountyArea, job.wanted!);
+    job.wanted!.forEach((w, i) => (w.pilot = ps[i]));
+    const lo = Math.round(m().bystandersMin);
+    g.pilots.spawnBystanders(job.pickup!, m().bountyArea * 1.5, lo + Math.floor(Math.random() * (Math.round(m().bystandersMax) - lo + 1)));
+    const n = job.wanted!.length;
+    this.say(n === 1 ? 'THE PIRATE IS NEARBY' : `THE ${n} PIRATES ARE NEARBY`, true);
+  }
+
+  /** You fired a weapon: near one of a posse job's pirates, you're in the fight. */
+  playerFired(): void {
+    const job = this.active;
+    if (job?.kind !== 'posse' || job.involved || !job.spawned) return;
+    const g = this.game;
+    const reach = tuning.camera.viewHeight * (16 / 9) * m().posseNear;
+    if (job.wanted!.some((w) => !w.done && w.pilot && len(g.space.delta(g.ship.pos, w.pilot.ship.pos)) < reach)) job.involved = true;
+  }
+
+  /**
+   * A ship's been destroyed (`byYou`: your killing shot). Any pirate you destroy earns hunter reputation (the first
+   * opens posse jobs). The held job's pirate: its bounty (the killing shot, the whole share; over half the damage, half).
+   */
+  shipDown(p: Pilot, byYou: boolean): void {
+    const g = this.game;
+    if (p.role === 'pirate' && byYou) {
+      const was = this.posseOpen();
+      g.rep.gain(m().pirateRep, 'hunter');
+      if (!was && this.posseOpen()) this.addNotice('POSSE JOBS ARE NOW ON THE JOB BOARDS', true, 6);
+    }
+    const job = this.active;
+    const w = job?.wanted?.find((x) => x.pilot === p);
+    if (!job || !w || w.done) return;
+    w.done = true;
+    if (job.kind === 'bounty') {
+      const yours = p.dmgAll > 0 ? p.dmgYou / p.dmgAll : 0;
+      let pay = 0;
+      if (byYou) {
+        pay = w.share;
+        this.say(`BOUNTY: +${pay} CREDS`, true);
+      } else if (yours > 0.5) {
+        pay = Math.round(w.share / 2);
+        this.say(`HALF BOUNTY (${Math.round(yours * 100)}% OF THE DAMAGE): +${pay} CREDS`, true, 'HALF BOUNTY');
+      } else this.say('PIRATE DESTROYED BY SOMEONE ELSE: NO BOUNTY', false, 'NO BOUNTY');
+      if (pay) {
+        g.credits += pay;
+        job.earned! += pay;
+        g.sound('money.paid');
+      }
+    }
+    if (job.wanted!.some((x) => !x.done)) return;
+    // The last of them.
+    if (job.kind === 'posse') {
+      if (!job.involved) {
+        this.failed(job);
+        this.endJob();
+        this.say('THE POSSE GOT THEM WITHOUT YOU: JOB FAILED', false, 'JOB FAILED');
+        return;
+      }
+      job.earned = job.pay;
+      g.credits += job.pay;
+      g.sound('money.paid');
+    }
+    const earned = job.earned!;
+    if (earned <= 0) {
+      this.endJob();
+      this.say('THE BOUNTY WENT TO OTHERS: JOB OVER', false, 'JOB OVER');
+      return;
+    }
+    const total = job.kind === 'posse' ? job.pay : job.wanted!.reduce((t, x) => t + x.share, 0);
+    g.rep.gain(Math.round((job.rep * earned) / total), JOB_REP[job.kind]);
+    g.achievements.delivered(job, false);
+    this.endJob();
+    this.say(job.kind === 'posse' ? `POSSE JOB DONE: +${earned} CREDS` : `BOUNTY JOB DONE: ${earned} CREDS IN ALL`, true, 'JOB DONE');
+  }
+
+  /**
+   * Dev (the job window, J): build a pirate job to order (`n` pirates, `posse` ships for a posse; the area
+   * `pickup`) and take it straight away, replacing any held job (no fine).
+   */
+  devPirates(kind: 'bounty' | 'posse', n: number, posse: number, pickup: V): Job {
+    this.endJob();
+    const g = this.game;
+    const job = this.makePirateJob(kind, g.station, n, pickup, posse);
+    this.board(g.station).push(job);
+    this.accept(g.station, job, true);
+    this.say(`DEV JOB: ${this.title(job)}`, true);
+    return job;
   }
 
   /**
@@ -612,6 +830,7 @@ export class Missions {
     this.clock += dt;
     const job = this.active;
     if (!job) return;
+    if (isPirateJob(job)) this.spawnPirates(job);
     for (const t of job.traits) {
       const end = rules(t).update?.(t, job, this.game);
       if (end) {

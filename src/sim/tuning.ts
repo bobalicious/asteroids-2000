@@ -361,6 +361,41 @@ export const tuning = {
     repEscape: 15,
     /** Reputation (general) for each rock destroyed. */
     repRock: 1,
+    /**
+     * Pirate jobs (DESIGN §8.6; numbers PROPOSED). Board shares: bounties, and (once open) posses. Half the
+     * bounties are one pirate; a gang is 2 to gangMax.
+     */
+    bountyChance: 0.2,
+    posseChance: 0.12,
+    singleChance: 0.5,
+    gangMax: 5,
+    /** The area: its radius (wu). The pirates appear (out of sight, in it) once you're within bountyAppear of its edge. */
+    bountyArea: 1500,
+    bountyAppear: 300,
+    /** A bounty's pirates open fire on a bystander only with you within this many screens (widths) of them. */
+    bountyNear: 0.8,
+    /** Bystanders that appear with them, min to max. */
+    bystandersMin: 1,
+    bystandersMax: 3,
+    /** Bounty per pirate: bountyBase × hull class × (1 + bountySkillPay × skill) × (1 + gangBonus × (gang − 1)). */
+    bountyBase: 60,
+    bountySkillPay: 2,
+    gangBonus: 0.15,
+    /** Pirates' skill (0–1): drawn from a bell curve round this, this spread (low to start, so you stand a chance). */
+    bountySkill: 0.15,
+    bountySkillSpread: 0.1,
+    /** Hunter reputation for destroying any pirate yourself; posse jobs open at this much hunter reputation. */
+    pirateRep: 8,
+    posseOpen: 5,
+    /** Posse: how many ships (min to max), their skill (min to max). */
+    posseMin: 1,
+    posseMax: 4,
+    posseSkillMin: 0.2,
+    posseSkillMax: 0.8,
+    /** Posse pay: the gang's bounty × this, shared equally between the posse and you. */
+    posseCut: 0.8,
+    /** Involved in a posse's fight: you fired within this many screens (widths) of a pirate. */
+    posseNear: 1,
   },
   anomalies: {
     /**
@@ -555,6 +590,21 @@ export const tuning = {
     policeBusy: 1,
     pirateBreakRate: 0.5,
     pirateRout: 0.35,
+    /**
+     * A posse on its way to the area keeps pace with you (DESIGN §8.6, PROPOSED): it holds a place this far (wu) nearer
+     * the area than you, makes up any gap at this rate (per second), and goes no faster than this × its cruise.
+     */
+    posseLead: 300,
+    posseCatchUp: 0.5,
+    posseFast: 1.3,
+    /** Pirates on a bounty (DESIGN §8.6): their chances of breaking off or running × this (less likely to flee; PROPOSED). */
+    gangFlee: 0.3,
+    /**
+     * Skill (bounty pirates and posses, 0–1) to accuracy: skillAccMin at 0 to skillAccMax at 1 (PROPOSED: from a
+     * bystander's worst to better than the police).
+     */
+    skillAccMin: 0.1,
+    skillAccMax: 0.95,
     /** Evading: not fired on by more than one ship for this many s, it gets back to it (PROPOSED). */
     evadeCalm: 1.5,
     /** Fleeing: this chance it goes for cover behind a rock (not a small one) whose far side is within this reach (wu) and away from the shooter; it leaves cover if the shooter comes this close (wu), and once left alone this long (s), it's done. */

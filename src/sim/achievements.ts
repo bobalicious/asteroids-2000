@@ -9,6 +9,7 @@ import { insideConvex } from '../core/geom';
 import { ACHIEVEMENTS, ACHIEVEMENT_IDS, type AchievementId } from '../data/achievements';
 import type { ScanKind } from '../data/anomalies';
 import { CARGO } from '../data/cargo';
+import { JOB_REP } from '../data/reputation';
 import { WEAPONS, type WeaponKind } from '../data/weapons';
 import type { Cargo } from './cargo';
 import type { Game } from './game';
@@ -23,7 +24,11 @@ interface Saved {
 
 /** The four kinds of job the board shows (DELIVERY, HEAVY HAUL, CAPTURE, SCAN). */
 const boardType = (job: Job) => (job.kind === 'deliver' && CARGO[job.cargo].towed ? 'heavy' : job.kind);
-const BOARD_TYPES = 4;
+/**
+ * Every type of job the board offers (Jack of all Trades): each kind of job (JOB_REP lists them all, so a new
+ * kind is counted without touching this), with deliveries split into small and heavy.
+ */
+const BOARD_TYPES = new Set<string>([...Object.keys(JOB_REP), 'heavy']);
 const DIAMOND = 2;
 const DART = 1;
 /** Every weapon (equipment, such as the tractor beam, isn't one). */
@@ -316,7 +321,7 @@ export class Achievements {
     if (this.captures >= 10) this.unlock('fisher');
     if (this.scans >= 10) this.unlock('interested');
     if (this.jobStreak >= 5) this.unlock('reliableJoe');
-    if (this.jobTypes.size >= BOARD_TYPES) this.unlock('jackOfAllTrades');
+    if ([...BOARD_TYPES].every((k) => this.jobTypes.has(k))) this.unlock('jackOfAllTrades');
     if (g.stations.every((s) => this.deliveredTo.has(s.id))) this.unlock('santa');
   }
 

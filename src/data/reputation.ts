@@ -12,7 +12,7 @@ export const REPS: Record<RepKind, { name: string; short: string }> = {
   courier: { name: 'COURIER', short: 'COUR' },
   researcher: { name: 'RESEARCHER', short: 'RSCH' },
   rescuer: { name: 'RESCUER', short: 'RESC' },
-  // Pirates and aliens (none yet).
+  // Pirates (bounty and posse jobs, DESIGN §8.6) and aliens (none yet).
   hunter: { name: 'HUNTER', short: 'HUNT' },
 };
 
@@ -23,4 +23,6 @@ export const JOB_REP: Record<JobKind, RepKind> = {
   deliver: 'courier',
   capture: 'rescuer',
   scan: 'researcher',
+  bounty: 'hunter',
+  posse: 'hunter',
 };

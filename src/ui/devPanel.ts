@@ -139,6 +139,29 @@ export class DevPanel {
     mi.add(t.missions, 'heavyWarn', 0, 1, 0.01).name('Heavy warning below accel share');
     mi.add(t.missions, 'captureMin', 500, 15000, 100).name('Capture: min distance');
     mi.add(t.missions, 'captureMax', 500, 15000, 100).name('Capture: max distance');
+    const pj = mi.addFolder('Pirate jobs (§8.6)').close();
+    pj.add(t.missions, 'bountyChance', 0, 1, 0.05).name('Board: bounty');
+    pj.add(t.missions, 'posseChance', 0, 1, 0.01).name('Board: posse (once open)');
+    pj.add(t.missions, 'singleChance', 0, 1, 0.05).name('Bounty: one pirate chance');
+    pj.add(t.missions, 'gangMax', 2, 8, 1).name('Gang: most pirates');
+    pj.add(t.missions, 'bountyArea', 200, 4000, 50).name('Area radius (wu)');
+    pj.add(t.missions, 'bountyAppear', -1000, 3000, 50).name('Pirates appear: you within this of the edge');
+    pj.add(t.missions, 'bountyNear', 0.1, 3, 0.05).name('Pirates fire on bystanders: you within screens');
+    pj.add(t.missions, 'bystandersMin', 0, 6, 1).name('Bystanders: min');
+    pj.add(t.missions, 'bystandersMax', 0, 6, 1).name('Bystanders: max');
+    pj.add(t.missions, 'bountyBase', 0, 500, 5).name('Bounty: base per pirate');
+    pj.add(t.missions, 'bountySkillPay', 0, 5, 0.1).name('Bounty: × (1 + this × skill)');
+    pj.add(t.missions, 'gangBonus', 0, 1, 0.01).name('Bounty: + per extra in gang');
+    pj.add(t.missions, 'bountySkill', 0, 1, 0.01).name('Pirate skill: average');
+    pj.add(t.missions, 'bountySkillSpread', 0, 0.5, 0.01).name('Pirate skill: spread');
+    pj.add(t.missions, 'pirateRep', 0, 50, 1).name('Hunter rep per pirate');
+    pj.add(t.missions, 'posseOpen', 0, 100, 1).name('Posse jobs open at hunter rep');
+    pj.add(t.missions, 'posseMin', 1, 8, 1).name('Posse: fewest');
+    pj.add(t.missions, 'posseMax', 1, 8, 1).name('Posse: most');
+    pj.add(t.missions, 'posseSkillMin', 0, 1, 0.05).name('Posse skill: min');
+    pj.add(t.missions, 'posseSkillMax', 0, 1, 0.05).name('Posse skill: max');
+    pj.add(t.missions, 'posseCut', 0, 2, 0.05).name('Posse pay: share of bounty');
+    pj.add(t.missions, 'posseNear', 0.2, 3, 0.1).name('Posse: involved within screens');
 
     const pl = this.gui.addFolder('Other pilots').close();
     const tp = t.pilots;
@@ -228,6 +251,12 @@ export class DevPanel {
     pl.add(tp, 'pirateBreak', 0, 1, 0.05).name('Pirates: may break off below health');
     pl.add(tp, 'pirateBreakRate', 0, 3, 0.05).name('Pirates: break-off chance /s');
     pl.add(tp, 'pirateRout', 0, 1, 0.05).name('Pirates: run when side loses a ship');
+    pl.add(tp, 'gangFlee', 0, 1, 0.05).name('Bounty pirates: flee chances ×');
+    pl.add(tp, 'posseLead', -1000, 2000, 50).name('Posse: lead on you (wu)');
+    pl.add(tp, 'posseCatchUp', 0, 3, 0.05).name('Posse: catch-up rate');
+    pl.add(tp, 'posseFast', 0.5, 3, 0.05).name('Posse: top speed × cruise');
+    pl.add(tp, 'skillAccMin', 0, 1, 0.05).name('Skill 0: accuracy');
+    pl.add(tp, 'skillAccMax', 0, 1, 0.05).name('Skill 1: accuracy');
 
     const rp = this.gui.addFolder('Reputation & achievements').close();
     rp.add(t.missions, 'repPerRisk', 0, 0.5, 0.005).name('Rep per risk (creds)');

@@ -25,4 +25,5 @@ export const DEV_CONTROLS: Control[] = [
   { keys: 'T', what: 'TELEPORT TO STATION (PANEL OPEN)' },
   { keys: 'C', what: '+100 CREDS (PANEL OPEN)' },
   { keys: 'X', what: 'DESTROY A RANDOM ENGINE (PANEL OPEN)' },
+  { keys: 'H', what: 'HULK: RAPID, HOMING, SHOCKWAVE, FULL AMMO (PANEL OPEN)' },
 ];

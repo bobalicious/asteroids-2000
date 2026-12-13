@@ -50,6 +50,7 @@ input.onPress = (a) => {
   if (panel?.isOpen && a === 'devTeleport') game.devTeleportToStation();
   if (panel?.isOpen && a === 'devCreds') game.credits += 100;
   if (panel?.isOpen && a === 'devBreakEngine') game.devDestroyRandomEngine();
+  if (panel?.isOpen && a === 'devHulk') game.devHulk();
 };
 canvas.addEventListener('pointerdown', () => canvas.focus());
 

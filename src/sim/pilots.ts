@@ -36,14 +36,19 @@ export type PilotMode =
   | 'evade'
   | 'attack'
   | 'patrol'
-  | 'pause';
+  | 'pause'
+  /** A bounty's pirates, and a posse that's got there: round the middle of the area (`lair`), a gang in formation. */
+  | 'prowl'
+  /** A posse waiting outside the station's shield for you to launch. */
+  | 'muster';
 
 /**
  * Who a pilot is (DESIGN §7.7, "Roles and sides"): it's fixed for the ship, and it decides which side it takes in
- * a battle. Bystanders are the miners and couriers; police guard a station; pirates attack on sight (for testing:
- * none in the game yet); invaders are for the incursion missions to come.
+ * a battle. Bystanders are the miners and couriers; police guard a station; pirates attack on sight (bounty jobs'
+ * targets; the dev panel can add more); the posse is hired, like you, to go after a bounty's pirates (DESIGN §8.6);
+ * invaders are for the incursion missions to come.
  */
-export type Role = 'bystander' | 'police' | 'pirate' | 'invader';
+export type Role = 'bystander' | 'police' | 'pirate' | 'posse' | 'invader';
 
 /**
  * A battle: any ship-to-ship fight. Each ship in it is on a side: 0 the aggressor's, 1 the defender's, 2 and up a
@@ -130,6 +135,21 @@ export class Pilot {
     s.shield = full ? s.shieldMax : Math.min(s.shield, s.shieldMax);
   }
   home: Station | null = null;
+  /**
+   * Bounty pirates and posses (DESIGN §8.6): skill 0–1 (sets its aim, in place of its role's), the job it's part of,
+   * its group (a gang or a posse: they keep together in formation), and the middle of the area it prowls round.
+   */
+  skill: number | null = null;
+  jobId: number | null = null;
+  group: number | null = null;
+  lair: V | null = null;
+  /** The job's over: taken away once out of sight. */
+  dismissed = false;
+  /** A bounty's pirate: you've fired on it or its gang (until then, a bystander it attacks only evades it). */
+  provoked = false;
+  /** Damage it's taken (shield and hull), and how much of that was yours: a bounty's share goes by these. */
+  dmgAll = 0;
+  dmgYou = 0;
   /** Things near it, looked up now and then (to steer round). */
   near: Body[] = [];
   senseIn = 0;
@@ -290,14 +310,14 @@ export class Pilots {
   }
 
   /** A new pilot: a hull and loadout from what you could buy (cheaper ones more often). */
-  private make(role: Role = 'bystander'): Pilot {
+  private make(role: Role = 'bystander', hull?: HullDef): Pilot {
     const g = this.game;
-    const p = new Pilot(pick(HULLS, (h) => 1 / h.price));
+    const p = new Pilot(hull ?? pick(HULLS, (h) => 1 / h.price));
     p.role = role;
     // Hardpoint 1 always has a weapon; the rest may be empty. Cheaper things more often. Pirates always have a gun
     // on it (they're there to fight); police always the rapid-fire cannon (at least: it's the best gun a pilot uses).
     const kinds = Object.keys(WEAPONS) as WeaponKind[];
-    const weapons = role === 'bystander' ? kinds.filter((k) => WEAPONS[k].weapon) : role === 'police' ? (['rapid'] as WeaponKind[]) : (['pea', 'rapid'] as WeaponKind[]);
+    const weapons = role === 'bystander' ? kinds.filter((k) => WEAPONS[k].weapon) : role === 'police' ? (['rapid'] as WeaponKind[]) : (['pea', 'rapid'] as WeaponKind[]); // (pirates, posses)
     p.fitted = p.ship.hardpoints.map((_, i) => (i === 0 ? pick(weapons, (k) => 1 / g.weaponPrice(k)) : Math.random() < 0.4 ? null : pick(kinds, (k) => 1 / g.weaponPrice(k))));
     p.pace = rand(0.8, 1.2);
     p.gunHp = p.fitted.findIndex((k) => k === 'pea' || k === 'rapid');
@@ -341,8 +361,120 @@ export class Pilots {
   }
 
   /** Could you see something at `pos` (within `r`)? With a margin: "out of sight" is some way off the screen. */
-  private inSight(pos: V, r = 0): boolean {
+  inSight(pos: V, r = 0): boolean {
     return len(this.game.space.delta(this.game.ship.pos, pos)) - r < tuning.camera.viewHeight * 1.6;
+  }
+
+  // ---------- pirate jobs (DESIGN §8.6) ----------
+
+  private nextGroup = 1;
+
+  /**
+   * Somewhere out of sight within `spread` of `centre` (clear of rocks). None of it out of sight: straight out
+   * from you through the centre, until it is.
+   */
+  private outOfSight(centre: V, spread: number, r: number): V {
+    const g = this.game;
+    for (let k = 0; k < 60; k++) {
+      const q = add(centre, fromAngle(Math.random() * Math.PI * 2, spread * Math.sqrt(Math.random())));
+      g.space.wrap(q);
+      if (this.inSight(q, r + 150)) continue;
+      if (g.asteroids.some((a) => len(g.space.delta(a.pos, q)) < a.radius + r + 60)) continue;
+      return q;
+    }
+    const out = norm(g.space.delta(g.ship.pos, centre));
+    const q = add(g.ship.pos, scale(len(out) ? out : vec(1, 0), tuning.camera.viewHeight * 1.6 + r + 200));
+    g.space.wrap(q);
+    return q;
+  }
+
+  /** A bounty's pirates: together, just out of sight, round the middle of its area (`lair`), which they prowl as a gang. */
+  spawnGang(jobId: number, lair: V, spread: number, crew: { hull: HullDef; skill: number }[]): Pilot[] {
+    const g = this.game;
+    const group = this.nextGroup++;
+    const out: Pilot[] = [];
+    let first: V | null = null;
+    for (const c of crew) {
+      const p = this.make('pirate', c.hull);
+      p.skill = c.skill;
+      p.jobId = jobId;
+      p.group = group;
+      p.lair = vec(lair.x, lair.y);
+      // (The first anywhere out of sight in the area; the rest near it.)
+      p.ship.pos = first ? this.outOfSight(first, 350, p.ship.radius) : this.outOfSight(lair, spread, p.ship.radius);
+      first ??= p.ship.pos;
+      p.ship.angle = Math.random() * Math.PI * 2;
+      p.ship.vel = fromAngle(p.ship.angle, rand(40, 100));
+      p.station = g.nearestStation(p.ship.pos);
+      this.setMode(p, 'prowl');
+      this.list.push(p);
+      out.push(p);
+    }
+    return out;
+  }
+
+  /** Bystanders about their business (mining) just out of sight, near `at`. */
+  spawnBystanders(at: V, spread: number, n: number): void {
+    const g = this.game;
+    for (let i = 0; i < n; i++) {
+      const p = this.make('bystander');
+      p.ship.pos = this.outOfSight(at, spread, p.ship.radius);
+      p.ship.angle = Math.random() * Math.PI * 2;
+      p.ship.vel = fromAngle(p.ship.angle, rand(20, 60));
+      p.station = g.nearestStation(p.ship.pos);
+      this.startMining(p, p.ship.pos);
+      this.list.push(p);
+    }
+  }
+
+  /**
+   * A posse: waiting just outside `st`'s shield, either side of the way out of your port (mustering), until you're out of the shield,
+   * then off to `lair` together.
+   */
+  spawnPosse(jobId: number, st: Station, lair: V, crew: { hull: HullDef; skill: number }[]): void {
+    const g = this.game;
+    const group = this.nextGroup++;
+    const dir = st.portDir;
+    crew.forEach((c, i) => {
+      const p = this.make('posse', c.hull);
+      p.skill = c.skill;
+      p.jobId = jobId;
+      p.group = group;
+      p.lair = vec(lair.x, lair.y);
+      p.home = p.station = st;
+      // (Either side of the way out, leaving it clear for you.)
+      const off = (i % 2 ? 1 : -1) * (380 + Math.floor(i / 2) * 170);
+      p.waitAt = add(add(st.pos, scale(dir, st.shieldRadius + 300 + Math.floor(i / 2) * 60)), scale(perp(dir), off));
+      g.space.wrap(p.waitAt);
+      p.ship.pos = vec(p.waitAt.x, p.waitAt.y);
+      p.ship.angle = Math.atan2(dir.y, dir.x);
+      p.ship.vel = vec();
+      this.setMode(p, 'muster');
+      this.list.push(p);
+    });
+  }
+
+  /** A job's over: its pirates and posse go about their business, and are taken away once out of sight. */
+  dismiss(jobId: number): void {
+    for (const p of this.list) {
+      if (p.jobId !== jobId) continue;
+      p.jobId = null;
+      p.dismissed = true;
+      if (p.role === 'posse') {
+        p.lair = null;
+        if (p.mode === 'prowl' || p.mode === 'muster') this.goTo(p, this.game.nearestStation(p.ship.pos));
+      }
+    }
+  }
+
+  /** A job's pirates still out there. */
+  targets(jobId: number): Pilot[] {
+    return this.list.filter((p) => p.jobId === jobId && p.role === 'pirate' && p.ship.alive);
+  }
+
+  /** A job's posse still out there. */
+  posse(jobId: number): Pilot[] {
+    return this.list.filter((p) => p.jobId === jobId && p.role === 'posse' && p.ship.alive);
   }
 
   /**
@@ -474,6 +606,8 @@ export class Pilots {
         this.spawnPolice(st, 'arriving');
       }
     }
+    // Pirates and posses whose job's over: gone once out of sight.
+    this.list = this.list.filter((p) => !p.dismissed || this.inSight(p.ship.pos, p.ship.radius));
     this.battleIn -= dt;
     if (this.battleIn <= 0) {
       this.battleIn = 0.25;
@@ -504,6 +638,7 @@ export class Pilots {
       p.senseIn -= dt;
       if (p.senseIn <= 0) this.sense(p);
       if (p.role === 'pirate' || p.role === 'invader') this.hunt(p, dt);
+      if (p.role === 'posse') this.posseHunt(p);
       this.reflexes(p);
       this.unstick(p, dt);
       flyCmd(s, this.decide(p), dt);
@@ -556,6 +691,8 @@ export class Pilots {
     if (p.mode === 'evade') return this.evade(p);
     if (p.mode === 'defensive') return this.defensive(p);
     if (p.mode === 'patrol') return this.patrol(p);
+    if (p.mode === 'prowl') return this.prowl(p);
+    if (p.mode === 'muster') return this.muster(p);
     if (p.mode === 'pause') {
       // A moment's contemplation: easing off to a slow drift.
       if (g.time >= p.pauseUntil) this.afterPause(p);
@@ -623,6 +760,10 @@ export class Pilots {
   private nextActivity(p: Pilot, from: Station): void {
     if (p.role === 'police') {
       this.setMode(p, 'patrol');
+      return;
+    }
+    if (p.lair) {
+      this.setMode(p, 'prowl');
       return;
     }
     const r = Math.random();
@@ -764,6 +905,7 @@ export class Pilots {
 
   /** How good a shot it is, 0 (worst) .. 1 (best): its role's average, and its place in the spread (DESIGN §7.7). */
   accuracy(p: Pilot): number {
+    if (p.skill !== null) return clamp(t().skillAccMin + p.skill * (t().skillAccMax - t().skillAccMin), 0, 1);
     const mean = p.role === 'police' ? t().accPolice : p.role === 'pirate' || p.role === 'invader' ? t().accPirate : t().accBystander;
     return clamp(mean + p.aimZ * t().accSpread, 0, 1);
   }
@@ -775,6 +917,8 @@ export class Pilots {
   private fireWhenAimed(p: Pilot, aim: number, gap: number, spare = false): void {
     const s = p.ship;
     if (!p.gun || !s.hardpointAlive[p.gunHp] || p.insideShield) return; // no weapons inside a station's shield
+    if (p.threat && this.holdsFire(p, p.threat)) return;
+    if (this.evadesOnly(p)) return; // (not firing back)
     if (spare && this.fragmentInLine(p, gap + 150)) return;
     const rapid = p.gun === 'rapid';
     const range = rapid ? tuning.weapons.rapid.bulletSpeed * tuning.weapons.rapid.bulletLife : tuning.gun.bulletSpeed * tuning.gun.bulletLife;
@@ -808,7 +952,7 @@ export class Pilots {
     const g = this.game;
     const s = p.ship;
     const firing = g.time - p.firedAt < 1.5;
-    if (p.mode === 'waiting' || p.mode === 'pause' || firing || len(s.vel) > t().stillSpeed) {
+    if (p.mode === 'waiting' || p.mode === 'pause' || p.mode === 'muster' || firing || len(s.vel) > t().stillSpeed) {
       p.still = 0;
       return;
     }
@@ -819,7 +963,8 @@ export class Pilots {
     p.resume = null;
     p.reacting = null;
     p.rock = p.reflexRock = null;
-    this.goTo(p, this.nextStation(g.nearestStation(s.pos)));
+    if (p.lair) this.setMode(p, 'prowl');
+    else this.goTo(p, this.nextStation(g.nearestStation(s.pos)));
   }
 
   /**
@@ -859,6 +1004,8 @@ export class Pilots {
     const g = this.game;
     if (!by || by === p.ship || !p.flying || p.mode === 'approach') return;
     if (by !== g.ship && !this.pilotOf(by)?.flying) return;
+    // You've fired on a bounty's pirate: the bystanders it (or its gang) attack can fight back now.
+    if (by === g.ship && p.role === 'pirate' && p.jobId !== null && !p.provoked) for (const q of this.list) if (q === p || (p.group !== null && q.group === p.group)) q.provoked = true;
     // Under fire: from more than one ship at once (within a couple of seconds), it doesn't stop to think: it evades
     // (jinking across the fire, or ducking behind a rock), then gets back to it. (Not counting its own side.)
     const bb = this.battleOf(p.ship);
@@ -948,6 +1095,12 @@ export class Pilots {
     p.rock = p.reflexRock = null;
     // Fight or flee, it's a battle now (or it's in the one already going).
     this.engage(by, s);
+    if (this.heldBack(p, by)) {
+      p.threat = by;
+      p.threatAt = this.game.time;
+      this.startEvade(p);
+      return;
+    }
     if (!p.gun || !s.hardpointAlive[p.gunHp]) {
       this.startEscape(p);
       return;
@@ -961,7 +1114,7 @@ export class Pilots {
     const health = (s.shield + s.hull) / (s.shieldMax + s.hullMax);
     const nerve = (p.temperament - 0.5) * 2;
     const fight = 1 / (1 + Math.exp(-(0.6 * size + 2 * (health - 0.6) + 1.2 * nerve + rand(-0.5, 0.5))));
-    if (Math.random() < fight) this.startAttack(p);
+    if (Math.random() < 1 - (1 - fight) * this.nerve(p)) this.startAttack(p);
     else this.startEscape(p);
   }
 
@@ -994,6 +1147,7 @@ export class Pilots {
     p.resume = null;
     const toStation = Math.max(t().stationAfter, 1 - p.ship.shield / p.ship.shieldMax);
     if (p.role === 'police') this.setMode(p, 'patrol');
+    else if (p.lair) this.setMode(p, 'prowl');
     else if (Math.random() < toStation) this.goTo(p, g.nearestStation(p.ship.pos));
     else if (r?.mode === 'mining') this.startMining(p, r.at);
     else if (r?.mode === 'prospect') {
@@ -1082,12 +1236,12 @@ export class Pilots {
     }
     // Badly hurt: it may break off and run.
     const health = (s.shield + s.hull) / (s.shieldMax + s.hullMax);
-    if (health < 0.3 && !this.withColleagues(p) && Math.random() < ((1 - p.temperament) * 0.4) / 120) {
+    if (health < 0.3 && !this.withColleagues(p) && Math.random() < (((1 - p.temperament) * 0.4) / 120) * this.nerve(p)) {
       this.startEscape(p);
       return zeroCmd();
     }
     // Pirates: in it for themselves, they're quicker to break off when it's going badly for them.
-    if (p.role === 'pirate' && health < t().pirateBreak && Math.random() < (t().pirateBreakRate * (1.5 - p.temperament)) / 120) {
+    if (p.role === 'pirate' && health < t().pirateBreak && Math.random() < ((t().pirateBreakRate * (1.5 - p.temperament)) / 120) * this.nerve(p)) {
       this.startEscape(p);
       return zeroCmd();
     }
@@ -1205,7 +1359,7 @@ export class Pilots {
       this.endTrouble(p);
       return zeroCmd();
     }
-    if (g.time - p.multiFireAt > t().evadeCalm) {
+    if (g.time - p.multiFireAt > t().evadeCalm && !this.heldBack(p, p.threat)) {
       p.cover = null;
       // Out of a fight it was never part of (only strays came its way): a pause, then back to what it was doing.
       if (!this.battleOf(p.ship)) this.endTrouble(p);
@@ -1315,6 +1469,20 @@ export class Pilots {
     return this.battles.find((b) => b.sides.has(s)) ?? null;
   }
 
+  /**
+   * Is `s` your enemy (for homing locks)? Pirates and invaders always; any ship attacking you; and any ship on
+   * another side from you in a battle you're in.
+   */
+  enemyOfYou(s: Ship): boolean {
+    const g = this.game;
+    const p = this.pilotOf(s);
+    if (!p || !p.flying) return false;
+    if (p.role === 'pirate' || p.role === 'invader') return true;
+    if (p.threat === g.ship && (p.mode === 'attack' || p.mode === 'evade')) return true;
+    const b = this.battleOf(g.ship);
+    return !!b && b.sides.has(s) && b.sides.get(s) !== b.sides.get(g.ship);
+  }
+
   /** A ship's weapon hit another ship (you included). If you hit a ship in a battle you're not in, you're in it. */
   hit(from: Ship, to: Ship): void {
     const g = this.game;
@@ -1380,6 +1548,41 @@ export class Pilots {
     return false;
   }
 
+  /** The side the pirates (or invaders) are on in a battle, if there are any in it. */
+  private pirateSide(b: Battle): number | null {
+    for (const [s, side] of b.sides) {
+      const r = this.pilotOf(s)?.role;
+      if (r === 'pirate' || r === 'invader') return side;
+    }
+    return null;
+  }
+
+  /** A bounty's pirate doesn't open fire on a bystander unless you're close (DESIGN §8.6). */
+  holdsFire(p: Pilot, target: Ship): boolean {
+    if (p.role !== 'pirate' || p.jobId === null || this.pilotOf(target)?.role !== 'bystander') return false;
+    const g = this.game;
+    const near = tuning.camera.viewHeight * (16 / 9) * tuning.missions.bountyNear;
+    return !g.ship.alive || g.docked || len(g.space.delta(g.ship.pos, p.ship.pos)) > near;
+  }
+
+  /**
+   * A bystander a bounty's pirate is after, before you've fired on its gang: it only evades (no fighting back, no
+   * running off), until you open fire (DESIGN §8.6).
+   */
+  private heldBack(p: Pilot, by: Ship | null): boolean {
+    const q = by ? this.pilotOf(by) : undefined;
+    return p.role === 'bystander' && !!q && q.role === 'pirate' && q.jobId !== null && !q.provoked && q.ship.alive;
+  }
+
+  private evadesOnly(p: Pilot): boolean {
+    return p.mode === 'evade' && this.heldBack(p, p.threat);
+  }
+
+  /** A bounty's pirate: less likely to flee (its chances of running × gangFlee). */
+  private nerve(p: Pilot): number {
+    return p.role === 'pirate' && p.jobId !== null ? t().gangFlee : 1;
+  }
+
   /**
    * Which side the police take in a battle (all of them, together): against the pirates (or invaders) if there are
    * any in it; otherwise usually the defender's, but sometimes (policeBoth) one of their own, against everyone
@@ -1429,7 +1632,7 @@ export class Pilots {
     let best: Ship | null = null;
     let bestD = t().followMax;
     for (const [s, side] of b.sides) {
-      if (s === not || side === mine || !this.inPlay(s) || this.bothPolice(p, s)) continue;
+      if (s === not || side === mine || !this.inPlay(s) || this.bothPolice(p, s) || this.holdsFire(p, s)) continue;
       const d = len(this.game.space.delta(p.ship.pos, s.pos));
       if (d < bestD) [best, bestD] = [s, d];
     }
@@ -1466,7 +1669,7 @@ export class Pilots {
     const mine = b.sides.get(p.ship);
     const enemies: { s: Ship; d: number }[] = [];
     for (const [s, side] of b.sides) {
-      if (side === mine || !this.inPlay(s) || this.bothPolice(p, s)) continue;
+      if (side === mine || !this.inPlay(s) || this.bothPolice(p, s) || this.holdsFire(p, s)) continue;
       enemies.push({ s, d: len(this.game.space.delta(p.ship.pos, s.pos)) });
     }
     if (!enemies.length) return null;
@@ -1520,24 +1723,29 @@ export class Pilots {
         if (n >= (b.counts.get(side) ?? 0)) continue;
         for (const [s, sd] of b.sides) {
           const q = sd === side ? this.pilotOf(s) : null;
-          if (q?.role === 'pirate' && q.mode === 'attack' && Math.random() < t().pirateRout * (1.5 - q.temperament)) this.startEscape(q);
+          if (q?.role === 'pirate' && q.mode === 'attack' && Math.random() < t().pirateRout * (1.5 - q.temperament) * this.nerve(q)) this.startEscape(q);
         }
       }
       b.counts = now;
     }
     const screen = tuning.camera.viewHeight * (16 / 9);
     for (const p of this.list) {
-      if (!p.flying || !['travel', 'mining', 'prospect', 'waiting', 'patrol'].includes(p.mode) || p.reacting) continue;
+      if (!p.flying || !['travel', 'mining', 'prospect', 'waiting', 'patrol', 'prowl'].includes(p.mode) || p.reacting) continue;
       if (!p.gun || !p.ship.hardpointAlive[p.gunHp] || this.battleOf(p.ship)) continue;
       const reach = screen * (t().joinNear + (t().joinFar - t().joinNear) * p.temperament);
       for (const b of this.battles) {
         if (b.considered.has(p)) continue;
         if (![...b.sides.keys()].some((s) => len(g.space.delta(p.ship.pos, s.pos)) < reach)) continue;
+        // (Pirates side with pirates; a posse, and bystanders who join in, against them. A posse only fights pirates.)
+        const ps = this.pirateSide(b);
+        const against = ps === null ? null : ps === 0 ? 1 : 0;
+        if (p.role === 'posse' && against === null) continue;
         b.considered.add(p);
         let side: number;
         if (p.role === 'police') side = b.policeSide ??= this.policeChoice(b);
-        else if (p.role === 'pirate' || p.role === 'invader') side = 0;
-        else if (Math.random() < t().joinChance * (0.5 + p.temperament)) side = Math.random() < t().joinDefender ? 1 : 0;
+        else if (p.role === 'pirate' || p.role === 'invader') side = ps ?? 0;
+        else if (p.role === 'posse') side = against!;
+        else if (Math.random() < t().joinChance * (0.5 + p.temperament)) side = against ?? (Math.random() < t().joinDefender ? 1 : 0);
         else continue;
         this.remember(p);
         this.join(b, p.ship, side);
@@ -1558,10 +1766,10 @@ export class Pilots {
   /** Pirates (and invaders): now and then, look for someone to attack within a screen (not inside a station's shield). */
   private hunt(p: Pilot, dt: number): void {
     const g = this.game;
-    if (!['travel', 'mining', 'prospect', 'waiting'].includes(p.mode) || p.insideShield || Math.random() > dt) return;
+    if (!['travel', 'mining', 'prospect', 'waiting', 'prowl'].includes(p.mode) || p.insideShield || Math.random() > dt) return;
     if (!p.gun || !p.ship.hardpointAlive[p.gunHp]) return;
     const reach = tuning.camera.viewHeight * (16 / 9);
-    const prey = [...(g.ship.alive && !g.docked && !g.escape && !g.insideShield ? [g.ship] : []), ...this.list.filter((q) => q.flying && q.role !== p.role && !q.insideShield).map((q) => q.ship)];
+    const prey = [...(g.ship.alive && !g.docked && !g.escape && !g.insideShield ? [g.ship] : []), ...this.list.filter((q) => q.flying && q.role !== p.role && !q.insideShield && !this.holdsFire(p, q.ship)).map((q) => q.ship)];
     const near = prey.map((s) => ({ s, d: len(g.space.delta(p.ship.pos, s.pos)) })).filter((x) => x.d < reach);
     // The nearest; the police only if there's nobody else.
     const police = (s: Ship) => this.pilotOf(s)?.role === 'police';
@@ -1600,7 +1808,73 @@ export class Pilots {
     return this.steer(p, goal, t().cruise * 0.5 * p.pace, null, st);
   }
 
-  // ---------- police formations ----------
+  /**
+   * Prowling (a bounty's pirates; a posse once it's out there): to the middle of the area, then round it, a gang in
+   * formation on its leader. (Pirates look for someone to attack meanwhile: hunt.)
+   */
+  private prowl(p: Pilot): Cmd {
+    const g = this.game;
+    const L = p.formLeader;
+    if (L) {
+      const want = this.formationWant(p, L);
+      const inPlace = len(g.space.delta(p.ship.pos, this.slotPos(p, L))) < 80;
+      return this.aimFly(p, want, inPlace ? this.formHeading(L) : null);
+    }
+    const lair = p.lair ?? p.ship.pos;
+    const d = g.space.delta(lair, p.ship.pos);
+    const r = tuning.missions.bountyArea * 0.5;
+    if (len(d) > r * 2.5) {
+      if (p.role === 'posse' && p.jobId !== null) return this.steer(p, lair, 0, null, null, this.posseSpeed(p, lair));
+      return this.steer(p, lair, t().cruise * 0.6 * p.pace, null, null);
+    }
+    const goal = add(lair, fromAngle(Math.atan2(d.y, d.x) + 0.5, r));
+    return this.steer(p, goal, t().cruise * 0.4 * p.pace, null, null);
+  }
+
+  /**
+   * A posse on its way to the area keeps pace with you (PROPOSED): it holds a place posseLead wu nearer the area than
+   * you are, going as fast as you're closing on it, plus a bit to make up any gap. You going ahead, it speeds up
+   * (to posseFast × its cruise at most); you not getting any closer, it eases off and waits for you.
+   */
+  private posseSpeed(p: Pilot, lair: V): number {
+    const g = this.game;
+    if (!g.ship.alive || g.docked) return 0;
+    const toLair = g.space.delta(g.ship.pos, lair);
+    const yourDist = len(toLair);
+    const closing = yourDist > 1 ? dot(g.ship.vel, scale(toLair, 1 / yourDist)) : 0;
+    const behind = len(g.space.delta(p.ship.pos, lair)) - (yourDist - t().posseLead);
+    return clamp(closing + behind * t().posseCatchUp, 0, t().cruise * t().posseFast * p.pace);
+  }
+
+  /** A posse waiting for you outside the shield: once you're out of it, off to the area. */
+  private muster(p: Pilot): Cmd {
+    const g = this.game;
+    if (!g.docked && !g.insideShield && !g.autoDocking) this.setMode(p, 'prowl');
+    const dir = p.station.portDir;
+    return this.steer(p, p.waitAt, 0, Math.atan2(dir.y, dir.x), p.station);
+  }
+
+  /** A posse out there: after its job's pirates, once one's within a screen. */
+  private posseHunt(p: Pilot): void {
+    const g = this.game;
+    if (p.mode !== 'prowl' || p.jobId === null || !p.gun || !p.ship.hardpointAlive[p.gunHp]) return;
+    const reach = tuning.camera.viewHeight * (16 / 9);
+    let best: Pilot | null = null;
+    let bestD = reach;
+    for (const q of this.targets(p.jobId)) {
+      if (!q.flying) continue;
+      const d = len(g.space.delta(p.ship.pos, q.ship.pos));
+      if (d < bestD) [best, bestD] = [q, d];
+    }
+    if (!best) return;
+    this.remember(p);
+    p.threat = best.ship;
+    p.threatAt = g.time;
+    this.engage(p.ship, best.ship);
+    this.startAttack(p);
+  }
+
+  // ---------- formations (police; a bounty's gang; a posse) ----------
 
   /**
    * Twice a second: police close together and not under fire form up on a leader (the one that's been about longest,
@@ -1613,7 +1887,9 @@ export class Pilots {
     this.formIn -= 0.25;
     if (this.formIn > 0) return;
     this.formIn = 0.5;
-    const police = this.list.filter((p) => p.role === 'police' && p.flying && (p.mode === 'patrol' || p.mode === 'attack' || p.mode === 'pause'));
+    // Who forms up with whom: police with police; a gang or a posse among themselves.
+    const key = (p: Pilot) => (p.role === 'police' ? 'police' : p.group !== null && !p.dismissed ? `g${p.group}` : null);
+    const police = this.list.filter((p) => key(p) && p.flying && (p.mode === 'patrol' || p.mode === 'attack' || p.mode === 'pause' || p.mode === 'prowl'));
     const dist = (a: Pilot, b: Pilot) => len(g.space.delta(a.ship.pos, b.ship.pos));
     // Out of it: gone, fleeing, too far, or its leader's following someone else now.
     for (const p of this.list) {
@@ -1628,7 +1904,7 @@ export class Pilots {
       let lead: Pilot | null = null;
       let best = t().formReach;
       for (const q of police) {
-        if (q === p) continue;
+        if (q === p || key(q) !== key(p)) continue;
         const L = q.formLeader ?? q;
         if (L === p || !quiet(L)) continue;
         const d = dist(p, q);
@@ -1804,7 +2080,7 @@ export class Pilots {
    * Fly to `goal`, arriving at `arrive` speed: the velocity it wants (towards the goal, braking in time, slowing
    * for a station's shield, bent round anything in the way), and the controls to get there. `face`: which way to
    * point once there's little to correct. `shieldOf`: a station whose shield it mustn't hit at speed (and must
-   * go round, not through). `cap`: a top speed for this leg.
+   * go round, not through). `cap`: a top speed for this leg (its cruise speed if not given; it may be above it).
    */
   private steer(p: Pilot, goal: V, arrive: number, face: number | null, shieldOf: Station | null, cap = Infinity): Cmd {
     const g = this.game;
@@ -1812,7 +2088,7 @@ export class Pilots {
     const aBrake = this.brakeAccel(s);
     const d = g.space.delta(s.pos, goal);
     const dist = len(d);
-    let vmax = Math.min(t().cruise * p.pace, cap, Math.sqrt(arrive * arrive + 2 * aBrake * Math.max(0, dist - 20)));
+    let vmax = Math.min(cap === Infinity ? t().cruise * p.pace : cap, Math.sqrt(arrive * arrive + 2 * aBrake * Math.max(0, dist - 20)));
     // (Shields: it steers round them (plan), and goes in only to line up on a port, under `cap`.)
     const want = dist > 1 ? scale(d, vmax / dist) : vec();
     p.planIn -= 1 / 120;
@@ -2005,9 +2281,11 @@ export class Pilots {
     if (absorbed > 0) stormOn(s, clamp(Math.pow(dmg / 20, 0.6), 0.3, 3));
     const toHull = Math.min(s.hull, dmg - absorbed);
     s.hull -= toHull;
+    p.dmgAll += absorbed + toHull;
+    if (byPlayer) p.dmgYou += absorbed + toHull;
     if (shieldWasOut && newHit && s.hull > 0) this.destroyPartNear(p, local);
     // A bystander whose shield's just gone: most likely, it gets out of there.
-    if (!shieldWasOut && s.shield <= 0 && s.hull > 0 && p.role === 'bystander' && p.flying && by && p.mode !== 'escape' && Math.random() < t().shieldGoneFlee) {
+    if (!shieldWasOut && s.shield <= 0 && s.hull > 0 && p.role === 'bystander' && p.flying && by && p.mode !== 'escape' && !this.heldBack(p, by) && Math.random() < t().shieldGoneFlee) {
       p.threat = by;
       p.threatAt = g.time;
       p.reacting = null;
@@ -2018,8 +2296,9 @@ export class Pilots {
     }
     s.sinceHit = 0;
     s.shieldFlash = 1;
-    if (byPlayer) g.rep.lose(((absorbed + toHull) * t().repPerShip) / (s.shieldMax + s.hullMax));
-    if (s.hull <= 0) this.destroy(p);
+    // (Pirates are fair game.)
+    if (byPlayer && p.role !== 'pirate' && p.role !== 'invader') g.rep.lose(((absorbed + toHull) * t().repPerShip) / (s.shieldMax + s.hullMax));
+    if (s.hull <= 0) this.destroy(p, byPlayer);
   }
 
   private destroyPartNear(p: Pilot, local: V): void {
@@ -2048,10 +2327,11 @@ export class Pilots {
     g.burst(at, 20, 200, ['#ff9a2e'], 2, true);
   }
 
-  /** Destroyed: it goes up like yours, and leaves nothing behind. */
-  private destroy(p: Pilot): void {
+  /** Destroyed: it goes up like yours, and leaves nothing behind. `byYou`: you fired the killing shot (or rammed it). */
+  private destroy(p: Pilot, byYou: boolean): void {
     const s = p.ship;
     s.alive = false;
+    this.game.missions.shipDown(p, byYou);
     this.game.shipExplosion(s, 1, p.role === 'police' ? '#2a70ff' : '#c8d0e0');
     this.game.sound('boom.ship', s.pos, Math.cbrt(s.mass / 7));
     // A replacement turns up a short while later, out of sight (police: see control).

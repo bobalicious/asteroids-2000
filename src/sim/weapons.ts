@@ -222,6 +222,7 @@ export class Weapons {
     const vel = add(scale(dir, g.bulletSpeed), g.inheritShipVelocity ? ship.vel : vec());
     this.game.bullets.push({ pos, vel, life: g.bulletLife, damage: g.damage, kind: 'pea' });
     this.game.sound('weapon.cannon', pos);
+    this.game.missions.playerFired();
   }
 
   private fireRapid(hp: number): void {
@@ -234,6 +235,7 @@ export class Weapons {
     const vel = add(scale(d, r.bulletSpeed), tuning.gun.inheritShipVelocity ? ship.vel : vec());
     this.game.bullets.push({ pos, vel, life: r.bulletLife, damage: r.damage, kind: 'rapid' });
     this.game.sound('weapon.rapid', pos);
+    this.game.missions.playerFired();
   }
 
   private fireMissile(kind: 'missile' | 'homing', hp: number): void {
@@ -262,6 +264,7 @@ export class Weapons {
     ship.vel = sub(ship.vel, scale(dir, t.recoil / ship.mass));
     this.game.burst(pos, 10, 120, ['#ffffff', '#ffd25a'], 1, false);
     this.game.sound(kind === 'homing' ? 'weapon.homing' : 'weapon.missile', pos);
+    this.game.missions.playerFired();
   }
 
   /** Shockwave, while FIRE is held: a stream of waves, draining energy. Run it dry and it locks out for a cooldown. */
@@ -285,6 +288,7 @@ export class Weapons {
     const { pos, dir } = this.muzzle(hp);
     this.waves.push({ origin: pos, angle: Math.atan2(dir.y, dir.x), r: 0, hit: new Set(), phase: rand(0, Math.PI * 2) });
     this.game.sound('weapon.shockwave', pos);
+    this.game.missions.playerFired();
   }
 
   /**
@@ -399,8 +403,14 @@ export class Weapons {
       .map(({ a }) => a);
   }
 
+  /**
+   * Next target. Enemy ships first: with any in the cone, it goes to the nearest of them (whatever's locked now),
+   * then round the rest of them; rocks and other ships only once there's no enemy in the cone.
+   */
   private cycleTarget(): void {
-    const list = this.coneTargets();
+    const all = this.coneTargets();
+    const enemies = all.filter((a) => a instanceof Ship && this.game.pilots.enemyOfYou(a));
+    const list = enemies.length ? enemies : all;
     if (list.length === 0) return; // the current lock (if any) holds
     const i = this.lock ? list.indexOf(this.lock) : -1;
     this.lock = list[(i + 1) % list.length];
@@ -431,11 +441,21 @@ export class Weapons {
     if (this.lock && !this.inCone(ship.pos, ship.angle, this.lock, t.lockOffDeg, t.lockOffRange)) this.lock = null;
   }
 
-  /** A homing missile whose target is gone takes the nearest rock ahead of it (in the lock-off cone and range). */
+  /**
+   * A homing missile whose target is gone takes the nearest enemy ship ahead of it (in the lock-off cone and
+   * range), or if there's none, the nearest rock.
+   */
   private retarget(m: Missile): HomingTarget | null {
     const t = tuning.weapons.homing;
     let best: HomingTarget | null = null;
     let bestD = Infinity;
+    const g = this.game;
+    for (const s of g.pilots.flyingShips()) {
+      if (!g.pilots.enemyOfYou(s) || !this.inCone(m.pos, m.angle, s, t.lockOffDeg, t.lockOffRange)) continue;
+      const d = len(g.space.delta(m.pos, s.pos));
+      if (d < bestD) [best, bestD] = [s, d];
+    }
+    if (best) return best;
     for (const a of this.game.asteroids) {
       if (!this.inCone(m.pos, m.angle, a, t.lockOffDeg, t.lockOffRange)) continue;
       const d = len(this.game.space.delta(m.pos, a.pos));

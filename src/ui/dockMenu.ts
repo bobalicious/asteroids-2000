@@ -4,6 +4,7 @@
 // The Armoury and the Repair Bay put the ship in the middle with a box for each part pointing at it; the
 // Job Centre lists the board on the left with the selected job in full on the right; the Shipyard is a list.
 
+import { len } from '../core/vec';
 import { JOB_REP, REPS } from '../data/reputation';
 import { CARGO } from '../data/cargo';
 import { SCANS } from '../data/anomalies';
@@ -86,7 +87,8 @@ interface Section {
   build?: () => Item[];
 }
 
-const KIND_COLORS: Record<string, string> = { DELIVERY: '#ff9ae0', 'HEAVY HAUL': '#ffb020', CAPTURE: '#46ff9a', SCAN: '#b080ff' };
+const KIND_COLORS: Record<string, string> = { DELIVERY: '#ff9ae0', 'HEAVY HAUL': '#ffb020', CAPTURE: '#46ff9a', SCAN: '#b080ff', BOUNTY: '#ff4656', POSSE: '#ffa040' };
+const isPirateJob = (j: Job) => j.kind === 'bounty' || j.kind === 'posse';
 const kindTag = (type: string) => `<span class="tag ktag" style="color:${KIND_COLORS[type]};text-shadow:0 0 6px ${KIND_COLORS[type]}">${type}</span>`;
 const km = (d: number) => `${(d / 1000).toFixed(1)}K wu`;
 /** The menu's design size: it's scaled to fit the window from this. */
@@ -542,7 +544,7 @@ export class DockMenu {
         html: () => {
           const p = ms.parts(job);
           const st = ms.status(job);
-          return `<span class="tag gold" style="width:96px;text-align:center">YOUR JOB</span><div class="grow jtext"><div>${ms.destination()?.name ?? ''}</div><div class="tiny mute" style="margin-top:3px">${p.what}</div></div>${st ? `<span class="small ${st.warn ? 'red' : 'white'}">${st.text}</span>` : ''}<span class="gold jpay">${job.pay}</span>`;
+          return `<span class="tag gold" style="width:96px;text-align:center">YOUR JOB</span><div class="grow jtext"><div>${isPirateJob(job) ? ms.title(job) : (ms.destination()?.name ?? '')}</div><div class="tiny mute" style="margin-top:3px">${p.what}</div></div>${st ? `<span class="small ${st.warn ? 'red' : 'white'}">${st.text}</span>` : ''}<span class="gold jpay">${job.pay}</span>`;
         },
         enabled: () => true,
         run: () => `${this.nextStep(job)}`,
@@ -569,7 +571,7 @@ export class DockMenu {
           // One fixed slot each, so they line up down the list (\ufe0e: drawn as text, not as an emoji).
           const slot = (on: boolean, cls: string, icon: string) => `<span class="${on ? cls : ''}">${on ? icon : ''}</span>`;
           const icons = slot(!!p.time, 'white', JOB_ICON.time) + slot(p.warnings.length > 0, 'amber', JOB_ICON.warn) + slot(!!ms.blocker(j), 'red', JOB_ICON.cant);
-          return `${kindTag(p.type)}<div class="grow jtext"><div>${j.stops.map((id) => game.stationById(id).name).join(' → ')}</div><div class="tiny mute" style="margin-top:3px">${p.what}</div></div><span class="jicons">${icons}</span><span class="gold jpay">${j.pay}</span>`;
+          return `${kindTag(p.type)}<div class="grow jtext"><div>${isPirateJob(j) ? km(len(game.space.delta(game.station.pos, j.pickup!))) : j.stops.map((id) => game.stationById(id).name).join(' → ')}</div><div class="tiny mute" style="margin-top:3px">${p.what}</div></div><span class="jicons">${icons}</span><span class="gold jpay">${j.pay}</span>`;
         },
         enabled: () => !ms.active && !ms.blocker(j),
         warn: () => !!ms.weight(j)?.warn,
@@ -590,6 +592,8 @@ export class DockMenu {
   private nextStep(j: Job): string {
     const to = this.game.missions.destination()?.name ?? '';
     const name = CARGO[j.cargo].name;
+    if (j.kind === 'bounty') return 'FIND THE PIRATES IN THE MARKED AREA AND DESTROY THEM. THE KILLING SHOT GETS THE BOUNTY; MORE THAN HALF THE DAMAGE, HALF OF IT';
+    if (j.kind === 'posse') return 'YOUR POSSE WAITS OUTSIDE. GO WITH THEM TO THE MARKED AREA AND JOIN THE FIGHT: BEING IN IT PAYS';
     if (j.kind === 'scan' && !j.scanned) return `FIND THE ${SCANS[j.scan!].name}, KEEP THE SCANNER POINTED AT IT AND SCAN. THEN DOCK AT ${to}`;
     if (j.kind === 'capture' && !j.grappled) return `FIND THE ${name}, GRAPPLE IT WITH THE TRACTOR BEAM, DOCK AT ${to} WITH IT`;
     if (CARGO[j.cargo].towed && j.kind !== 'scan') return `THE ${name} IS ON YOUR GRAPPLE. DOCK AT ${to} WITH IT`;
@@ -618,14 +622,22 @@ export class DockMenu {
     const held = !!it.held;
     const to = job.stops.map((id) => g.stationById(id).name).join(' → ');
     const dev = g.devView ? `<span class="small mute" style="margin-right:16px">DEV: REP +${job.rep} · NEEDS ${job.minRep} (HAVE ${Math.round(ms.standing(job))}, ${REPS[JOB_REP[job.kind]].name} ×${tuning.missions.repMatch})</span>` : '';
-    set('.jhead', `${held ? '<span class="tag gold">YOUR JOB</span>' : ''}${kindTag(p.type)}<span class="white big grow">${p.what} → ${to}</span>${dev}<span class="gold big">${job.pay} CREDS</span>`);
+    set('.jhead', `${held ? '<span class="tag gold">YOUR JOB</span>' : ''}${kindTag(p.type)}<span class="white big grow">${isPirateJob(job) ? p.what : `${p.what} → ${to}`}</span>${dev}<span class="gold big">${job.pay} CREDS</span>`);
     // Route: each step, ticked off once done (for the job you hold).
     const from = g.stationById(job.from);
     const steps: [string, boolean][] = [];
     if (job.pickup) {
       const done = job.kind === 'scan' ? job.scanned : job.grappled;
-      steps.push([`GO TO THE ${p.what} <span class="mute">· ${km(Math.hypot(g.space.delta(from.pos, job.pickup).x, g.space.delta(from.pos, job.pickup).y))} OUT</span>`, held && done]);
-      steps.push([job.kind === 'scan' ? 'SCAN IT' : 'GRAPPLE IT', held && done]);
+      const out = `<span class="mute">· ${km(Math.hypot(g.space.delta(from.pos, job.pickup).x, g.space.delta(from.pos, job.pickup).y))} OUT</span>`;
+      if (isPirateJob(job)) {
+        const left = job.wanted!.filter((w) => !w.done).length;
+        if (job.kind === 'posse') steps.push([`LAUNCH: YOUR POSSE OF ${job.posse!.length} WAITS OUTSIDE`, held]);
+        steps.push([`GO TO THE PIRATE AREA ${out}`, held && !!job.spawned]);
+        steps.push([job.kind === 'posse' ? 'JOIN THE FIGHT (FIRE ON THEM, CLOSE BY)' : `DESTROY ${job.wanted!.length === 1 ? 'IT' : 'THEM'}${held && left < job.wanted!.length ? ` <span class="mute">· ${left} LEFT</span>` : ''}`, held && (job.kind === 'posse' ? !!job.involved : left === 0)]);
+      } else {
+        steps.push([`GO TO THE ${p.what} ${out}`, held && done]);
+        steps.push([job.kind === 'scan' ? 'SCAN IT' : 'GRAPPLE IT', held && done]);
+      }
     }
     job.stops.forEach((id, i) => {
       const verb = job.pickup ? 'DOCK AT' : CARGO[job.cargo].towed ? 'TOW IT TO' : 'CARRY IT TO';
@@ -642,7 +654,12 @@ export class DockMenu {
       ? `<div style="display:flex;gap:40px"><div class="kv"><span class="k">${held ? 'TIME LEFT' : 'LIMIT'}</span><span class="white big">${held ? (st ? `<span class="${st.warn ? 'red' : 'white'}">${st.text}</span>` : '<span class="green">DONE</span>') : p.time}</span></div><div class="kv"><span class="k">IF YOU RUN OUT</span><span class="${p.lateFails ? 'red' : 'amber'}">${p.ifLate}</span></div></div>`
       : '<span class="small mute">NONE</span>';
     const cover = !held && p.fine && g.credits < p.fine;
-    const contract = p.fine
+    const share = job.wanted?.[0]?.share ?? 0;
+    const contract = job.kind === 'bounty'
+      ? `<div class="small white">PAID ON THE SPOT, FOR EACH PIRATE: ${share} CREDS FOR THE KILLING SHOT, ${Math.round(share / 2)} FOR MORE THAN HALF ITS DAMAGE.</div><div class="small mute" style="margin-top:6px">NO TIME LIMIT. NO FINE.</div>`
+      : job.kind === 'posse'
+        ? `<div class="small white">${job.pay} CREDS WHEN THE LAST PIRATE GOES, IF YOU WERE IN THE FIGHT (FIRED ON THEM, CLOSE BY).</div><div class="small mute" style="margin-top:6px">NO TIME LIMIT. NO FINE.</div>`
+        : p.fine
       ? `<div class="small red">FINED ${p.fine} CREDS IF LATE, OR IF YOU ABANDON IT.</div><div class="small ${cover ? 'red' : 'mute'}" style="margin-top:6px">YOU NEED ${p.fine} CREDS TO TAKE IT.</div>`
       : `<div class="small mute">NO FINE.${p.time ? (p.lateFails ? ' OUT OF TIME: NO PAY.' : ` LATE: ${p.ifLate}.`) : ''}</div>`;
     const warns = p.warnings.length ? p.warnings.map((x) => `<div class="small amber" style="margin-bottom:5px">⚠ ${x.text}${x.detail ? `<span class="mute"> · ${x.detail}</span>` : ''}</div>`).join('') : '<span class="small mute">NONE</span>';
@@ -667,7 +684,7 @@ export class DockMenu {
     const g = this.game;
     const { w, h, ctx } = fitCanvas(c);
     const here = g.station.pos;
-    const pickupLeft = job.pickup && !(job.kind === 'scan' ? job.scanned : job.grappled);
+    const pickupLeft = job.pickup && !(isPirateJob(job) ? false : job.kind === 'scan' ? job.scanned : job.grappled);
     const way = [here, ...(job.pickup && (!held || pickupLeft) ? [job.pickup] : []), ...job.stops.slice(held ? job.next : 0).map((id) => g.stationById(id).pos)];
     const rel = way.map((p) => g.space.delta(here, p));
     const xs = rel.map((p) => p.x);
@@ -724,7 +741,7 @@ export class DockMenu {
     }
     if (job.pickup && (!held || pickupLeft)) {
       const [x, y] = P(rel[1]);
-      ctx.strokeStyle = ctx.fillStyle = ctx.shadowColor = '#46ff9a';
+      ctx.strokeStyle = ctx.fillStyle = ctx.shadowColor = isPirateJob(job) ? KIND_COLORS.BOUNTY : '#46ff9a';
       ctx.beginPath();
       ctx.moveTo(x, y - 7);
       ctx.lineTo(x + 7, y);
@@ -732,7 +749,7 @@ export class DockMenu {
       ctx.lineTo(x - 7, y);
       ctx.closePath();
       ctx.stroke();
-      ctx.fillText(job.kind === 'scan' ? SCANS[job.scan!].name : CARGO[job.cargo].name, x, y + 20);
+      ctx.fillText(isPirateJob(job) ? 'PIRATES' : job.kind === 'scan' ? SCANS[job.scan!].name : CARGO[job.cargo].name, x, y + 20);
     }
     ctx.shadowBlur = 0;
   }

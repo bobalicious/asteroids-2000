@@ -368,7 +368,8 @@ Five weapons, plus the tools (equipment): scanner, tractor beam and escape pod. 
   - Explosions and the shockwave don't cross the station's shield. They shove fragments but don't destroy them; a direct hit still does.
   - A point-blank missile blast took a Class 2 ship's shield from 100 to 38 in testing. Damage to the ship comes from the blast's jolt, like a collision (§5.10).
   - Homing: "first in the cone" means the nearest. With nothing in the cone, it locks on to the first thing that enters it.
-  - Homing lock-off: the lock drops once the target is outside a 60° cone or beyond 2,200 wu (placeholders, PROPOSED; dev panel Weapons → homing "lockOffDeg", "lockOffRange"). A missile whose target is destroyed, while it still has guidance, takes the nearest rock ahead of it inside that same cone and range; with none, it coasts.
+  - **Enemies first [DECIDED, from you, 2026-12-13]:** with an enemy ship in the cone, LEFT SHIFT **always** takes you to it (the nearest, whatever's locked now), then **cycles through the other enemy ships** there; rocks and other ships come back into the cycle once there's no enemy in the cone. Build notes (PROPOSED): an enemy is a pirate (or invader), any ship attacking you, or a ship on another side from you in a battle you're in. A missile whose target is destroyed also goes for an enemy ship ahead of it before a rock.
+  - Homing lock-off: the lock drops once the target is outside a 60° cone or beyond 2,200 wu (placeholders, PROPOSED; dev panel Weapons → homing "lockOffDeg", "lockOffRange"). A missile whose target is destroyed, while it still has guidance, takes the nearest enemy ship ahead of it inside that same cone and range, or else the nearest rock; with none, it coasts.
   - Shots end visibly at the end of their range [DECIDED 2026-12-07]: over their last moment they dim and shorten, then fizzle out in a few sparks carried on along their way.
   - Shockwave: it's on while FIRE is held, as a stream of waves. Each wave hits a rock once.
   - The HUD lists the fitted weapons, with > on the selected one, and the ammo (or the shockwave's energy bar, red with a countdown while locked out). Messages such as NO AMMO, NO TARGET and RECHARGING show below.
@@ -780,6 +781,46 @@ Open questions for these are Q-M5 to Q-M8.
 
 - **Reputation gates jobs by risk [DECIDED 2026-12-07]:** every job needs a minimum reputation, higher for riskier jobs (§9.2). Every job type is on offer from the start: **job types no longer open up in turn** [DECIDED 2026-12-07, replacing "start with nothing; rocks unlock deliveries, then rescues, then scans"].
 
+### 8.6 Pirate Jobs: Bounties and Posses **[DECIDED 2026-12-13, from you; numbers PROPOSED]**
+
+Pirates only for now (aliens later). Both count towards **hunter** reputation (§9.2).
+
+**Bounty jobs**
+- **Two kinds of target:** a **single pirate**, or a **gang** of up to 5. **Increasingly high bounties.**
+- **The bounty** is set by the **size of the gang**, the **class of each ship** and the **skill of each pirate**. Pirates are generated **low-skilled to start with**, so the player stands a chance.
+- **Where:** you're given a **general area**, shown as a **circle** in space with an **arrow** to it (like the other jobs' waypoints).
+- **When you get close** to the area, the pirates appear, along with **some bystanders**, then **whatever happens, happens**:
+  - The pirates appear **just out of sight**, so they don't seem to come from nowhere, but **not so far** that they're far from the circle when you get there.
+  - The bystanders are a **random number**, **going about their business**. They give the pirates something to attack (if they decide to), and the randomness of each encounter makes it feel organic.
+- **The pirates are highlighted as the bounties:** a **bounty tag** on each (something new).
+- **No time limit.**
+- **Gangs tend to stick together**, and bounty pirates are **less likely to flee**.
+- **Who gets paid:** split **equally per pirate**. For each pirate:
+  - **the killing shot** gets **the full share**, even with under 50% of the damage;
+  - **more than 50% of the damage** without the killing shot gets **half the share**;
+  - otherwise, nothing.
+
+**Posse jobs**
+- **Opened by destroying a pirate**, in whatever scenario: **once per game**, by **reputation** (hunter reputation: one pirate's worth must be enough to open them).
+- **Smaller bounties**, but **just being involved** in the fight pays. Involved: **within a certain distance of the fight, and firing weapons** (if that's too tricky: at least one hit on a pirate).
+- **When you launch**, a group of ships is there: **a new kind of ship, the posse**, whose job is also to destroy the pirate(s). Then you all go off to find the target.
+- The posse, like the pirates, can be **any number of ships, of any quality**. **The pay scales with the posse's size against the pirates'.**
+
+**Build notes (PROPOSED, change freely)**
+- On the board as **BOUNTY** (red) and **POSSE** (amber), showing how far out the area is. About 1 job in 5 is a bounty (`missions.bountyChance`); once posses are open, about 1 in 8 is a posse (`posseChance`). Half the bounties are a single pirate; gangs are 2–5.
+- **The area is bigger [DECIDED, from you, 2026-12-13: about twice the size]:** a circle 3,000 wu across (radius 1,500, `bountyArea`; was 750), out in the field like a capture (2,500–8,000 wu from the station).
+- **They appear later [DECIDED, from you, 2026-12-13]**, so they're less likely to get into a fight they'll lose before you arrive: once you're within 300 wu of the circle's edge (`bountyAppear`; it was a screen and a half beyond it), out of sight in the circle (its far side). 1–3 bystanders (`bystandersMin`–`bystandersMax`) appear with them, mining out of sight near the circle.
+- **They don't open fire on a bystander unless you're close [DECIDED, from you, 2026-12-13; replacing "they hang around until fired on"]**: otherwise they're pirates as usual (attacking you, a posse, hunting, joining fights). **A bystander they attack evades, at least until you open fire** on them; then it fights or flees as usual. Build notes (PROPOSED): close is within 0.8 of a screen's width of the pirate (`bountyNear`); the bystander evades without firing back or running off; you opening fire means a hit or a near miss of yours on any of that gang.
+- The circle is red and dashed, labelled PIRATE AREA (on the radar too until they appear). Until then the arrow points to it; after, there's a red arrow to each pirate still wanted, the nearest gold and flashing (as the next thing to go to). The bounty tag: red corner brackets round the ship, "BOUNTY 105" over it (on a posse job, "WANTED"); on the radar they're red. "THE 3 PIRATES ARE NEARBY" when they appear. Until they find someone to attack, the pirates circle the middle of the area (halfway out to its edge), a gang in formation on its leader (as the police do), and go back to it between fights.
+- **Bounty per pirate:** 60 (`bountyBase`) × its hull's class (√(its price ÷ the cheapest hull's): Standard 1, Dart 1.2, Corvette 1.7, Gunship 2.4, Hulk 3.2) × (1 + 2 × its skill) × (1 + 0.15 × (gang size − 1)), then shared out equally. **Skill** is 0–1, drawn low (about 0.15 ± 0.1 to start, `bountySkill`), and sets its aim: 0 is a bystander's worst, 1 better than the police. A single low-skilled pirate pays about 75–100; a gang of 4 about 600–750.
+- **Paid on the spot**, as each one goes (no need to dock): "BOUNTY +75 CREDS", "HALF BOUNTY (62% OF THE DAMAGE) +37", or "DESTROYED BY SOMEONE ELSE: NO BOUNTY". Damage is shield and hull together. The job ends when every one of them is gone.
+- **Reputation** (hunter): the job's reputation, worked out from its bounty like any job's, earned in proportion to the bounty you got. None earned: the job just ends (it doesn't count as failing). Destroying any pirate yourself, job or not, gives 8 hunter reputation (`pirateRep`); posses open at 5 (`posseOpen`), so the first pirate opens them.
+- **Bounty pirates' nerve:** their chances of breaking off or running when their side loses a ship are × 0.3 (`gangFlee`).
+- **The posse:** 1–4 ships (`posseMin`–`posseMax`), any hull, skill 0.2–0.8. They wait just outside the shield, either side of the way out of your port (leaving it clear); once you're out of the shield, they make for the area in formation, and circle there until the pirates appear. **On the way they keep pace with you [DECIDED, from you, 2026-12-13]:** you not getting any closer, they slow down (and wait); you going ahead of them, they speed up. Build notes (PROPOSED): they hold a place 300 wu nearer the area than you (`pilots.posseLead`), going as fast as you're closing on it plus half the gap a second (`posseCatchUp`), up to 1.3 × their cruise speed (`posseFast`); with your ship gone, they wait. In a fight they take the side against the pirates. They show in their own colour (amber).
+- **Posse pay:** the gang's bounty × 0.8 (`posseCut`), shared equally between the posse and you: so a bigger gang pays more, a bigger posse less. **Involved:** you fired any weapon within a screen (`posseNear`) of one of the pirates. Paid when the last pirate goes, if you were involved; if you weren't, the job fails.
+- Losing the ship or abandoning the job fails it, as with any job. The pirates and posse left over go about their business and are taken away once out of sight.
+- Bystanders who join a fight with pirates in it take the side against the pirates.
+
 ---
 
 ## 9. Progression & Economy
@@ -806,7 +847,7 @@ Open questions for these are Q-M5 to Q-M8.
   - **Upgrade idea [IDEA — from the user]: a true tractor beam.** Point it at a thing and engage it to pull the thing in and collect it, which makes fragments easier to collect.
   - **Collect** a fragment by flying into it. Collecting gives a **big effect** (burst, expanding ring, and floating text naming the pickup and the creds, e.g. "DIAMOND  +50 CREDS") and the creds. It has **no effect on the ship**.
   - The HUD shows the **creds** total only (no per-type counts). Creds reset when the game restarts.
-- **Bounties [IDEA]:** completing missions, destroying pirates and so on pay bounties.
+- **Bounties [DECIDED 2026-12-13]:** pirate bounty and posse jobs pay bounties (§8.6).
 
 Open questions for these are Q-E1 and Q-E4.
 
@@ -818,7 +859,7 @@ Open questions for these are Q-E1 and Q-E4.
 - **How much a mission changes it** is based on the mission's **risk / reward**.
 - **[DECIDED 2026-12-07, in the build]:**
   - **Hidden.** The player never sees it; it shows only with the dev panel open (HUD line "REP ...", and on each job in the Job Centre).
-  - **Kinds:** **general**, and one for each kind of work: **courier** (deliveries), **researcher** (scans), **rescuer** (captures), **hunter** (pirates and aliens: nothing earns it yet). Built so more kinds can be added. General goes up and down with everything; a job also counts towards its own kind.
+  - **Kinds:** **general**, and one for each kind of work: **courier** (deliveries), **researcher** (scans), **rescuer** (captures), **hunter** (pirates and aliens: bounty and posse jobs, and destroying any pirate yourself, §8.6). Built so more kinds can be added. General goes up and down with everything; a job also counts towards its own kind.
   - **Rocks:** 1 point (general) for each rock destroyed.
   - **Jobs:** 5 to 50 points for completing one, by its **risk**, on the same kind of scale as its pay.
   - **Risk is risk to life**, not what failing costs you: the distance, how heavy and dangerous the thing to carry, grab or scan is, volatile cargo. What happens if you run out of time (pays less, fails, fined) doesn't count.
@@ -895,7 +936,7 @@ Open questions for these are Q-E1 and Q-E4.
   - Old Timer: game time since the game started, docked or flying (not while paused).
   - Rocket Man: over 750 wu/s (the cap is 900) for 3 s in flight. Described as "TRAVEL AT NEAR TOP SPEED FOR 3 SECONDS".
   - Santa's Little Helper: a package (a delivery job, small or heavy) delivered to each station [DECIDED 2026-12-08].
-  - Jack of all Trades: the board's four types: delivery, heavy haul, capture, scan.
+  - Jack of all Trades: every type of job on the board: delivery, heavy haul, capture, scan, bounty and posse. **Any new type of job counts too [DECIDED 2026-12-13]** (built so a new kind is included without changing the achievement).
   - Reliable Joe, YTS: a failure is anything that costs you the job: out of time, cargo lost, the ship destroyed, or giving it up.
   - YTS, yeah? [DECIDED 2026-12-08]: only the **first job of the game** failing counts, not the first time you fail a job.
   - Brucey Bonus: the strange artifact's recovery bonus (the only bonus so far).
@@ -1214,6 +1255,7 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-10 | Weapons a further 50% more effective against ships: tried, too brutal, set back to as it was. Bystanders flee when their shield goes. Bigger ship explosions (bits of the ship, a whoomp, by hull size). Side marks only once a ship has fired | See §7.7 |
 | 2026-12-10 | Police never go for an innocent bystander. Stray shots don't drag a ship into a battle. With pirates in it, the police side against the pirates (their own side against everyone only in fights without pirates) | See §7.7 |
 | 2026-12-10 | Sound: 8-bit at heart, higher fidelity; sparse until combat, where overwhelming is good; volume by distance, loud sounds heard off-screen; variation on every play; no music. Built: the synthesiser, the catalogue (PROPOSED), first-draft sounds, the sound lab | See §3.5, docs/SOUND.md |
+| 2026-12-13 | Pirate jobs: bounties on a single pirate or a gang of up to 5 in an area (they appear just out of sight as you near it, with some bystanders; bounty tags; no time limit; gangs stick together and flee less; killing shot full share, over 50% of the damage half). Posse jobs open once you've destroyed a pirate: a posse of any size waits as you launch; pay for being involved, scaled by posse against pirates. Hunter reputation | See §8.6 |
 | 2026-12-13 | A start menu (the game's name, START, SETTINGS) over a random station going about its business, no world sound. Settings (Controls, Sound: volume) the same in the start and pause menus, which share one look; the controls list moved there from the in-flight help | See §10 |
 | 2026-12-11 | Job board icons drawn as matching line icons (same size, lined up). Pilots' accuracy: bystanders, then pirates, then police, overlapping. Pilots better at collecting fragments. An incoming ship only blocks a port once its lights would be green. Rapid cannon damage 0.75 (was 0.5) | See §7.7, §6.1 |
 | 2026-12-11 | Sound: steeper fall-off with distance (5, was 3; PROPOSED). Jets a touch quieter. A "hrrrruuuurrrmmm" while the station pulls you in; a low rising beep-beep-beep while the docking lights are green for you. Mineral chime softened (no grating); the shield buzz holds its note, drifting a little up or down each hit | See docs/SOUND.md |

@@ -45,6 +45,15 @@ const NPC_PALETTE: Record<ColorRole, string> = {
   engine: '#9aa8c0',
   weapon: '#e8f0ff',
 };
+/** A posse (DESIGN §8.6): amber, always (as police are always blue). PROPOSED. */
+const POSSE_PALETTE: Record<ColorRole, string> = {
+  hull: '#ffa040',
+  cockpit: '#ffd8a0',
+  engine: '#ff9030',
+  weapon: '#ffc080',
+};
+/** Bounty tags and the pirate area. */
+const BOUNTY_RED = '#ff4656';
 /** Sides in a battle (§7.7): aggressors red, the defender's side green, police blue (always, so they read as police). */
 const TEAM_PALETTES: Record<'aggressor' | 'defender' | 'police', Record<ColorRole, string>> = {
   aggressor: { hull: '#ff2a3c', cockpit: '#ff7a86', engine: '#ff4656', weapon: '#ff8c96' },
@@ -476,9 +485,14 @@ export class Renderer {
     this.drawCargo(game);
     this.drawWeaponEffects(game);
 
+    this.drawPirateArea(game);
+    const job = game.missions.active;
     for (const p of game.pilots.visible()) {
       const s = this.toScreen(game, p.ship.pos);
       if (!this.onScreen(s, p.ship.radius * 3)) continue;
+      // A bounty's pirates: tagged.
+      const wanted = job?.wanted?.find((w) => w.pilot === p && !w.done);
+      if (wanted) this.overlay.push(() => this.drawBountyTag(game, s, p.ship.radius * this.zoom, job!.kind === 'bounty' ? `BOUNTY ${wanted.share}` : 'WANTED'));
       const r = p.ship.radius * this.zoom;
       const mark = tuning.visual.teamMark;
       const team = this.teamColor(game, p);
@@ -1451,12 +1465,60 @@ export class Renderer {
    */
   private teamPalette(game: Game, p: Pilot): Record<ColorRole, string> {
     if (p.role === 'police') return TEAM_PALETTES.police;
+    if (p.role === 'posse') return POSSE_PALETTE;
     const team = this.teamOf(game, p);
     if (!team) return NPC_PALETTE;
     const mark = tuning.visual.teamMark;
     if (mark === 'hull') return TEAM_PALETTES[team];
     if (mark === 'trim') return { ...TEAM_PALETTES[team], hull: NPC_PALETTE.hull };
     return NPC_PALETTE;
+  }
+
+  /** The held pirate job's area (DESIGN §8.6): a dashed circle round it, named. */
+  private drawPirateArea(game: Game): void {
+    const job = game.missions.active;
+    if (!job?.wanted || !job.pickup) return;
+    const s = this.toScreen(game, job.pickup);
+    const r = tuning.missions.bountyArea * this.zoom;
+    if (!this.onScreen(s, r + 40)) return;
+    this.overlay.push(() => {
+      const ctx = this.ctx;
+      ctx.save();
+      ctx.setLineDash([14 * this.dpr, 10 * this.dpr]);
+      ctx.lineDashOffset = -game.time * 20 * this.dpr;
+      ctx.strokeStyle = ctx.shadowColor = BOUNTY_RED;
+      ctx.shadowBlur = 8 * this.dpr;
+      ctx.globalAlpha = 0.6;
+      ctx.lineWidth = 1.6 * this.dpr;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      this.text('PIRATE AREA', s.x, s.y - r - 18 * this.dpr, BOUNTY_RED, 12, 'center');
+    });
+  }
+
+  /** A bounty tag: corner brackets round the ship and its bounty over it, blinking gently. */
+  private drawBountyTag(game: Game, s: V, r: number, label: string): void {
+    const ctx = this.ctx;
+    const d = this.dpr;
+    const R = Math.max(r * 1.6, 20 * d);
+    const k = R * 0.35;
+    const a = 0.75 + 0.25 * Math.sin(game.time * 6);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = ctx.shadowColor = BOUNTY_RED;
+    ctx.shadowBlur = 8 * d;
+    ctx.lineWidth = 1.8 * d;
+    ctx.beginPath();
+    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      ctx.moveTo(s.x + sx * R, s.y + sy * (R - k));
+      ctx.lineTo(s.x + sx * R, s.y + sy * R);
+      ctx.lineTo(s.x + sx * (R - k), s.y + sy * R);
+    }
+    ctx.stroke();
+    ctx.restore();
+    this.text(label, s.x, s.y - R - 16 * d, BOUNTY_RED, 11, 'center');
   }
 
   /** A side's mark round a ship (teamMark): a ring, corner brackets, or a pip above it. */
@@ -1702,6 +1764,8 @@ export class Renderer {
       ...game.cargo.items
         .filter((c) => c !== game.cargo.towed)
         .map((c) => ({ pos: c.pos, r: c.radius, name: `${CARGO[c.type].name} ${(len(game.space.delta(game.ship.pos, c.pos)) / 1000).toFixed(1)}K · ${c.type === 'artifact' ? 'BONUS' : 'GRAPPLE'}`, color: '#5cff8a' })),
+      // A pirate job: its area until they're out there, then each of them.
+      ...this.pirateMarks(game),
     ];
     for (const f of targets) {
       const isNext = f.pos === next;
@@ -1737,6 +1801,15 @@ export class Renderer {
       const lp = sub(tail, scale(u, 14 * dpr));
       this.text(f.name, lp.x, lp.y - 6 * dpr, f.color, 10, u.x > 0.5 ? 'right' : u.x < -0.5 ? 'left' : 'center');
     }
+  }
+
+  /** Edge arrows for the held pirate job: the area until the pirates appear, then each one still wanted. */
+  private pirateMarks(game: Game): { pos: V; r: number; name: string; color: string }[] {
+    const job = game.missions.active;
+    if (!job?.wanted) return [];
+    const km = (pos: V) => `${(len(game.space.delta(game.ship.pos, pos)) / 1000).toFixed(1)}K`;
+    if (!job.spawned) return [{ pos: job.pickup!, r: tuning.missions.bountyArea, name: `PIRATE AREA ${km(job.pickup!)}`, color: BOUNTY_RED }];
+    return job.wanted.filter((w) => !w.done && w.pilot).map((w) => ({ pos: w.pilot!.ship.pos, r: w.pilot!.ship.radius, name: `PIRATE ${km(w.pilot!.ship.pos)}`, color: BOUNTY_RED }));
   }
 
   // ---------- HUD ----------
@@ -1992,6 +2065,20 @@ export class Renderer {
       ctx.arc(cx + d.x * k, cy + d.y * k, Math.max(4 * this.dpr, st.shieldRadius * k), 0, Math.PI * 2);
       ctx.stroke();
     }
+    // A pirate job's area, until the pirates are out there (pinned to the rim if out of range).
+    const pj = game.missions.active;
+    if (pj?.wanted && !pj.spawned && pj.pickup) {
+      let d = game.space.delta(ship.pos, pj.pickup);
+      const dl = len(d);
+      if (dl > range) d = scale(d, range / dl);
+      ctx.strokeStyle = BOUNTY_RED;
+      ctx.lineWidth = 1.5 * this.dpr;
+      ctx.setLineDash([3 * this.dpr, 3 * this.dpr]);
+      ctx.beginPath();
+      ctx.arc(cx + d.x * k, cy + d.y * k, Math.max(5 * this.dpr, tuning.missions.bountyArea * k), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     // Other pilots: a small arrowhead pointing the way they face, only within the fog of war (1.5 screens).
     const fog = tuning.pilots.radarScreens * tuning.camera.viewHeight * (this.W / this.H);
     for (const p of game.pilots.visible()) {
@@ -2001,8 +2088,9 @@ export class Renderer {
       const f = rotate(vec(5 * this.dpr, 0), p.ship.angle);
       const sd = rotate(vec(-3 * this.dpr, 3.5 * this.dpr), p.ship.angle);
       const sd2 = rotate(vec(-3 * this.dpr, -3.5 * this.dpr), p.ship.angle);
-      ctx.strokeStyle = this.teamColor(game, p) ?? this.teamPalette(game, p).hull;
-      ctx.lineWidth = 1.4 * this.dpr;
+      const wanted = game.missions.active?.wanted?.some((w) => w.pilot === p && !w.done);
+      ctx.strokeStyle = wanted ? BOUNTY_RED : (this.teamColor(game, p) ?? this.teamPalette(game, p).hull);
+      ctx.lineWidth = (wanted ? 2 : 1.4) * this.dpr;
       ctx.beginPath();
       ctx.moveTo(at.x + f.x, at.y + f.y);
       ctx.lineTo(at.x + sd.x, at.y + sd.y);
