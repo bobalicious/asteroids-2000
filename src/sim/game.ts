@@ -217,6 +217,8 @@ export class Game {
   get autoDocking(): boolean {
     return this.autoDock > 0;
   }
+  /** Behind the start menu (showcase): the world runs, but nothing counts for you (achievements). */
+  showcasing = false;
   /** Seconds the station has been drawing you in (0 while lining up). */
   get autoDockFor(): number {
     return this.autoDockTime;
@@ -312,6 +314,7 @@ export class Game {
     this.pickups = [];
     this.lossAlerts = [];
     this.credits = 0;
+    this.showcasing = false;
     this.rep.reset();
     this.achievements.newGame();
     this.collected = [0, 0, 0];
@@ -327,6 +330,26 @@ export class Game {
     this.missions.reset();
     this.spawnField();
     this.pilots.reset();
+  }
+
+  /**
+   * Behind the start menu: a new world going about its business, your ship parked out of the way (docked at the
+   * home station, out of sight, nothing to do with you). Returns a station to watch (any but the home one).
+   * Starting a game resets the world again (resetWorld).
+   */
+  showcase(): Station {
+    this.resetWorld();
+    this.showcasing = true;
+    const home = this.station;
+    const ship = this.ship;
+    home.port = 0;
+    ship.pos = add(home.portMouth, scale(home.portDir, ship.noseDist));
+    this.space.wrap(ship.pos);
+    ship.angle = Math.atan2(-home.portDir.y, -home.portDir.x);
+    this.insideShield = true;
+    this.docked = true;
+    const others = this.stations.filter((st) => st !== home);
+    return others[Math.floor(Math.random() * others.length)] ?? home;
   }
 
   /** A mixed field of all three sizes, kept clear of the ship. */
@@ -439,7 +462,7 @@ export class Game {
     if (this.docked) this.cargo.holdAtPort();
     this.cargo.update(dt, this.docked || this.autoDock > 0);
     this.missions.update(dt);
-    if (!this.gameOver) this.achievements.tick(dt);
+    if (!this.gameOver && !this.showcasing) this.achievements.tick(dt);
     [this.touching, this.touchingNow] = [this.touchingNow, this.touching];
     this.touchingNow.clear();
 

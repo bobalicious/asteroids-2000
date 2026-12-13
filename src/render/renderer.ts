@@ -53,18 +53,17 @@ const TEAM_PALETTES: Record<'aggressor' | 'defender' | 'police', Record<ColorRol
 };
 
 export interface UiState {
-  showHelp: boolean;
-  /** Dev build: show the dev-only keys in the help. */
+  /** Dev build: a hint for the dev panel's key. */
   dev: boolean;
-  /** The dev panel is open: its shortcuts are live, so the help lists them. */
+  /** The dev panel is open. */
   devOpen: boolean;
-  /** Recording the highlights reel (dev builds, ?reel): hide the help hint, and the HUD or the world when a shot asks. */
+  /** Recording the highlights reel (dev builds, ?reel): hide the dev hint, and the HUD or the world when a shot asks. */
   hideHint?: boolean;
   hideHud?: boolean;
   hideWorld?: boolean;
   /** Reel: hide the HUD's game title (while the title itself flies past, so it isn't on screen twice). */
   hideTitle?: boolean;
-  /** Recording (dev builds): the camera watches this point instead of your ship. */
+  /** The camera watches this point instead of your ship (the start menu's station; recording, in dev builds). */
   camAt?: V;
 }
 
@@ -1888,26 +1887,8 @@ export class Renderer {
       this.text('GAME OVER', W / 2, H / 2 - 60 * dpr, PALETTE.warn, 44, 'center');
     }
 
-    // Help.
-    const hy = H - pad;
-    if (ui.showHelp) {
-      const help = [
-        'W / S       THRUST / REVERSE',
-        'A / D       ROTATE',
-        'Q / E       STRAFE',
-        'SPACE       FIRE',
-        'TAB         NEXT WEAPON',
-        'L-SHIFT     NEXT TARGET (HOMING)',
-        'R           RELEASE GRAPPLE',
-        ...(ui.dev ? ['`           DEV PANEL: TUNING'] : []),
-        ...(ui.devOpen ? ['Z           ZERO MOTION (DEV)', 'T           TELEPORT TO STATION (DEV)', 'C           +100 CREDS (DEV)', 'X           DESTROY A RANDOM ENGINE (DEV)'] : []),
-        'ESC / P     PAUSE (ACHIEVEMENTS)',
-        'H           HIDE HELP',
-      ];
-      help.forEach((h, i) => this.text(h, pad, hy - (help.length - i) * lh, PALETTE.hudDim, 12));
-    } else {
-      if (!ui.hideHint) this.text(ui.dev ? 'H  HELP    `  DEV PANEL' : 'H  HELP', pad, hy - lh, PALETTE.hudDim, 12);
-    }
+    // (The controls are in the menus now: Settings → Controls, from the start menu or the pause menu.)
+    if (ui.dev && !ui.hideHint) this.text('`  DEV PANEL', pad, H - pad - lh, PALETTE.hudDim, 12);
 
     this.drawScanner(game, W - pad - 90 * dpr, H - pad - 90 * dpr, 90 * dpr);
     if (game.ship.alive && !game.docked) this.drawEdgeArrows(game);

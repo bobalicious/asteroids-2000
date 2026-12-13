@@ -7,6 +7,8 @@ import { tuning } from './sim/tuning';
 import { DockMenu } from './ui/dockMenu';
 import { AchievementToasts } from './ui/achievementToast';
 import { PauseMenu } from './ui/pauseMenu';
+import { StartMenu } from './ui/startMenu';
+import type { MenuSettings } from './ui/menu';
 import { GameSounds } from './audio/gameSounds';
 
 const STEP = 1 / 120; // fixed simulation timestep
@@ -15,11 +17,12 @@ const canvas = document.getElementById('game') as HTMLCanvasElement;
 const input = new Input(window);
 const game = new Game();
 const renderer = new Renderer(canvas);
-const ui: UiState = { showHelp: true, dev: import.meta.env.DEV, devOpen: false };
-// Recording the highlights reel (docs/HIGHLIGHTS-REEL.md): dev builds with ?reel start with the help shut and
-// no help hint, and the recorder can hide the HUD or the world (window.reelUi), snap the camera (window.reelRenderer) and stage with the live tuning (window.reelTuning) and the hulls (window.reelHulls).
+const ui: UiState = { dev: import.meta.env.DEV, devOpen: false };
+// Recording the highlights reel (docs/HIGHLIGHTS-REEL.md): dev builds with ?reel start straight in the game (no
+// start menu) with no dev hint, and the recorder can hide the HUD or the world (window.reelUi), snap the camera (window.reelRenderer) and stage with the live tuning (window.reelTuning) and the hulls (window.reelHulls).
 const reel = import.meta.env.DEV && new URLSearchParams(location.search).has('reel');
-if (reel) Object.assign(ui, { showHelp: false, hideHint: true });
+if (reel) Object.assign(ui, { hideHint: true });
+const sounds = new GameSounds(game, !!reel);
 
 // The dev tuning panel only exists in dev builds (npm run dev); the live game doesn't have it.
 let panel: { toggle(): void; readonly isOpen: boolean } | undefined;
@@ -39,7 +42,6 @@ let jobs: { toggle(): void } | undefined;
 if (import.meta.env.DEV) import('./ui/devJobs').then(({ DevJobs }) => (jobs = new DevJobs(game)));
 
 input.onPress = (a) => {
-  if (a === 'help') ui.showHelp = !ui.showHelp;
   if (a === 'mute') sounds.sfx.setMuted(!sounds.sfx.muted);
   if (a === 'panel') panel?.toggle();
   if (a === 'devJob') jobs?.toggle();
@@ -62,15 +64,38 @@ canvas.focus();
 
 const dockMenu = new DockMenu(game, () => canvas.focus());
 const toasts = new AchievementToasts(game);
+// The settings, the same in the start menu and the pause menu.
+const settings: MenuSettings = { volume: { get: () => sounds.sfx.volume, set: (v) => (sounds.sfx.volume = v) } };
+// The start menu: the world goes about its business round a random station behind it (no HUD, no world sound).
+// START: a new game, as ever.
+const start = new StartMenu(
+  game,
+  () => {
+    game.resetWorld();
+    ui.camAt = undefined;
+    ui.hideHud = false;
+    input.clear();
+    canvas.focus();
+  },
+  settings,
+);
+function startMenu(): void {
+  ui.camAt = game.showcase().pos;
+  ui.hideHud = true;
+  input.clear();
+  start.show();
+}
+if (!reel) startMenu();
 // ESC or P in flight: the game stops until you resume (not while docked: ESC is the station menu's).
 const pause = new PauseMenu(
   game,
-  () => !game.docked && !game.gameOver,
+  () => !start.open && !game.docked && !game.gameOver,
   () => input.clear(),
   () => canvas.focus(),
+  settings,
+  () => startMenu(),
 );
 const fade = document.getElementById('fade') as HTMLDivElement;
-const sounds = new GameSounds(game, !!reel);
 
 let last = performance.now();
 let acc = 0;
@@ -87,8 +112,8 @@ function frame(now: number): void {
   ui.devOpen = !!panel?.isOpen;
   game.devView = ui.devOpen;
   renderer.render(game, pause.open ? 0 : dt, ui);
-  sounds.update(pause.open);
-  dockMenu.update();
+  sounds.update(pause.open, start.open);
+  dockMenu.update(!start.open);
   toasts.update(dt);
   fade.style.opacity = String(game.fade);
   if (game.gameOver && restart.hidden) {
@@ -101,4 +126,4 @@ requestAnimationFrame(frame);
 
 // Dev builds only: expose the game for console poking and automated screenshots.
 if (import.meta.env.DEV) Object.assign(window, { game, sounds: sounds.sfx });
-if (reel) Object.assign(window, { reelUi: ui, reelRenderer: renderer, reelTuning: tuning, reelHulls: HULLS, reelSounds: sounds.sfx });
+if (reel) Object.assign(window, { reelUi: ui, reelRenderer: renderer, reelTuning: tuning, reelHulls: HULLS, reelSounds: sounds.sfx, reelGameSounds: sounds });

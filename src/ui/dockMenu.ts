@@ -249,8 +249,9 @@ export class DockMenu {
   private fitH = 0;
 
   /** Call every frame: shows/hides with the docked state and refreshes prices, status and diagrams. */
-  update(): void {
-    const docked = this.game.docked && !this.game.gameOver;
+  /** `allowed`: false while the start menu is up (your ship is parked in a port then, but you're not there). */
+  update(allowed = true): void {
+    const docked = allowed && this.game.docked && !this.game.gameOver;
     if (docked !== this.open) {
       this.open = docked;
       this.el.hidden = !docked;

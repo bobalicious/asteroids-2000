@@ -9,6 +9,11 @@ import { BANK, Sfx } from './sfx';
 export class GameSounds {
   readonly sfx: Sfx;
   private shieldWasOut = false;
+  /**
+   * Recording a reel that watches others (you docked far away): hear the world from here (the camera) instead of
+   * from your ship, docked or not. Null in the game.
+   */
+  listenAt: (() => { x: number; y: number }) | null = null;
 
   /** `silent`: never starts (recording the highlights reel). */
   constructor(private game: Game, silent = false) {
@@ -25,18 +30,24 @@ export class GameSounds {
 
   /** Where you hear from: your ship, or the escape pod. */
   private listener() {
-    return this.game.escape?.pos ?? this.game.ship.pos;
+    return this.listenAt?.() ?? this.game.escape?.pos ?? this.game.ship.pos;
   }
 
-  /** `paused`: everything holds its breath. */
-  update(paused: boolean): void {
+  /** `paused`: everything holds its breath. `menuOnly`: the start menu: only the menu's own sounds, none from the world. */
+  update(paused: boolean, menuOnly = false): void {
     const g = this.game;
     const sfx = this.sfx;
     const events = g.sounds;
     g.sounds = [];
+    if (menuOnly) {
+      for (const e of events) if (e.id.startsWith('ui.')) sfx.play(e.id);
+      sfx.silence();
+      return;
+    }
     // (Paused, nothing moves: only the menu makes sounds.) Docked, you're inside the station: nothing from out in
     // the world (rocks, gunfire, explosions, sirens, events), only your own and the station's.
-    for (const e of events) if (!g.docked || ENTRY[e.id]?.hear === 'ui') sfx.play(e.id, e.at, e.k);
+    const inside = g.docked && !this.listenAt;
+    for (const e of events) if (!inside || ENTRY[e.id]?.hear === 'ui') sfx.play(e.id, e.at, e.k);
     if (paused) {
       sfx.silence();
       return;
@@ -81,7 +92,7 @@ export class GameSounds {
       this.shieldWasOut = false;
       if (flying) sfx.play('hit.shieldUp');
     }
-    if (g.docked) return;
+    if (g.docked && !this.listenAt) return;
     // The nearest police ship in a fight: its siren.
     let cop = null;
     let best = Infinity;
