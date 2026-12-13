@@ -12,7 +12,7 @@ export class StartMenu {
   /** `onStart`: start a game. */
   constructor(game: Game, private onStart: () => void, settings: MenuSettings) {
     const options = (): MenuItem[] => [
-      { label: () => 'START', run: () => this.start() },
+      { label: () => 'START GAME', run: () => this.start() },
       { label: () => 'ACHIEVEMENTS', run: () => this.menu.push(achievementsScreen(game)) },
       { label: () => 'SETTINGS', run: () => this.menu.push(settingsScreen(this.menu, settings)) },
     ];
