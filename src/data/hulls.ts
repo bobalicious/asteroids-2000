@@ -17,6 +17,11 @@ export interface HullDef {
   /** Moment of inertia = mass × inertiaK (bigger hulls spread their mass further out). */
   inertiaK: number;
   hullMax: number;
+  /**
+   * Full shield. The bigger hulls (Classes 3–5) have a quarter of their hull strength moved onto the shield
+   * (DESIGN §5.11): the same total, more of it with the shield up.
+   */
+  shieldMax: number;
   /** Handling, as accelerations with every engine working: wu/s² and °/s². */
   accel: { fwd: number; rev: number; strafe: number; turn: number };
   shapes: ShapeDef[];
@@ -113,6 +118,7 @@ export const HULLS: HullDef[] = [
     mass: 4,
     inertiaK: 200,
     hullMax: 25,
+    shieldMax: 100,
     accel: { fwd: 380, rev: 140, strafe: 100, turn: 320 },
     body: [
       { pts: [[16, 0], [-10, -8], [-6, -2], [-6, 2], [-10, 8]], closed: true, color: 'hull' },
@@ -135,6 +141,7 @@ export const HULLS: HullDef[] = [
     mass: 7,
     inertiaK: 350,
     hullMax: 50,
+    shieldMax: 100,
     accel: { fwd: 296, rev: 104, strafe: 74, turn: 236 },
     body: [
       { pts: [[20, 0], [-12, -13], [-7, -5], [-7, 5], [-12, 13]], closed: true, color: 'hull' },
@@ -156,7 +163,8 @@ export const HULLS: HullDef[] = [
     price: 300,
     mass: 12,
     inertiaK: 520,
-    hullMax: 80,
+    hullMax: 60,
+    shieldMax: 120,
     accel: { fwd: 230, rev: 88, strafe: 66, turn: 175 },
     body: [
       { pts: [[22, 0], [10, -9], [-14, -14], [-18, -8], [-18, 8], [-14, 14], [10, 9]], closed: true, color: 'hull' },
@@ -180,7 +188,8 @@ export const HULLS: HullDef[] = [
     price: 600,
     mass: 20,
     inertiaK: 760,
-    hullMax: 120,
+    hullMax: 90,
+    shieldMax: 130,
     accel: { fwd: 170, rev: 68, strafe: 58, turn: 125 },
     body: [
       { pts: [[26, 0], [16, -10], [-10, -17], [-24, -17], [-28, -10], [-28, 10], [-24, 17], [-10, 17], [16, 10]], closed: true, color: 'hull' },
@@ -203,7 +212,8 @@ export const HULLS: HullDef[] = [
     price: 1000,
     mass: 34,
     inertiaK: 1100,
-    hullMax: 180,
+    hullMax: 135,
+    shieldMax: 145,
     accel: { fwd: 120, rev: 50, strafe: 48, turn: 85 },
     body: [
       { pts: [[30, 0], [22, -12], [0, -20], [-26, -22], [-36, -14], [-36, 14], [-26, 22], [0, 20], [22, 12]], closed: true, color: 'hull' },

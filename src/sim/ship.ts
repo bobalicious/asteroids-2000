@@ -86,7 +86,7 @@ export class Ship implements Body {
   /** Its shield's strength against the standard (police ships have stronger ones). */
   shieldMul = 1;
   get shieldMax(): number {
-    return tuning.shield.max * this.shieldMul;
+    return (this.npc ? this.hullDef.shieldMax : tuning.shield.max) * this.shieldMul;
   }
   hull = tuning.hull.max;
   /** False once the hull is destroyed: game over. */
@@ -138,8 +138,10 @@ export class Ship implements Body {
       // The hull's handling becomes the live tuning (so the dev panel tunes the hull you're flying).
       Object.assign(tuning.ship, this.handling);
       tuning.hull.max = def.hullMax;
+      tuning.shield.max = def.shieldMax;
     }
     this.hull = def.hullMax;
+    this.shield = this.shieldMax;
     this.syncTuning();
   }
 

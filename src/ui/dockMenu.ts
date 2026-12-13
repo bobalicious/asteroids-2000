@@ -846,7 +846,7 @@ export class DockMenu {
     const lines = [
       def.name.replace(/\s+/g, ' ') + (def === this.game.ship.hullDef ? '  (CURRENT)' : `  ${def.price} CREDS`),
       def.blurb,
-      `MASS ${def.mass} · HULL ${def.hullMax} · ENGINES ${def.nozzles.length} (${mains} MAIN) · HARDPOINTS ${def.hardpoints.length}`,
+      `MASS ${def.mass} · SHIELD ${def.shieldMax} · HULL ${def.hullMax} · ENGINES ${def.nozzles.length} (${mains} MAIN) · HARDPOINTS ${def.hardpoints.length}`,
       `THRUST ${def.accel.fwd} · REVERSE ${def.accel.rev} · STRAFE ${def.accel.strafe} · TURN ${def.accel.turn}°/S²`,
     ];
     ctx.font = 'bold 12px "Courier New", monospace';

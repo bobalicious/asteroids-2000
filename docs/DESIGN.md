@@ -301,13 +301,15 @@ Two distinct options. **Orbit lock on objects** is the more advanced of the two;
   - Build notes: in the build. The Armoury lists each hardpoint (ENTER cycles what you own onto it), weapons to buy, and ammo for what you own; its diagram numbers the hardpoints and shows what's fitted. Destroyed hardpoints are repaired in the Repair Bay (15 creds, placeholder). A destroyed hardpoint's item stops working but isn't lost.
 - Build notes (implementation choices, change freely). Names, prices and every number below are placeholders:
 
-  | Hull | Price | Mass | Hull | Engines | Thrust / reverse / strafe (wu/s²) | Turn (°/s²) |
-  |---|---|---|---|---|---|---|
-  | Class 1 Dart | 150 | 4 | 25 | 7 | 380 / 140 / 100 | 320 |
-  | Class 2 Standard (start) | 100 | 7 | 50 | 7 | 296 / 104 / 74 | 236 |
-  | Class 3 Corvette | 300 | 12 | 80 | 9 | 230 / 88 / 66 | 175 |
-  | Class 4 Gunship | 600 | 20 | 120 | 11 | 170 / 68 / 58 | 125 |
-  | Class 5 Hulk | 1000 | 34 | 180 | 14 (twin mains) | 120 / 50 / 48 | 85 |
+  | Hull | Price | Mass | Shield | Hull | Engines | Thrust / reverse / strafe (wu/s²) | Turn (°/s²) |
+  |---|---|---|---|---|---|---|---|
+  | Class 1 Dart | 150 | 4 | 100 | 25 | 7 | 380 / 140 / 100 | 320 |
+  | Class 2 Standard (start) | 100 | 7 | 100 | 50 | 7 | 296 / 104 / 74 | 236 |
+  | Class 3 Corvette | 300 | 12 | 120 | 60 | 9 | 230 / 88 / 66 | 175 |
+  | Class 4 Gunship | 600 | 20 | 130 | 90 | 11 | 170 / 68 / 58 | 125 |
+  | Class 5 Hulk | 1000 | 34 | 145 | 135 | 14 (twin mains) | 120 / 50 / 48 | 85 |
+
+  - **Bigger hulls, bigger shields [DECIDED, from you, 2026-12-13]:** on the higher hulls, **25% of the hull strength is moved onto the shield**, so they last as long as before, with proportionally more of that time with the shield up (Corvette was 100 shield / 80 hull, Gunship 100 / 120, Hulk 100 / 180). Build note (PROPOSED): "the higher ships" read as Classes 3–5; the Dart and the Standard keep the standard 100 shield. Other pilots' ships have the same shields as yours (police ×1.5 on top). The Shipyard shows each hull's shield.
 
   - Class 2 is the ship from before, and you start in it.
   - The extra engines are extra pairs of side manoeuvring jets. Only the front and rear pairs also turn the ship; the ones in between only strafe.
@@ -1255,6 +1257,7 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-10 | Weapons a further 50% more effective against ships: tried, too brutal, set back to as it was. Bystanders flee when their shield goes. Bigger ship explosions (bits of the ship, a whoomp, by hull size). Side marks only once a ship has fired | See §7.7 |
 | 2026-12-10 | Police never go for an innocent bystander. Stray shots don't drag a ship into a battle. With pirates in it, the police side against the pirates (their own side against everyone only in fights without pirates) | See §7.7 |
 | 2026-12-10 | Sound: 8-bit at heart, higher fidelity; sparse until combat, where overwhelming is good; volume by distance, loud sounds heard off-screen; variation on every play; no music. Built: the synthesiser, the catalogue (PROPOSED), first-draft sounds, the sound lab | See §3.5, docs/SOUND.md |
+| 2026-12-13 | Bigger hulls, bigger shields: on Classes 3–5, a quarter of the hull strength moved onto the shield (same total) | See §5.11 |
 | 2026-12-13 | Pirate jobs: bounties on a single pirate or a gang of up to 5 in an area (they appear just out of sight as you near it, with some bystanders; bounty tags; no time limit; gangs stick together and flee less; killing shot full share, over 50% of the damage half). Posse jobs open once you've destroyed a pirate: a posse of any size waits as you launch; pay for being involved, scaled by posse against pirates. Hunter reputation | See §8.6 |
 | 2026-12-13 | A start menu (the game's name, START, SETTINGS) over a random station going about its business, no world sound. Settings (Controls, Sound: volume) the same in the start and pause menus, which share one look; the controls list moved there from the in-flight help | See §10 |
 | 2026-12-11 | Job board icons drawn as matching line icons (same size, lined up). Pilots' accuracy: bystanders, then pirates, then police, overlapping. Pilots better at collecting fragments. An incoming ship only blocks a port once its lights would be green. Rapid cannon damage 0.75 (was 0.5) | See §7.7, §6.1 |
