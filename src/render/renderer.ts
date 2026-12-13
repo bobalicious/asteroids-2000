@@ -38,22 +38,20 @@ export const PALETTE: Record<ColorRole, string> & Record<string, string> = {
   gold: '#ffd25a',
 };
 
-/** Other pilots' ships (DESIGN §7.7): silver, so they read as not yours. PROPOSED. */
+/**
+ * Other pilots' ships (DESIGN §7.7): **always white** [DECIDED, standing rule]: police, posse, pirates, everyone.
+ * Sides and roles show in marks round or on them (brackets, tags, police lights), never in the ship's own colour.
+ */
 const NPC_PALETTE: Record<ColorRole, string> = {
-  hull: '#c8d0e0',
+  hull: '#ffffff',
   cockpit: '#ffffff',
-  engine: '#9aa8c0',
-  weapon: '#e8f0ff',
-};
-/** A posse (DESIGN §8.6): amber, always (as police are always blue). PROPOSED. */
-const POSSE_PALETTE: Record<ColorRole, string> = {
-  hull: '#ffa040',
-  cockpit: '#ffd8a0',
-  engine: '#ff9030',
-  weapon: '#ffc080',
+  engine: '#ffffff',
+  weapon: '#ffffff',
 };
 /** Bounty tags and the pirate area. */
 const BOUNTY_RED = '#ff4656';
+/** Posse tags (DESIGN §8.6). */
+const POSSE_GREEN = '#46ff6e';
 /** Sides in a battle (§7.7): aggressors red, the defender's side green, police blue (always, so they read as police). */
 const TEAM_PALETTES: Record<'aggressor' | 'defender' | 'police', Record<ColorRole, string>> = {
   aggressor: { hull: '#ff2a3c', cockpit: '#ff7a86', engine: '#ff4656', weapon: '#ff8c96' },
@@ -490,15 +488,17 @@ export class Renderer {
     for (const p of game.pilots.visible()) {
       const s = this.toScreen(game, p.ship.pos);
       if (!this.onScreen(s, p.ship.radius * 3)) continue;
-      // A bounty's pirates: tagged.
+      // A bounty's pirates, and your posse: tagged (in place of a side's mark).
       const wanted = job?.wanted?.find((w) => w.pilot === p && !w.done);
-      if (wanted) this.overlay.push(() => this.drawBountyTag(game, s, p.ship.radius * this.zoom, job!.kind === 'bounty' ? `BOUNTY ${wanted.share}` : 'WANTED'));
+      const posse = p.role === 'posse' && job && p.jobId === job.id;
+      if (wanted) this.overlay.push(() => this.drawTag(game, s, p.ship.radius * this.zoom, job!.kind === 'bounty' ? `BOUNTY ${wanted.share}` : 'WANTED', BOUNTY_RED));
+      if (posse) this.overlay.push(() => this.drawTag(game, s, p.ship.radius * this.zoom, 'POSSE', POSSE_GREEN));
       const r = p.ship.radius * this.zoom;
       const mark = tuning.visual.teamMark;
       const team = this.teamColor(game, p);
       if (team && mark === 'glow') this.glowUnder(s, r, team);
       this.drawShip(game, p.ship, (i) => p.fitted[i] ?? undefined, this.teamPalette(game, p));
-      if (team && mark !== 'hull' && mark !== 'trim' && mark !== 'glow') this.overlay.push(() => this.drawTeamMark(s, r, team, mark));
+      if (team && !wanted && !posse && mark !== 'glow') this.overlay.push(() => this.drawTeamMark(s, r, team, mark));
       if (p.role === 'police') this.drawPoliceLights(game, p, s, r);
       // How much shield and hull it has left: always, or (the default) while it's in a fight, from the moment the
       // fight starts (whether it has fired or been hit yet or not).
@@ -1459,18 +1459,8 @@ export class Renderer {
     return team ? TEAM_PALETTES[team].hull : null;
   }
 
-  /**
-   * Other pilots' colours: silver (police always blue); in a battle, by teamMark: the whole ship in its side's colour
-   * ('hull'), or its trim ('trim'), or (the other marks) silver still.
-   */
-  private teamPalette(game: Game, p: Pilot): Record<ColorRole, string> {
-    if (p.role === 'police') return TEAM_PALETTES.police;
-    if (p.role === 'posse') return POSSE_PALETTE;
-    const team = this.teamOf(game, p);
-    if (!team) return NPC_PALETTE;
-    const mark = tuning.visual.teamMark;
-    if (mark === 'hull') return TEAM_PALETTES[team];
-    if (mark === 'trim') return { ...TEAM_PALETTES[team], hull: NPC_PALETTE.hull };
+  /** Other pilots' colours: always white (the standing rule: see NPC_PALETTE). */
+  private teamPalette(_game: Game, _p: Pilot): Record<ColorRole, string> {
     return NPC_PALETTE;
   }
 
@@ -1498,8 +1488,8 @@ export class Renderer {
     });
   }
 
-  /** A bounty tag: corner brackets round the ship and its bounty over it, blinking gently. */
-  private drawBountyTag(game: Game, s: V, r: number, label: string): void {
+  /** A tag: corner brackets round the ship and a label over it (its bounty, POSSE), blinking gently. */
+  private drawTag(game: Game, s: V, r: number, label: string, color: string): void {
     const ctx = this.ctx;
     const d = this.dpr;
     const R = Math.max(r * 1.6, 20 * d);
@@ -1507,7 +1497,7 @@ export class Renderer {
     const a = 0.75 + 0.25 * Math.sin(game.time * 6);
     ctx.save();
     ctx.globalAlpha = a;
-    ctx.strokeStyle = ctx.shadowColor = BOUNTY_RED;
+    ctx.strokeStyle = ctx.shadowColor = color;
     ctx.shadowBlur = 8 * d;
     ctx.lineWidth = 1.8 * d;
     ctx.beginPath();
@@ -1518,7 +1508,7 @@ export class Renderer {
     }
     ctx.stroke();
     ctx.restore();
-    this.text(label, s.x, s.y - R - 16 * d, BOUNTY_RED, 11, 'center');
+    this.text(label, s.x, s.y - R - 16 * d, color, 11, 'center');
   }
 
   /** A side's mark round a ship (teamMark): a ring, corner brackets, or a pip above it. */
@@ -2088,8 +2078,10 @@ export class Renderer {
       const f = rotate(vec(5 * this.dpr, 0), p.ship.angle);
       const sd = rotate(vec(-3 * this.dpr, 3.5 * this.dpr), p.ship.angle);
       const sd2 = rotate(vec(-3 * this.dpr, -3.5 * this.dpr), p.ship.angle);
+      // (On the radar: pirates wanted red, your posse green, police blue, a side's colour in a battle; otherwise white.)
       const wanted = game.missions.active?.wanted?.some((w) => w.pilot === p && !w.done);
-      ctx.strokeStyle = wanted ? BOUNTY_RED : (this.teamColor(game, p) ?? this.teamPalette(game, p).hull);
+      const posse = p.role === 'posse' && p.jobId === game.missions.active?.id;
+      ctx.strokeStyle = wanted ? BOUNTY_RED : posse ? POSSE_GREEN : p.role === 'police' ? TEAM_PALETTES.police.hull : (this.teamColor(game, p) ?? NPC_PALETTE.hull);
       ctx.lineWidth = (wanted ? 2 : 1.4) * this.dpr;
       ctx.beginPath();
       ctx.moveTo(at.x + f.x, at.y + f.y);

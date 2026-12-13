@@ -275,11 +275,10 @@ export const tuning = {
     /** Multiplier on the number of pixel particles in explosions and impacts. */
     explosionParticles: 2,
     /**
-     * How a ship's side in a battle shows (§7.7) — options to choose from (dev): 'hull' (the whole ship in the side's
-     * colour), 'ring', 'brackets', 'pip' (a marker above it), 'glow' (a soft glow under it), 'trim' (silver, with the
-     * cockpit, engines and guns in the side's colour).
+     * How a ship's side in a battle shows (§7.7) — options to choose from (dev): 'ring', 'brackets', 'pip' (a marker
+     * above it), 'glow' (a soft glow under it). (Never by colouring the ship: other ships are always white.)
      */
-    teamMark: 'brackets' as 'hull' | 'ring' | 'brackets' | 'pip' | 'glow' | 'trim',
+    teamMark: 'brackets' as 'ring' | 'brackets' | 'pip' | 'glow',
     /**
      * How other ships' damage shows — options to choose from (dev): 'bars' (two thin bars under it), 'arc' (rings
      * round it that empty as it's hurt), 'pips' (blocks under it), 'wear' (on the ship: shield shimmer, sparks and

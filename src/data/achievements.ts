@@ -134,7 +134,6 @@ export const ACHIEVEMENTS = {
     name: 'GAZE INTO THE ABYSS',
     description: 'SCAN A BLACK HOLE',
     rarity: 'veryRare',
-    hidden: true,
     icon: [
       // A spiral falling into the core.
       ring(0, 0, 0.14, 12),
@@ -353,6 +352,7 @@ export const ACHIEVEMENTS = {
     name: 'IT WAS HERE A SECOND AGO!',
     description: "WATCH A BLACK HOLE COLLAPSE WHILE YOU'RE SCANNING IT",
     rarity: 'veryRare',
+    hidden: true,
     icon: [
       // Everything rushing in to a point.
       ring(0, 0, 0.1, 10),
@@ -550,6 +550,7 @@ export const ACHIEVEMENTS = {
     name: 'CATAPULT',
     description: 'DESTROY A CAPTURE TARGET BY FLINGING IT WITH THE TRACTOR BEAM',
     rarity: 'rare',
+    hidden: true,
     icon: [
       // Flung on an arc, smashing into a rock.
       { closed: false, pts: arc(0, 0.75, 0.85, -Math.PI, -Math.PI * 0.3, 10) },

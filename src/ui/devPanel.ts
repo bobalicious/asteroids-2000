@@ -365,7 +365,7 @@ export class DevPanel {
     v.add(t.visual, 'grid').name('Grid');
     v.add(t.visual, 'stars').name('Stars');
     v.add(t.visual, 'velocityArrow').name('Velocity arrow');
-    v.add(t.visual, 'teamMark', ['hull', 'ring', 'brackets', 'pip', 'glow', 'trim']).name('Battle sides shown as');
+    v.add(t.visual, 'teamMark', ['ring', 'brackets', 'pip', 'glow']).name('Battle sides shown as');
     v.add(t.visual, 'homingLook', ['box', 'diamond', 'reticle', 'chevrons']).name('Homing lock shown as');
     v.add(t.visual, 'damageLook', ['bars', 'arc', 'pips', 'wear', 'percent']).name('Ship damage shown as');
     v.add(t.visual, 'damageWhen', ['combat', 'always']).name('Ship damage shown when');

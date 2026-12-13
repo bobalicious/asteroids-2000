@@ -117,8 +117,8 @@ export const HULLS: HullDef[] = [
     price: 150,
     mass: 4,
     inertiaK: 200,
-    hullMax: 25,
-    shieldMax: 100,
+    hullMax: 45,
+    shieldMax: 80,
     accel: { fwd: 380, rev: 140, strafe: 100, turn: 320 },
     body: [
       { pts: [[16, 0], [-10, -8], [-6, -2], [-6, 2], [-10, 8]], closed: true, color: 'hull' },
