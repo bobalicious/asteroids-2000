@@ -74,6 +74,8 @@ interface Section {
   empty?: string;
   /** Undock is a section-list entry that acts straight away. */
   action?: () => void;
+  /** Only there sometimes (SAVE GAME: in a manual-save game). */
+  shown?: () => boolean;
   /** List sections: the shipyard's hull preview. */
   diagram?: 'shipyard';
   /** Laid-out sections. */
@@ -124,7 +126,11 @@ export class DockMenu {
   private lastMouseMove = 0;
   private hovering = () => performance.now() - this.lastMouseMove < 150;
 
-  constructor(private game: Game, private onClose: () => void) {
+  /** True while a menu over it (the pause menu) has the keys. */
+  covered = false;
+
+  /** `onSave`: save the game (manual save; SAVE GAME is only there in a manual-save game). */
+  constructor(private game: Game, private onClose: () => void, private onSave: () => Promise<boolean>) {
     this.el = document.getElementById('dock') as HTMLDivElement;
     const q = <T extends Element>(s: string) => this.el.querySelector(s) as T;
     this.nav = q('.nav');
@@ -179,6 +185,7 @@ export class DockMenu {
         empty: 'NO JOBS RIGHT NOW',
         build: () => this.jobItems(),
       },
+      { name: 'SAVE GAME', blurb: '', items: [], shown: () => this.game.mode === 'manual', action: () => this.saveGame() },
       { name: 'UNDOCK', blurb: '', items: [], action: () => this.game.undock() },
     ];
 
@@ -202,7 +209,7 @@ export class DockMenu {
     window.addEventListener(
       'keydown',
       (e) => {
-        if (!this.open) return;
+        if (!this.open || this.covered) return;
         const k = e.code;
         const up = k === 'KeyW' || k === 'ArrowUp';
         const down = k === 'KeyS' || k === 'ArrowDown';
@@ -211,11 +218,13 @@ export class DockMenu {
         const go = k === 'Enter' || k === 'Space';
         const esc = k === 'Escape';
         if (!(up || down || left || right || go || esc)) return;
+        // ESC on the section list: the pause menu's (main.ts).
+        if (esc && this.focus === 'nav' && !this.fitting) return;
         e.preventDefault();
         e.stopImmediatePropagation();
         if (this.focus === 'nav') {
-          if (up) this.selectSection((this.sec + this.sections.length - 1) % this.sections.length);
-          if (down) this.selectSection((this.sec + 1) % this.sections.length);
+          if (up) this.selectSection(this.nextShown(-1));
+          if (down) this.selectSection(this.nextShown(1));
           if ((go || right) && !e.repeat) this.enter();
           return;
         }
@@ -234,6 +243,24 @@ export class DockMenu {
       },
       { capture: true },
     );
+  }
+
+  /** The next section up or down the list that's there. */
+  private nextShown(d: number): number {
+    const n = this.sections.length;
+    let i = this.sec;
+    do i = (i + d + n) % n;
+    while (this.sections[i].shown && !this.sections[i].shown!() && i !== this.sec);
+    return i;
+  }
+
+  /** A line in the station's message list (GAME SAVED). */
+  notice(text: string): void {
+    if (this.open) this.note.appendChild(Object.assign(document.createElement('div'), { textContent: text }));
+  }
+
+  private saveGame(): void {
+    this.onSave().then((ok) => this.notice(ok ? 'GAME SAVED' : 'THE GAME COULD NOT BE SAVED'));
   }
 
   /** Scale the menu (laid out for DESIGN_W × DESIGN_H) to fit the window, filling it: the layout stretches to the window's shape. */
@@ -270,6 +297,7 @@ export class DockMenu {
     }
     if (!docked) return;
     this.fit();
+    this.sections.forEach((sec, i) => ((this.nav.children[i] as HTMLElement).hidden = !!sec.shown && !sec.shown()));
     const s = this.game.ship;
     const shield = Math.floor((s.shield / tuning.shield.max) * 100);
     const hull = Math.floor((s.hull / tuning.hull.max) * 100);
@@ -306,7 +334,7 @@ export class DockMenu {
 
   private keyHelp(): string[] {
     const sec = this.sections[this.sec];
-    if (this.focus === 'nav') return ['W / S SELECT', 'ENTER CHOOSE'];
+    if (this.focus === 'nav') return ['W / S SELECT', 'ENTER CHOOSE', 'ESC PAUSE'];
     if (this.fitting) return ['W / S / A / D CHOOSE A HARDPOINT', 'ENTER FIT', `ESC ${this.fitting.stored ? 'LEAVE' : 'KEEP'} IN STORAGE`];
     if (sec.layout === 'armoury') return ['W / S UP AND DOWN', 'A / D LEFT AND RIGHT', 'ENTER BUY OR SWAP', 'ESC BACK'];
     if (sec.layout === 'repair') return ['W / S SELECT', 'ENTER REPAIR', 'ESC BACK'];

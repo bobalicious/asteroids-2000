@@ -138,7 +138,8 @@ export class Menu {
     return this.stack[this.stack.length - 1];
   }
 
-  private back(): void {
+  /** Back a screen (ESC); on the first screen, what ESC does there. */
+  back(): void {
     if (this.stack.length > 1) {
       this.game.sound('ui.back');
       this.stack.pop();

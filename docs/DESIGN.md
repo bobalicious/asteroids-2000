@@ -586,6 +586,9 @@ Other ships going about their business: miners and couriers first; pirates and a
 - **Crevices:** pressed against a station's structure for 1.5 s, it's pushed straight out from the station's centre. **Crowding:** checked each second; 3 others within 400 wu, and one ship (travelling, waiting or mining; not one docking or in trouble) heads for another station (not again for 20 s).
 - **Damage bars:** under the ship, shield (blue) over hull (cyan), each about the ship's width.
 - Not yet: their missiles, homing missiles and shockwave (only the cannon and rapid cannon are used; a ship with neither doesn't mine and always flees), your tractor beam on them, the engine-grinding scrape. Pirates and aliens (who attack on sight) come later.
+- **Stray pirates [DECIDED, from you, 2026-12-14: "rarely - only 1 every few minutes"; timing from you, 2026-12-14: every 1:30–3:30, at most 2 at once]:** besides job pirates, a lone pirate sometimes turns up on its own: one every **1½–3½ minutes** (random), **at most 2** about at once; it appears out of sight (at least 2 screens from you), well away from stations (more than 1,500 wu outside a shield) and clear of rocks, in a random hull. It prowls round a spot and **moves on to a new spot** 2,500–6,000 wu away every 60–120 s. It's an ordinary pirate otherwise: no tag, no bounty and no radar colour (white, like any ship not in a battle; red is only for pirates you're hired for), and it attacks bystanders (and you) on sight; it isn't held back like a job pirate. None while the start menu shows, and none in the highlights reel. Tuning: `pilots.strayMin/strayMax/strayCap/roamMin/roamMax` (dev panel, Other pilots). Numbers PROPOSED: where it appears and how it roams. Headless test (timer shortened to seconds): 2 strays, never more at once, each moved spot 8–9 times, and they attacked a bystander.
+- **Rock clusters draw miners [DECIDED, from you, 2026-12-14: dense rocks attract miners, to even the field out again]:** a ship off to mine somewhere picks a **cluster** 60% of the time (PROPOSED), if there is one; otherwise a random spot as before. A cluster (PROPOSED): the field counted in 2,000 wu cells, each with its 8 neighbours; a 6,000 wu block holding 2× the average or more, away from the stations. Picked at random, likelier the denser it is and less likely the more miners are already there or on their way (so they spread over several). It heads for the middle of the rocks there. Tuning: `pilots.clusterCell/clusterDense/clusterPull`. Headless test: a heap of 120 small rocks drew 109 of 170 prospecting trips; once it was gone, 1 of 17.
+- **Trapped among rocks [DECIDED, from you, 2026-12-14: a trapped ship switches to mining to escape; police mine too, but don't collect the fragments]:** a ship travelling (outside a shield), prospecting, on patrol or prowling that has hardly moved (less than 300 wu in 6 s) with 4 or more rocks within 250 wu of its hull is trapped (numbers PROPOSED). It **shoots its way out**: the nearest rock (even near a station, unlike ordinary mining), until no rock is within 400 wu or 40 s have passed, then goes back to what it was doing. Miners pick up fragments within 400 wu meanwhile; **police never collect fragments** (and don't detour for them). Only ships with a working gun. Tuning: `pilots.trapCheck/trapMove/trapRocks/trapNear/clearReach/clearMax`. Headless tests: a boxed-in bystander and police ship each cleared their way out and carried on; in a 5-minute natural run, 11 clearing spells (3 police, 8 bystanders, 5–40 s each), no ships lost.
 - In a 5-minute headless run: 49 dockings, 11 spells of mining, 17 fragments collected by them, 2 ships lost. Shooting at a ship (8 tries): 6 attacked (both styles), 2 fled.
 - In a 6-minute headless run: about 45 dockings, no ships lost.
 
@@ -931,6 +934,17 @@ Open questions for these are Q-E1 and Q-E4.
   | Die Another Day | Launch the escape pod and survive | Common (PROPOSED) |
   | It's Just a Flesh Wound! | Lose a part to damage and finish the job anyway | Uncommon (PROPOSED) |
   | Moonwalker ✱ | Fly backwards all the way between two stations (don't use forward thrust) | Very Rare (PROPOSED) |
+  | Cop Killa | Destroy 5 police ships | Uncommon (PROPOSED) |
+  | Neighbourhood Watch | Help an innocent bystander when you haven't been hired to | Uncommon (PROPOSED) |
+  | Gun for Hire | Take a job to destroy a pirate | Common (PROPOSED) |
+  | First Blood | Destroy your first pirate | Common (PROPOSED) |
+  | Rambo | Destroy 10 pirates in total | Uncommon (PROPOSED) |
+  | Dead or Alive | Get a full bounty | Common (PROPOSED) |
+  | Saddle up... ✱ | Join a posse | Uncommon (PROPOSED) |
+  | Most Wanted | Complete a top-tier bounty | Very Rare (PROPOSED) |
+  | One Man Army ✱ | Destroy all 5 of a gang yourself | Very Rare (PROPOSED) |
+  | Hired Muscle | Complete 10 posse jobs | Rare (PROPOSED) |
+  | David and Goliath ✱ | Destroy a Gunship or Hulk while flying the Dart | Rare (PROPOSED) |
 
 - Build notes (how each is read; PROPOSED where the design didn't say, change freely):
   - "Package" means a delivery job (small or heavy), not a capture; so Just in Time, Speed Demon, Safe Hands, Trust Me and Santa's Little Helper are delivery jobs only (Speed Demon: a delivery job's time limit, delivered before it ran out [fixed 2026-12-08: it was also given for late deliveries]).
@@ -958,19 +972,37 @@ Open questions for these are Q-E1 and Q-E4.
   - Blue on Blue!: your ship destroyed by the blast of your own missile (launcher or homing).
   - Die Another Day: the escape pod gets you to a station (not into a black hole).
   - It's Just a Flesh Wound!: an engine or hardpoint destroyed while you held the job, and then it's delivered.
+  - **Ships [DECIDED, from you, 2026-12-14]:** "destroy" means your killing shot (or ramming it, or a rock you set moving); the counts are for one game, like the rest.
+    - Neighbourhood Watch [DECIDED]: you **hit** a pirate while it's attacking a bystander, the **pirate is then destroyed** (by anyone) and the **bystander survives** it; and you're **not on a job to destroy that pirate** (a bounty or posse job for it). Build note: the bystander is alive at the moment the pirate is destroyed. Stray pirates (§7.7, added 2026-12-14 for this) are the usual way to earn it; pirates left over from a job that's ended count too.
+    - Gun for Hire: taking a bounty job. Saddle up...: taking a posse job.
+    - Dead or Alive: the killing shot on a bounty job's pirate (its whole share).
+    - Most Wanted (PROPOSED): "top tier" is a bounty on a gang of 5 (the biggest the board offers), completed with some bounty earned.
+    - One Man Army: every one of a gang of 5 (a bounty or posse job's) destroyed by you.
+    - Hired Muscle: posse jobs you were paid for.
+    - Cop Killa: police destroyed by you. First Blood, Rambo: pirates destroyed by you, job or not.
   - Moonwalker: undock, then dock at a different station without using forward thrust on the way (the station's own docking doesn't count; losing the ship spoils it). Reverse thrust, the side jets and turning are all fine.
   - The numbers are in the dev panel's tuning (`tuning.achievements`).
 - Build notes: rarity colours are grey-white, green, blue, purple and gold. Dev panel "Reputation & achievements": grant a chosen achievement (as if earned, with its pop-up), forget all achievements, and show every pop-up. While the dev panel is open, the pop-ups sit to its left.
 - **Seeing them all [DECIDED 2026-12-07]:** from the pause menu (§10). Each is shown with its badge, rarity, name and how to get it; ones you have are in their rarity's colour, the rest greyed out and marked LOCKED (still saying how to get them). Ordered **most common first, then alphabetically** [DECIDED 2026-12-07], with the hidden ones at the end of each rarity [DECIDED 2026-12-08]. "3 / 8 UNLOCKED" at the top.
-- **Hidden achievements [DECIDED 2026-12-07]:** an achievement can be hidden: until you have it, you can see its icon and name but not what you need to do [name shown: DECIDED 2026-12-08]. The list shows its badge (greyed, like any locked one), rarity and name, with "??? KEEP PLAYING TO FIND IT" (PROPOSED wording) for how to get it. Once you have it, it shows like any other. Build note: `hidden: true` on its entry in `src/data/achievements.ts`. Hidden now: We're going to need a bigger boat, It was here a second ago! (hidden 2026-12-13, in place of Gaze into the Abyss), Catapult (hidden 2026-12-13), Trust me it's fine, Understudy Constantine?, Lightweight!, Moonwalker.
+- **Hidden achievements [DECIDED 2026-12-07]:** an achievement can be hidden: until you have it, you can see its icon and name but not what you need to do [name shown: DECIDED 2026-12-08]. The list shows its badge (greyed, like any locked one), rarity and name, with "??? KEEP PLAYING TO FIND IT" (PROPOSED wording) for how to get it. Once you have it, it shows like any other. Build note: `hidden: true` on its entry in `src/data/achievements.ts`. Hidden now: Saddle up..., One Man Army, David and Goliath (2026-12-14), We're going to need a bigger boat, It was here a second ago! (hidden 2026-12-13, in place of Gaze into the Abyss), Catapult (hidden 2026-12-13), Trust me it's fine, Understudy Constantine?, Lightweight!, Moonwalker.
 - Ideas for more: `docs/achievement-ideas.md` (a long list for review, nothing decided).
 
 ---
 
 ## 10. HUD & UI
 
-- **Pause menu [DECIDED 2026-12-07]:** **ESC** (or **P**) in flight. The game stops underneath until you resume. Options: **RESUME** and **ACHIEVEMENTS** (§9.3), more to come. Keyboard-driven like the station menu (W/S or arrows, ENTER/SPACE, ESC back). Build notes: not while docked (ESC belongs to the station menu there) or after game over.
-- **Start menu [DECIDED, from you, 2026-12-13]:** the first thing you see: the **game's name**, **START GAME**, **ACHIEVEMENTS** (added 2026-12-13, as in the pause menu) and **SETTINGS**. Behind it, **a random space station** with ships and rocks **going about their usual business**, and **no sound** (the world's; the menu's own clicks are heard). **Game modes come later**: the options are a list ready for them (one per mode in place of START, or a screen of them).
+- **Pause menu [DECIDED 2026-12-07]:** **ESC** (or **P**) in flight. The game stops underneath until you resume. Options: **RESUME** and **ACHIEVEMENTS** (§9.3), more to come. Keyboard-driven like the station menu (W/S or arrows, ENTER/SPACE, ESC back). Build notes: not after game over. **Docked too [DECIDED, from you, 2026-12-14]:** P, or ESC on the station's section list (inside a section ESC still goes back); the world stops while it's open, as in flight.
+- **Start menu [DECIDED, from you, 2026-12-13]:** the first thing you see: the **game's name**, **START GAME**, **ACHIEVEMENTS** (added 2026-12-13, as in the pause menu) and **SETTINGS**. Behind it, **a random space station** with ships and rocks **going about their usual business**, and **no sound** (the world's; the menu's own clicks are heard). Since 2026-12-14: **NEW GAME** (choose a mode) and **LOAD GAME** in place of START GAME (see Saved games, below).
+- **Saved games [DECIDED, from you, 2026-12-14]:** a new game is played in one of three **modes**, and there are **5 save slots**.
+  - **The start menu:** **NEW GAME** (in place of START GAME) asks how the game saves: **PERMADEATH**, **AUTO-SAVE** or **MANUAL SAVE** (each with a line saying what it means; wording PROPOSED). The game takes the first empty slot; if all five are full, you choose one to replace ("are you sure?"; NO chosen to start with). The slot is emptied as the game starts. **LOAD GAME** lists the saved games.
+  - **A slot shows** [from you]: its number, the mode, the date and time it was saved, the ship, the station, creds and play time (on two lines).
+  - **Permadeath:** no saving while you play. **Quitting at a station saves it** automatically (QUIT TO MENU while docked; the "are you sure?" says so). **Death wipes it.** Quitting in flight doesn't save (the "are you sure?" says only quitting at a station does, and that this game will be lost). **Loading a permadeath save uses it up [DECIDED, from you, 2026-12-14]:** it's removed from its slot as it loads, so the game survives only by quitting at a station again (no quitting in flight to dodge a death and reloading).
+  - **Auto-save:** saved **every time you dock** (and when the escape pod wakes you at a station). "GAME SAVED" in the station's message list.
+  - **Manual save:** **SAVE GAME** in the station menu (above UNDOCK), only in a manual-save game, **only when docked** [from you]. "GAME SAVED" in the station's message list.
+  - **Dying [from you]:** in auto-save or manual save, game over offers **RETURN TO LAST SAVE** or **RETURN TO MENU** (only the menu if the game was never saved). Permadeath: only RETURN TO MENU ("PERMADEATH: THIS GAME IS OVER FOR GOOD"). This replaces the old RESTART button. The quit-to-menu "are you sure?" says what quitting loses in each mode (wording PROPOSED).
+  - **Everything is saved** [from you: "the whole state"]: every rock (where, which way, its spin), every other ship and what it's doing, the jobs (the board and the one you hold), battles, cargo and anomalies out in space, your ship, what you own and have fitted, ammo, creds, reputation, play time. Loading puts it back exactly (headless test: saved, loaded and saved again, identical).
+  - **Achievements [from you]:** what you've **unlocked carries over** (it's not in a save: loading never takes one away). The **counts towards them are part of the save**: you don't have to get one in a single sitting, but you do have to get it **without dying** (dying sends you back to the last save, counts and all).
+  - Saves are kept **in the browser** (this browser on this computer). About 0.8 MB each, squeezed.
 - **Settings [DECIDED, from you, 2026-12-13]:** in **both** the start menu and the pause menu (pause: RESUME, ACHIEVEMENTS, SETTINGS, QUIT TO MENU), and **exactly the same** in each:
   - **Controls:** the list of controls (remapping later). The controls list **moved here** from the in-flight help (H), which is gone.
   - **Sound:** the volume (other options later). PROPOSED: a bar of ten, A / D (or the arrows, or a click on the bar) in 10% steps, one segment each.
@@ -1013,6 +1045,13 @@ Open questions for these are Q-E1 and Q-E4.
 6. **Live tuning:** every physics constant can be changed at runtime from a dev panel (for example lil-gui), and you can export the current values to JSON.
 
 > Realistically, moving to Godot would mean **rewriting the code but keeping the design, data and tuning numbers**. That is fine. The browser build is the prototype that proves the design.
+
+### 11.4 Saved games (how they're built) **[PROPOSED]**
+
+- `src/sim/saves.ts` writes the whole game down: it walks every object reachable from the Game (ships, stations, pilots, jobs, battles, Maps and Sets) and writes each once, pointing at it by number from everywhere else, so the web of references comes back as it was. Plain objects pointed at from only one place (a rock's position) are written in place. The fixed game data (hulls, station designs, weapons, cargo, tuning) is named, not copied.
+- Each kind of object (class) is listed in saves.ts and rebuilt from a fresh one, with what was saved written over it: a field added to the game since a save was made starts with its usual value. A new class in the game world needs adding to that list (saving throws, naming it, if not). A save can't hold functions (it throws).
+- Loading writes into the live game and its parts (the same Ship, Pilots, Missions...), so the screen and sound keep working on them. Unlocked achievements are kept from before the load.
+- Stored in IndexedDB, gzipped (about 0.8 MB with 2,500 rocks and 27 ships; 2.5 MB unsqueezed); each slot's summary is in localStorage, so the lists show at once.
 
 ---
 
@@ -1257,6 +1296,11 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-10 | Weapons a further 50% more effective against ships: tried, too brutal, set back to as it was. Bystanders flee when their shield goes. Bigger ship explosions (bits of the ship, a whoomp, by hull size). Side marks only once a ship has fired | See §7.7 |
 | 2026-12-10 | Police never go for an innocent bystander. Stray shots don't drag a ship into a battle. With pirates in it, the police side against the pirates (their own side against everyone only in fights without pirates) | See §7.7 |
 | 2026-12-10 | Sound: 8-bit at heart, higher fidelity; sparse until combat, where overwhelming is good; volume by distance, loud sounds heard off-screen; variation on every play; no music. Built: the synthesiser, the catalogue (PROPOSED), first-draft sounds, the sound lab | See §3.5, docs/SOUND.md |
+| 2026-12-14 | Ship achievements: Cop Killa, Neighbourhood Watch, Gun for Hire, First Blood, Rambo, Dead or Alive, Saddle up... (hidden), Most Wanted, One Man Army (hidden), Hired Muscle, David and Goliath (hidden). Neighbourhood Watch: you hit the pirate attacking a bystander, the pirate's destroyed and the bystander survives, and you weren't hired for that pirate | See §9.3 |
+| 2026-12-14 | Stray pirates: rarely, about one every few minutes, so Neighbourhood Watch can happen (numbers PROPOSED: 3–5 min, at most 2, out of sight, roam) | See §7.7 |
+| 2026-12-14 | Stray pirates every 1:30–3:30, still at most 2. Rock clusters draw miners (to even the field out). Ships trapped among rocks shoot their way out; police mine to clear their way but don't collect fragments | See §7.7 |
+| 2026-12-14 | Saved games: Permadeath (saved only on quitting at a station; wiped on death), Auto-save (every dock), Manual save (SAVE GAME in the station). 5 slots (date, time, ship, station, creds, play time, mode). Dying: back to the last save or to the menu. The whole world is saved. Unlocked achievements carry over; counts towards them are part of the save. Pause while docked | See §10, §11.4 |
+| 2026-12-14 | Permadeath: loading the save removes it, so only quitting at a station again keeps the game | See §10 |
 | 2026-12-13 | Achievements: It was here a second ago! and Catapult hidden; Gaze into the Abyss no longer hidden | See §9.3 |
 | 2026-12-13 | Other ships always white (standing rule): police and posse too; sides and roles shown only by marks. The posse tagged like the pirates: green brackets, "POSSE". The Dart: 80 shield, 45 hull | See §7.7, §8.6, §5.11 |
 | 2026-12-13 | Bigger hulls, bigger shields: on Classes 3–5, a quarter of the hull strength moved onto the shield (same total) | See §5.11 |

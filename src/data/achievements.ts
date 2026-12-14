@@ -611,6 +611,151 @@ export const ACHIEVEMENTS = {
       line([0.45, -0.6], [0.55, -0.5], [0.45, -0.4]),
     ],
   },
+  // ---- Ships (DESIGN §9.3, from you, 2026-12-14). Rarities PROPOSED. ----
+  copKilla: {
+    name: 'COP KILLA',
+    description: 'DESTROY 5 POLICE SHIPS',
+    rarity: 'uncommon',
+    icon: [
+      // A police badge (a six-pointed star in a ring), cracked across.
+      ring(0, 0, 0.82, 28),
+      star(6, 0.6, 0.32),
+      line([-0.75, -0.35], [-0.2, -0.05], [0.05, -0.3], [0.35, 0.05], [0.78, -0.1]),
+    ],
+  },
+  neighbourhoodWatch: {
+    name: 'NEIGHBOURHOOD WATCH',
+    description: "HELP AN INNOCENT BYSTANDER WHEN YOU HAVEN'T BEEN HIRED TO",
+    rarity: 'uncommon',
+    icon: [
+      // An eye, watching.
+      { closed: false, pts: arc(0, 0.75, 1.15, -Math.PI * 0.82, -Math.PI * 0.18, 14) },
+      { closed: false, pts: arc(0, -0.75, 1.15, Math.PI * 0.18, Math.PI * 0.82, 14) },
+      ring(0, 0, 0.32, 16),
+      ring(0, 0, 0.1, 8),
+    ],
+  },
+  gunForHire: {
+    name: 'GUN FOR HIRE',
+    description: 'TAKE A JOB TO DESTROY A PIRATE',
+    rarity: 'common',
+    icon: [
+      // A contract with a crosshair on it.
+      shape([-0.6, -0.85], [0.6, -0.85], [0.6, 0.85], [-0.6, 0.85]),
+      ring(0, -0.1, 0.32, 16),
+      line([0, -0.55], [0, 0.35]),
+      line([-0.45, -0.1], [0.45, -0.1]),
+      line([-0.4, 0.6], [0.4, 0.6]),
+    ],
+  },
+  firstBlood: {
+    name: 'FIRST BLOOD',
+    description: 'DESTROY YOUR FIRST PIRATE',
+    rarity: 'common',
+    icon: [
+      // A drop.
+      { closed: true, pts: [[0, -0.85], ...arc(0, 0.25, 0.5, -Math.PI * 0.15, Math.PI * 1.15, 18)] },
+      line([-0.2, 0.15], [-0.25, 0.35]),
+    ],
+  },
+  rambo: {
+    name: 'RAMBO',
+    description: 'DESTROY 10 PIRATES',
+    rarity: 'uncommon',
+    icon: [
+      // A belt of rounds.
+      line([-0.95, 0.35], [0.95, -0.15]),
+      ...[-0.6, -0.1, 0.4].map((x): IconLine => {
+        const y = 0.2 - (x + 0.6) * 0.26;
+        return shape([x - 0.14, y], [x - 0.14, y - 0.55], [x, y - 0.8], [x + 0.14, y - 0.55], [x + 0.14, y]);
+      }),
+    ],
+  },
+  deadOrAlive: {
+    name: 'DEAD OR ALIVE',
+    description: 'GET A FULL BOUNTY',
+    rarity: 'common',
+    icon: [
+      // A wanted poster: a face, and the reward.
+      shape([-0.65, -0.9], [0.65, -0.9], [0.65, 0.9], [-0.65, 0.9]),
+      line([-0.4, -0.65], [0.4, -0.65]),
+      ring(0, -0.1, 0.28, 14),
+      line([-0.35, 0.4], [0.35, 0.4]),
+      line([-0.25, 0.62], [0.25, 0.62]),
+    ],
+  },
+  saddleUp: {
+    name: 'SADDLE UP...',
+    description: 'JOIN A POSSE',
+    rarity: 'uncommon',
+    hidden: true,
+    icon: [
+      // A horseshoe, with its nail holes.
+      { closed: false, pts: arc(0, 0, 0.72, Math.PI * 0.7, Math.PI * 2.3, 22) },
+      { closed: false, pts: arc(0, 0, 0.42, Math.PI * 0.75, Math.PI * 2.25, 22) },
+      ring(-0.55, 0.05, 0.06, 6),
+      ring(0.55, 0.05, 0.06, 6),
+      ring(-0.4, -0.42, 0.06, 6),
+      ring(0.4, -0.42, 0.06, 6),
+    ],
+  },
+  mostWanted: {
+    name: 'MOST WANTED',
+    description: 'COMPLETE A TOP-TIER BOUNTY',
+    rarity: 'veryRare',
+    icon: [
+      // A star in the crosshairs.
+      ring(0, 0, 0.8, 28),
+      line([0, -0.95], [0, -0.6]),
+      line([0, 0.6], [0, 0.95]),
+      line([-0.95, 0], [-0.6, 0]),
+      line([0.6, 0], [0.95, 0]),
+      star(5, 0.42, 0.18),
+    ],
+  },
+  oneManArmy: {
+    name: 'ONE MAN ARMY',
+    description: 'DESTROY ALL 5 OF A GANG YOURSELF',
+    rarity: 'veryRare',
+    hidden: true,
+    icon: [
+      // One ship, five crosses round it.
+      shape([0.3, 0], [-0.22, -0.22], [-0.1, 0], [-0.22, 0.22]),
+      ...[0, 1, 2, 3, 4].flatMap((i): IconLine[] => {
+        const a = -Math.PI / 2 + (i * Math.PI * 2) / 5;
+        const x = Math.cos(a) * 0.72;
+        const y = Math.sin(a) * 0.72;
+        const k = 0.13;
+        return [line([x - k, y - k], [x + k, y + k]), line([x + k, y - k], [x - k, y + k])];
+      }),
+    ],
+  },
+  hiredMuscle: {
+    name: 'HIRED MUSCLE',
+    description: 'COMPLETE 10 POSSE JOBS',
+    rarity: 'rare',
+    icon: [
+      // A dumbbell.
+      line([-0.5, 0], [0.5, 0]),
+      shape([-0.8, -0.45], [-0.5, -0.45], [-0.5, 0.45], [-0.8, 0.45]),
+      shape([0.5, -0.45], [0.8, -0.45], [0.8, 0.45], [0.5, 0.45]),
+      line([-0.92, -0.25], [-0.92, 0.25]),
+      line([0.92, -0.25], [0.92, 0.25]),
+    ],
+  },
+  davidGoliath: {
+    name: 'DAVID AND GOLIATH',
+    description: 'DESTROY A GUNSHIP OR HULK WHILE FLYING THE DART',
+    rarity: 'rare',
+    hidden: true,
+    icon: [
+      // A little dart facing a big hulk, cracked.
+      shape([-0.45, 0.45], [-0.85, 0.3], [-0.75, 0.45], [-0.85, 0.6]),
+      shape([0.95, -0.2], [0.55, -0.75], [-0.1, -0.7], [-0.25, -0.2], [-0.1, 0.25], [0.55, 0.3]),
+      line([0.3, -0.72], [0.2, -0.45], [0.35, -0.3], [0.25, -0.05]),
+      line([-0.4, 0.45], [-0.15, 0.3]),
+    ],
+  },
 } satisfies Record<string, AchievementDef>;
 
 export type AchievementId = keyof typeof ACHIEVEMENTS;

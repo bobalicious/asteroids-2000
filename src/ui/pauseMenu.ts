@@ -1,4 +1,5 @@
-// The pause menu: ESC (or P) in flight. The game stops underneath until you resume.
+// The pause menu: ESC (or P) in flight, or docked (ESC on the station's section list, or P). The game stops
+// underneath until you resume.
 // RESUME, ACHIEVEMENTS (every achievement, in colour if you have it), SETTINGS (the same as the start menu's), and
 // QUIT TO MENU (are you sure?: this game ends, back to the start menu).
 // It looks exactly like the start menu: both are drawn by ui/menu.ts.
@@ -10,7 +11,7 @@ export class PauseMenu {
   private menu: Menu;
 
   /**
-   * `canPause`: whether the game can be paused right now (flying, not docked or over). `onClose`: back to the game.
+   * `canPause`: whether the game can be paused right now (not over, not behind the start menu). `onClose`: back to the game.
    * `onQuit`: back to the start menu (this game over).
    */
   constructor(
@@ -58,7 +59,7 @@ export class PauseMenu {
   private confirmQuit() {
     return {
       title: 'QUIT TO MENU',
-      note: 'ARE YOU SURE? THIS GAME WILL END.',
+      note: this.quitNote(),
       items: [
         { label: () => 'NO, KEEP PLAYING', run: () => this.close() },
         {
@@ -70,6 +71,15 @@ export class PauseMenu {
         },
       ],
     };
+  }
+
+  /** What quitting costs you, by how the game saves (DESIGN §10, §11.4; wording PROPOSED). */
+  private quitNote(): string {
+    const g = this.game;
+    if (g.mode === 'permadeath') return g.docked ? 'YOUR GAME WILL BE SAVED HERE, TO PICK UP LATER.' : 'ARE YOU SURE? ONLY QUITTING AT A STATION SAVES THE GAME: THIS ONE WILL BE LOST.';
+    if (g.mode === 'auto') return 'ARE YOU SURE? LOADING THIS GAME TAKES YOU BACK TO THE LAST TIME YOU DOCKED.';
+    if (g.mode === 'manual') return 'ARE YOU SURE? ANYTHING SINCE YOU LAST SAVED WILL BE LOST.';
+    return 'ARE YOU SURE? THIS GAME WILL END.';
   }
 
   close(): void {

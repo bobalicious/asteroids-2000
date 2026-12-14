@@ -538,11 +538,42 @@ export const tuning = {
     stillTime: 3,
     /** Crowding: this many others within this reach (wu) and one moves on. */
     clusterReach: 400,
+    /**
+     * Trapped among rocks (DESIGN §7.7; from you: it switches to mining to get out): travelling, prospecting, on patrol
+     * or prowling, it's moved less than trapMove wu in trapCheck s with trapRocks or more rocks within trapNear wu of
+     * its hull. It shoots its way out (the nearest rock, even by a station) until no rock's within clearReach wu, or
+     * clearMax s, then goes back to what it was doing. Police don't collect the fragments. PROPOSED numbers.
+     */
+    trapCheck: 6,
+    trapMove: 300,
+    trapRocks: 4,
+    trapNear: 250,
+    clearReach: 400,
+    clearMax: 40,
+    /**
+     * Rock clusters draw miners (DESIGN §7.7; from you: to even them out): the field's counted in cells clusterCell wu
+     * across, each scored with its 8 neighbours; a block with clusterDense × the average or more is a cluster. Off to
+     * mine somewhere: clusterPull of the time it picks a cluster (likelier the denser, less likely the more miners are
+     * already there), the rest a random spot. PROPOSED numbers.
+     */
+    clusterCell: 2000,
+    clusterDense: 2,
+    clusterPull: 0.6,
     /** Police ships per station (each guards its own, on patrol round it outside the shield, this far out: wu). */
     police: 1,
     patrolGap: 600,
-    /** Pirates: none in the game yet (for testing, on the dev panel). They attack anyone within a screen. */
+    /** Pirates at the start of a game (for testing, on the dev panel). They attack anyone within a screen. */
     pirates: 0,
+    /**
+     * Stray pirates (DESIGN §7.7; from you: every 1:30–3:30, at most 2 at once): one turns up out of sight every
+     * strayMin–strayMax minutes (0: none), unless there are strayCap at once already. Each roams: round a spot in the
+     * field, moving on every roamMin–roamMax s (PROPOSED).
+     */
+    strayMin: 1.5,
+    strayMax: 3.5,
+    strayCap: 2,
+    roamMin: 60,
+    roamMax: 120,
     /** Battles: who hit whom first, remembered this long (s), decides the aggressor; you stay in one until you've left it alone this long (s). */
     hitMemory: 15,
     battleCalm: 8,

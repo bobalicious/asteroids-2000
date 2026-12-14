@@ -31,8 +31,9 @@ export interface Wanted {
   skill: number;
   share: number;
   pilot?: Pilot;
-  /** Gone (destroyed, by anyone). */
+  /** Gone (destroyed, by anyone); and whether you fired the killing shot. */
   done: boolean;
+  byYou?: boolean;
 }
 
 /** One of a posse. */
@@ -558,7 +559,7 @@ export class Missions {
     board.splice(i, 1);
     job.acceptedAt = this.clock;
     this.active = job;
-    this.game.achievements.jobTaken();
+    this.game.achievements.jobTaken(job);
     this.game.sound('job.taken');
     const g = this.game;
     if (job.kind === 'posse') g.pilots.spawnPosse(job.id, station, job.pickup!, job.posse!);
@@ -684,6 +685,7 @@ export class Missions {
    */
   shipDown(p: Pilot, byYou: boolean): void {
     const g = this.game;
+    g.achievements.shipDown(p, byYou);
     if (p.role === 'pirate' && byYou) {
       const was = this.posseOpen();
       g.rep.gain(m().pirateRep, 'hunter');
@@ -693,12 +695,14 @@ export class Missions {
     const w = job?.wanted?.find((x) => x.pilot === p);
     if (!job || !w || w.done) return;
     w.done = true;
+    w.byYou = byYou;
     if (job.kind === 'bounty') {
       const yours = p.dmgAll > 0 ? p.dmgYou / p.dmgAll : 0;
       let pay = 0;
       if (byYou) {
         pay = w.share;
         this.say(`BOUNTY: +${pay} CREDS`, true);
+        g.achievements.fullBounty();
       } else if (yours > 0.5) {
         pay = Math.round(w.share / 2);
         this.say(`HALF BOUNTY (${Math.round(yours * 100)}% OF THE DAMAGE): +${pay} CREDS`, true, 'HALF BOUNTY');
@@ -711,8 +715,10 @@ export class Missions {
     }
     if (job.wanted!.some((x) => !x.done)) return;
     // The last of them.
+    const allYours = job.wanted!.every((x) => x.byYou);
     if (job.kind === 'posse') {
       if (!job.involved) {
+        g.achievements.pirateJobOver(job, false, allYours);
         this.failed(job);
         this.endJob();
         this.say('THE POSSE GOT THEM WITHOUT YOU: JOB FAILED', false, 'JOB FAILED');
@@ -723,6 +729,7 @@ export class Missions {
       g.sound('money.paid');
     }
     const earned = job.earned!;
+    g.achievements.pirateJobOver(job, earned > 0, allYours);
     if (earned <= 0) {
       this.endJob();
       this.say('THE BOUNTY WENT TO OTHERS: JOB OVER', false, 'JOB OVER');

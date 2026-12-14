@@ -23,6 +23,7 @@ import { SHIP_SCALE } from '../data/shipDef';
 import { Weapons } from './weapons';
 import { Station, shieldK } from './station';
 import { tuning } from './tuning';
+import type { GameMode } from './saves';
 
 /** 0 = large, 1 = medium, 2 = small. Large splits into 2 medium, medium into 2 small, small is destroyed. */
 export type RockSize = 0 | 1 | 2;
@@ -219,6 +220,11 @@ export class Game {
   }
   /** Behind the start menu (showcase): the world runs, but nothing counts for you (achievements). */
   showcasing = false;
+  /** How this game saves (DESIGN §10, §11.4), and its slot (-1: none; behind the start menu, the reel). */
+  mode: GameMode | null = null;
+  slot = -1;
+  /** Seconds played in this game (not counting pauses or the start menu). */
+  playTime = 0;
   /** Seconds the station has been drawing you in (0 while lining up). */
   get autoDockFor(): number {
     return this.autoDockTime;
@@ -314,6 +320,7 @@ export class Game {
     this.pickups = [];
     this.lossAlerts = [];
     this.credits = 0;
+    this.playTime = 0;
     this.showcasing = false;
     this.rep.reset();
     this.achievements.newGame();
@@ -340,6 +347,8 @@ export class Game {
   showcase(): Station {
     this.resetWorld();
     this.showcasing = true;
+    this.mode = null;
+    this.slot = -1;
     const home = this.station;
     const ship = this.ship;
     home.port = 0;
@@ -390,6 +399,7 @@ export class Game {
 
   step(dt: number, input: Input): void {
     this.time += dt;
+    if (!this.showcasing && !this.gameOver) this.playTime += dt;
     this.updateEscape(dt);
     const ship = this.ship;
     const free = ship.alive && !this.docked;

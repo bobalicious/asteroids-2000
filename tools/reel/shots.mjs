@@ -17,6 +17,28 @@ const SHIELD_HITS = (st, times, arc) => {
   });
 };
 
+/**
+ * Firing missiles: a missile goes on each press of FIRE, so this presses and lets go: a press when `ok` and at
+ * least `gap` s since the last, held until one's away. (Source, passed into the page: `eval(arg)(R, gap)`.)
+ */
+const MISSILE_PRESSER = `(R, gap) => {
+  let held = false, at = -9, last = -9, ammo = 0;
+  return (t, ok, kind = 'homing') => {
+    const a = R.g.loadout.ammo[kind];
+    if (held) {
+      if (a < ammo || t - at > 0.6) {
+        held = false;
+        last = t;
+      }
+    } else if (ok && t - last > gap) {
+      held = true;
+      at = t;
+      ammo = a;
+    }
+    R.hold('Space', held);
+  };
+}`;
+
 export const SHOTS = [
   {
     id: '01',
@@ -303,50 +325,73 @@ export const SHOTS = [
   {
     id: '06b',
     oscillationOk: true, // slight back-and-forth is fine here (HIGHLIGHTS-REEL.md)
-    title: 'Dogfight: a miner shot at turns on you, and the two strafe round the rocks firing (Corvette and a Standard)',
+    title: 'Bounty: a lone pirate, tagged BOUNTY in its pirate area; a homing missile, the cannon, missiles to finish, and you collect (Corvette against a Standard)',
     async run(page, film, pre) {
-      await ctl(page, () => {
-        R.reset(3, ['rapid']);
+      await ctl(page, (presser) => {
+        R.reset(3, ['homing', 'rapid']);
         const p = R.openSpace(7000, 1600);
-        // Up and to the right, among a scatter of rocks: another pilot (a Standard) working a rock with its
-        // cannon. The Corvette slides in from the left, opens fire; the miner turns on it and holds off, strafing,
-        // and the two trade fire round the rocks between them.
-        const th = -0.6;
+        // Off to the right (a little up), among a scatter of rocks: the pirate you've taken a bounty on (a Standard, tagged BOUNTY),
+        // prowling its area (the red dashed edge of it behind). The Corvette slides in from the left and opens up;
+        // the pirate turns on it, and the two strafe round the rocks trading fire, until it goes up and the bounty's
+        // paid. A homing missile opens: it locks on to the pirate first.
+        const th = -0.2;
         const X = R.axes(p, th);
-        const ore = R.rock(1, X.w(1000, -120), X.vec(-8, 6), 0.3);
-        [[420, -260, 0], [620, 260, 1], [780, -520, 2], [880, 330, 0], [1150, 180, 2], [1250, -380, 1], [300, 300, 2], [1450, 0, 1], [560, -40, 2], [150, -420, 1]].forEach(([u, v, sz], i) =>
+        [[420, -260, 0], [620, 470, 1], [780, -520, 2], [880, 600, 0], [1150, 180, 2], [1250, -380, 1], [300, 300, 2], [1450, 0, 1], [560, -330, 2], [150, -420, 1]].forEach(([u, v, sz], i) =>
           R.rock(sz, X.w(u, v), X.vec(((i * 37) % 24) - 12, ((i * 53) % 20) - 10), 0.3 * (i % 2 ? 1 : -1)));
-        // And some in the ring the two will circle in, so they strafe round rocks and shots break on them.
-        [[520, 330, 1], [470, -150, 2], [1050, 330, 2], [880, -300, 1]].forEach(([u, v, sz], i) => R.rock(sz, X.w(u, v), X.vec(i % 2 ? 8 : -8, 6), 0.4));
-        const miner = R.pilot(2, ['pea'], 0.85).mining(X.w(760, 60), th + 0.2, X.w(1000, -120));
-        miner.p.rock = ore;
-        // Staged: whether it reacts at all, and whether it fights or flees, are rolls in the game; here it always
-        // reacts and always fights (holding off, strafing). It still takes its own reflex time to do it.
-        R.tuning.pilots.react = 50;
-        R.g.pilots.respond = function (p) {
-          this.remember(p);
-          p.rock = p.reflexRock = null;
-          this.startAttack(p);
-          p.style = 'tentative';
+        [[480, 520, 1], [470, -420, 2], [1050, 330, 2], [880, -300, 1]].forEach(([u, v, sz], i) => R.rock(sz, X.w(u, v), X.vec(i % 2 ? 8 : -8, 6), 0.4));
+        const pir = R.pilot(2, ['pea'], 0.9).place(X.w(900, -40), th + 2.6, X.vec(-30, 40));
+        // Its area: the middle off beyond it, so the dashed edge runs across the picture behind the fight.
+        R.bounty([pir.p], X.w(2000, -300), 0.4);
+        R.g.pilots.setMode(pir.p, 'prowl');
+        // Staged (as shot 13 stages your ship): it's been in a scrap already, its shield well down, so the fight
+        // is over inside the shot.
+        pir.p.ship.shield = 25;
+        // Staged: hit, it fights rather than running (fight or flee is a roll in the game), holding off and strafing.
+        R.g.pilots.respond = function (q, by) {
+          this.remember(q);
+          q.threat = by;
+          q.threatAt = R.g.time;
+          this.startAttack(q);
+          q.style = 'tentative';
         };
+        R.g.loadout.ammo.pea = 150; // (a full load: the rapid cannon runs through it)
         R.place(X.w(0, 120), th, X.vec(120, -40));
         R.snap();
         const s = R.g.ship;
-        const m = miner.p;
-        let t = 0, dir = 1, flip = 3, turned = false;
-        window.__fight = { shotAt: null, turnedAt: null, hp0: s.hull + s.shield };
+        const m = pir.p;
+        let t = 0, dir = 1, flip = 3, phase = 'missile';
+        const missiles = eval(presser)(R, 0.9);
+        window.__fight = { attackAt: null, downAt: null, hp: [], says: [] };
+        let sec = 0;
         window.__ctl = (dt) => {
           t += dt;
           R.deflect(dt, [], 1.2, 40); // staging: no rock blindsides the Corvette while it's busy
-          if (!m.ship.alive) return R.release();
-          if (!turned && m.mode === 'attack') {
-            turned = true;
-            window.__fight.turnedAt = t;
+          if (m.mode === 'attack' && window.__fight.attackAt === null) {
+            window.__fight.attackAt = t;
+            m.style = 'tentative'; // staged: it holds off and strafes (the attack style is a roll in the game)
           }
-          if (m.threat === s && window.__fight.shotAt === null) window.__fight.shotAt = t;
+          // Staged: it doesn't break off and run either (its nerve is a roll in the game).
+          if (m.ship.alive && (m.mode === 'escape' || m.mode === 'evade')) {
+            m.threat = s;
+            m.threatAt = R.g.time;
+            R.g.pilots.startAttack(m);
+            m.style = 'tentative';
+          }
+          for (const a of R.g.lossAlerts) if (!window.__fight.says.includes(a.text)) window.__fight.says.push(a.text);
+          sec += dt;
+          if (sec >= 1) {
+            sec -= 1;
+            window.__fight.hp.push(m.ship.alive ? `${Math.round(m.ship.hull + m.ship.shield)} ${m.mode}` : 'X');
+          }
+          if (!m.ship.alive) {
+            // Done: away on its way, turning gently off.
+            if (window.__fight.downAt === null) window.__fight.downAt = t;
+            R.aim(th - 0.5 + (t - window.__fight.downAt) * 0.15);
+            R.hold('Space', false);
+            return R.translate(X.vec(150, -90));
+          }
           const d = R.d(s.pos, m.ship.pos);
           const dist = Math.hypot(d.x, d.y);
-          // Lead the target (rapid cannon shots at 900 wu/s, on top of the ship's own speed).
           const tt = dist / 900;
           const lead = { x: m.ship.pos.x + (m.ship.vel.x - s.vel.x) * tt, y: m.ship.pos.y + (m.ship.vel.y - s.vel.y) * tt };
           const off = R.aim(R.angleTo(lead));
@@ -354,105 +399,126 @@ export const SHOTS = [
             dir = -dir;
             flip = t + 2.2 + ((t * 7) % 1);
           }
-          // In to about 560 wu, then circling it on the jets, nose on it, changing direction now and then.
-          R.translate(t < 1.6 ? X.vec(120, -40) : R.orbitVel(m.ship.pos, 560, 130, dir, m.ship.vel));
-          R.hold('Space', t > 1.4 && off < 0.07); // a moment to see it at work on its rock first
+          R.translate(t < 1.6 ? X.vec(120, -40) : R.orbitVel(m.ship.pos, 350, 120, dir, m.ship.vel));
+          // A homing missile first, while it's prowling (it locks on to the pirate, the enemy ship, first); then over
+          // to the cannon for the fight; still flying after 5 s, back to the missiles to finish it.
+          if (phase === 'missile' && R.g.loadout.ammo.homing < 7) {
+            phase = 'cannon';
+            R.hold('Space', false);
+            R.tap('Tab');
+          } else if (phase === 'cannon' && t > 5) {
+            phase = 'finish';
+            R.hold('Space', false);
+            R.tap('Tab');
+          }
+          if (phase === 'cannon') R.hold('Space', off < 0.07);
+          else missiles(t, t > 0.7 && off < (phase === 'finish' ? 0.4 : 0.1));
         };
-      });
+      }, MISSILE_PRESSER);
       await pre(0.1);
-      await film(8);
-      console.log('    fight:', await page.evaluate(() => JSON.stringify({ ...window.__fight, mode: R.g.pilots.list[0]?.mode, pilotHp: Math.round(R.g.pilots.list[0].ship.hull + R.g.pilots.list[0].ship.shield), alive: R.g.pilots.list[0].ship.alive, youLost: Math.round(window.__fight.hp0 - R.g.ship.hull - R.g.ship.shield) })));
+      // Until it's been gone a couple of seconds (the bounty paid, the job done): 7–12.5 s. (How long the fight
+      // takes varies from take to take.)
+      for (let s = 0; s < 12.5; s += 0.5) {
+        await film(0.5);
+        const down = await page.evaluate(() => window.__fight.downAt);
+        if (s + 0.5 >= 7 && down !== null && s + 0.5 >= down + 2.4) break;
+      }
+      console.log('    fight:', await page.evaluate(() => JSON.stringify({ ...window.__fight, creds: R.g.credits, job: R.g.missions.active?.kind ?? 'done' })));
     },
   },
   {
     id: '06c',
-    title: 'Pirates and police: two pirates jump a miner, a police ship joins in, and they fight it out while you look on (Gunship)',
+    oscillationOk: true, // a dogfight: slight back-and-forth is fine
+    title: 'Bounty on a gang: three pirates turn on you in their area, a police ship joins in, homing missiles, bounties paid as they fall (Gunship)',
     async run(page, film, pre) {
-      await ctl(page, () => {
-        R.reset(4, ['pea', 'missile']);
+      await ctl(page, (presser) => {
+        R.reset(4, ['homing', 'rapid']);
         const p = R.openSpace(7000, 2200);
-        // Ahead and to the right: a miner (a Standard) working a rock. Two pirates come in from the far side and
-        // open fire on it; a police ship, passing nearer to you, joins in on the miner's side. The Gunship stays
-        // out of it, drifting round the fight at a distance, nose on it.
+        // Ahead and to the right, the gang you've a bounty on (three ships, each tagged BOUNTY) in their pirate area.
+        // They turn on you as you come in; a police ship on patrol, passing to the side, comes in on your side; the
+        // Gunship goes after them one at a time with homing missiles, circling each, each bounty paid as it falls (or not, if the police get it).
         const th = 0.35;
         const X = R.axes(p, th);
-        const ore = R.rock(1, X.w(900, 80), X.vec(4, -3), 0.2);
-        [[1300, -420, 2], [600, 520, 2], [1500, 380, 1], [420, -480, 2], [1150, 620, 2]].forEach(([u, v, sz], i) =>
+        [[1300, -420, 2], [600, 520, 2], [1500, 380, 1], [420, -480, 2], [1150, 620, 2], [900, -150, 1], [1050, 250, 2]].forEach(([u, v, sz], i) =>
           R.rock(sz, X.w(u, v), X.vec(((i * 37) % 20) - 10, ((i * 53) % 16) - 8), 0.3 * (i % 2 ? 1 : -1)));
         const P = R.g.pilots;
-        const miner = R.pilot(2, ['pea'], 0.6).mining(X.w(760, 40), th, X.w(900, 80));
-        miner.p.rock = ore;
-        const st = R.g.nearestStation(X.w(700, 0));
-        const pir = [];
-        for (const [u, v] of [[1250, -230], [1300, 200]]) {
-          const a = R.pilot(1, ['pea'], 0.7); // (Darts: quick, and light enough to go down in the shot)
-          a.p.role = 'pirate';
-          a.place(X.w(u, v), th + Math.PI, X.vec(-120, 0));
-          a.p.station = st;
-          a.attacking(miner.p.ship, 'tentative');
-          pir.push(a.p);
+        const s = R.g.ship;
+        const gang = [];
+        for (const [hull, u, v] of [[2, 1100, -250], [1, 1250, 60], [2, 1150, 330]]) {
+          const a = R.pilot(hull, ['pea', 'pea'], 0.8);
+          a.place(X.w(u, v), th + Math.PI, X.vec(-90, 0));
+          gang.push(a);
         }
-        P.engage(pir[0].ship, miner.p.ship);
-        P.engage(pir[1].ship, miner.p.ship);
+        R.bounty(gang.map((a) => a.p), X.w(1900, 100), 0.4);
+        R.g.loadout.ammo.homing = 16; // (a good load of homing missiles)
+        const missiles = eval(presser)(R, 0.8);
+        for (const a of gang) {
+          // Staged (as in 6b): they've been in a scrap already, shields well down, so it's settled inside the shot.
+          a.p.ship.shield = 20;
+          a.p.station = R.g.nearestStation(a.p.ship.pos);
+          a.attacking(s, 'tentative');
+          P.engage(a.p.ship, s);
+        }
         // The police ship: on patrol, passing between you and the fight; it joins (police always do) when it's near.
-        const cop = R.pilot(4, ['rapid'], 0.9); // (a Gunship: the police send something heavy)
+        const cop = R.pilot(4, ['rapid'], 0.9);
         cop.p.role = 'police';
+        const st = R.g.nearestStation(X.w(700, 0));
         cop.p.home = cop.p.station = st;
-        cop.place(X.w(250, 650), th - 0.6, X.vec(120, -130));
+        cop.place(X.w(350, 700), th - 0.6, X.vec(140, -150));
         P.setMode(cop.p, 'patrol');
-        // Staged: the miner fights back rather than fleeing (a roll in the game).
-        R.g.pilots.respond = function (q, by) {
-          this.remember(q);
-          q.rock = q.reflexRock = null;
-          this.engage(by, q.ship);
-          q.threat = by;
-          q.threatAt = R.g.time;
-          this.startAttack(q);
-        };
         R.place(X.w(100, 120), th, X.vec(110, 10));
         R.snap();
-        const s = R.g.ship;
-        const ships = [miner.p, ...pir, cop.p];
-        let t = 0, dir = -1;
-        window.__battle = { log: [], hits: '' };
-        const hit0 = P.hit.bind(P);
-        const tally = {};
-        P.hit = (from, to) => {
-          const nm = (sh) => ['miner', 'pir1', 'pir2', 'cop'][ships.findIndex((q) => q.ship === sh)] ?? (sh === s ? 'you' : '?');
-          const k = nm(from) + '>' + nm(to);
-          tally[k] = (tally[k] ?? 0) + 1;
-          window.__battle.hits = JSON.stringify(tally);
-          return hit0(from, to);
+        const ships = [...gang.map((a) => a.p), cop.p];
+        const nm = (sh) => ['std1', 'dart', 'std2', 'cop'][ships.findIndex((q) => q.ship === sh)] ?? (sh === s ? 'you' : '?');
+        let t = 0, dir = -1, flip = 4, target = null;
+        window.__battle = { log: [], says: [], kills: [], yoursAt: null };
+        const down0 = R.g.missions.shipDown.bind(R.g.missions);
+        R.g.missions.shipDown = (q, byYou) => {
+          window.__battle.kills.push(`${nm(q.ship)} at ${t.toFixed(1)} by ${byYou ? 'you' : 'other'}`);
+          if (byYou && window.__battle.yoursAt === null) window.__battle.yoursAt = t;
+          return down0(q, byYou);
         };
         let sec = 0;
         window.__ctl = (dt) => {
           t += dt;
-          R.deflect(dt, [], 1.2, 40); // staging: no rock blindsides you while you watch
-          // The middle of the fight (those still in it, not running from it).
-          let live = ships.filter((q) => q.ship.alive && q.mode !== 'escape' && P.battleOf(q.ship));
-          if (!live.length) live = ships.filter((q) => q.ship.alive);
-          let cx = 0, cy = 0;
-          for (const q of live) {
-            const d = R.d(s.pos, q.ship.pos);
-            cx += d.x;
-            cy += d.y;
+          R.deflect(dt, [], 1.2, 40); // staging: no rock blindsides you
+          for (const a of R.g.lossAlerts) if (!window.__battle.says.includes(a.text)) window.__battle.says.push(a.text);
+          const live = gang.map((a) => a.p).filter((q) => q.ship.alive);
+          if (!live.length) {
+            missiles(t, false);
+            R.aim(th + 0.4);
+            return R.translate(X.vec(160, 60));
           }
-          const mid = live.length ? { x: s.pos.x + cx / live.length, y: s.pos.y + cy / live.length } : X.w(900, 0);
-          R.aim(R.angleTo(mid));
-          // Drifting in, then round the fight at a respectful distance.
-          R.translate(t < 1.5 ? X.vec(110, 10) : R.orbitVel(mid, 620, 60, dir));
+          // The nearest of them, kept until it's gone.
+          if (!target || !target.ship.alive) target = live.reduce((b, q) => (R.dist(q.ship.pos, s.pos) < R.dist(b.ship.pos, s.pos) ? q : b));
+          const d = R.d(s.pos, target.ship.pos);
+          const tt = Math.hypot(d.x, d.y) / 900;
+          const lead = { x: target.ship.pos.x + (target.ship.vel.x - s.vel.x) * tt, y: target.ship.pos.y + (target.ship.vel.y - s.vel.y) * tt };
+          const off = R.aim(R.angleTo(lead));
+          if (t > flip) {
+            dir = -dir;
+            flip = t + 3 + ((t * 7) % 1);
+          }
+          R.translate(t < 1.5 ? X.vec(110, 10) : R.orbitVel(target.ship.pos, 420, 120, dir, target.ship.vel));
+          // Homing missiles: each locks on to the nearest of the gang in its cone (enemy ships first).
+          missiles(t, t > 1.0 && off < 0.12);
           sec += dt;
           if (sec >= 1) {
             sec -= 1;
-            const nm = (sh) => ['miner', 'pir1', 'pir2', 'cop'][ships.findIndex((q) => q.ship === sh)] ?? (sh === s ? 'you' : '?');
-            window.__battle.log.push(ships.map((q, i) => (q.ship.alive ? nm(q.ship) + ':' + q.mode + '[' + (P.battleOf(q.ship)?.sides.get(q.ship) ?? '-') + ']' + (q.threat ? '>' + nm(q.threat) : '') + ' ' + Math.round(q.ship.hull + q.ship.shield) : 'X')).join(' '));
+            window.__battle.log.push(`you ${Math.round(s.hull + s.shield)} ` + ships.map((q) => (q.ship.alive ? `${nm(q.ship)}:${q.mode}${q.threat ? '>' + nm(q.threat) : ''} ${Math.round(q.ship.hull + q.ship.shield)}` : 'X')).join(' '));
           }
         };
-      });
+      }, MISSILE_PRESSER);
       await pre(0.1);
-      await film(12);
+      // Until a couple of seconds after the first bounty you collect: 9–14 s.
+      for (let s = 0; s < 14; s += 0.5) {
+        await film(0.5);
+        const yours = await page.evaluate(() => window.__battle.yoursAt);
+        if (s + 0.5 >= 9 && yours !== null && s + 0.5 >= yours + 2.6) break;
+      }
       console.log('    battle:\n      ' + (await page.evaluate(() => window.__battle.log.join('\n      '))));
-      console.log('    hits: ' + (await page.evaluate(() => window.__battle.hits)));
+      console.log('    kills: ' + (await page.evaluate(() => window.__battle.kills.join('; '))));
+      console.log('    says: ' + (await page.evaluate(() => window.__battle.says.join(' | '))));
     },
   },
   {

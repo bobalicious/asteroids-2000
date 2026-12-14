@@ -14,6 +14,8 @@ import { WEAPONS, type WeaponKind } from '../data/weapons';
 import type { Cargo } from './cargo';
 import type { Game } from './game';
 import type { Job } from './missions';
+import type { Pilot } from './pilots';
+import type { Ship } from './ship';
 import { tuning } from './tuning';
 
 const STORAGE_KEY = 'asteroids-2000.achievements';
@@ -31,6 +33,9 @@ const boardType = (job: Job) => (job.kind === 'deliver' && CARGO[job.cargo].towe
 const BOARD_TYPES = new Set<string>([...Object.keys(JOB_REP), 'heavy']);
 const DIAMOND = 2;
 const DART = 1;
+const GUNSHIP = 4;
+/** Most Wanted: the top tier of bounty, a gang this big (the most the board offers, PROPOSED). */
+const TOP_GANG = 5;
 /** Every weapon (equipment, such as the tractor beam, isn't one). */
 const WEAPON_KINDS = (Object.keys(WEAPONS) as WeaponKind[]).filter((k) => WEAPONS[k].weapon);
 
@@ -85,6 +90,12 @@ export class Achievements {
   /** Thread the Needle: when the ship last touched anything, and a pass waiting to see it stays clear (game time). */
   private lastContact = -99;
   private needleAt = -1;
+  /** Ships destroyed by you: police, pirates; posse jobs paid. */
+  copKills = 0;
+  pirateKills = 0;
+  posseJobs = 0;
+  /** Neighbourhood Watch: pirates you've hit while they were attacking a bystander (not on a job to destroy them), and that bystander. */
+  private watch = new Map<Pilot, Ship>();
 
   constructor(private game: Game) {
     this.load();
@@ -119,6 +130,8 @@ export class Achievements {
     this.woundedJob = this.moonFrom = -1;
     this.lastContact = -99;
     this.needleAt = -1;
+    this.copKills = this.pirateKills = this.posseJobs = 0;
+    this.watch.clear();
   }
 
   /** Each step (not after game over): time alive, speed, the volatile cargo, threading the needle. */
@@ -237,7 +250,9 @@ export class Achievements {
     if (!this.game.missions.active) this.boardSeen = true;
   }
 
-  jobTaken(): void {
+  jobTaken(job: Job): void {
+    if (job.kind === 'bounty') this.unlock('gunForHire');
+    if (job.kind === 'posse') this.unlock('saddleUp');
     this.jobsTaken++;
     this.tookJob = true;
     this.boardsLeft = 0;
@@ -323,6 +338,56 @@ export class Achievements {
     if (this.jobStreak >= 5) this.unlock('reliableJoe');
     if ([...BOARD_TYPES].every((k) => this.jobTypes.has(k))) this.unlock('jackOfAllTrades');
     if (g.stations.every((s) => this.deliveredTo.has(s.id))) this.unlock('santa');
+  }
+
+  // ---------- ships (DESIGN §9.3) ----------
+
+  /**
+   * You hit `p` (another pilot's ship). Neighbourhood Watch: a pirate attacking a bystander, and you're not on a job
+   * to destroy it: remembered, to see whether it's destroyed with the bystander still alive.
+   */
+  hitShip(p: Pilot): void {
+    const g = this.game;
+    if (p.role !== 'pirate' || p.mode !== 'attack' || !p.threat) return;
+    if (g.pilots.pilotOf(p.threat)?.role !== 'bystander' || !p.threat.alive) return;
+    const job = g.missions.active;
+    if (job && p.jobId === job.id) return;
+    this.watch.set(p, p.threat);
+  }
+
+  /** A ship's been destroyed (`byYou`: your killing shot). */
+  shipDown(p: Pilot, byYou: boolean): void {
+    const g = this.game;
+    const saved = this.watch.get(p);
+    if (saved) {
+      this.watch.delete(p);
+      if (saved.alive) this.unlock('neighbourhoodWatch');
+    }
+    if (!byYou) return;
+    if (p.role === 'police' && ++this.copKills >= 5) this.unlock('copKilla');
+    if (p.role === 'pirate') {
+      this.pirateKills++;
+      this.unlock('firstBlood');
+      if (this.pirateKills >= 10) this.unlock('rambo');
+    }
+    if (g.ship.hullDef.id === DART && p.ship.hullDef.id >= GUNSHIP) this.unlock('davidGoliath');
+  }
+
+  /** A bounty's pirate: you fired the killing shot (its whole share). */
+  fullBounty(): void {
+    this.unlock('deadOrAlive');
+  }
+
+  /**
+   * A pirate job's last pirate is gone. `paid`: you were paid for it (a bounty earned, a posse's pay); `allYours`:
+   * you fired the killing shot on every one of them.
+   */
+  pirateJobOver(job: Job, paid: boolean, allYours: boolean): void {
+    const n = job.wanted?.length ?? 0;
+    if (allYours && n >= 5) this.unlock('oneManArmy');
+    if (!paid) return;
+    if (job.kind === 'bounty' && n >= TOP_GANG) this.unlock('mostWanted');
+    if (job.kind === 'posse' && ++this.posseJobs >= 10) this.unlock('hiredMuscle');
   }
 
   /** A job failed (or was given up). YTS: only if it's the first job of this game. */

@@ -282,8 +282,9 @@ async function installLib() {
       tuning.pilots.count = 0; // no other pilots but those a shot puts in (R.pilot) (set before the world, so the seeded rolls match)
       tuning.pilots.police = 0; // (nor police, nor pirates)
       tuning.pilots.pirates = 0;
+      tuning.pilots.strayMax = 0; // (nor stray pirates)
       g.resetWorld();
-      document.getElementById('restart').hidden = true;
+      window.reelOver?.hide(); // (the game-over menu, if the last shot ended with you destroyed)
       const rr = window.reelRenderer;
       rr.sctx.clearRect(0, 0, rr.W, rr.H); // no afterglow carried over from the last shot
       Object.assign(ui, { hideHud: false, hideWorld: false, hideTitle: false });
@@ -523,6 +524,28 @@ async function installLib() {
      * weapons on its hardpoints, at full strength. Then set it going with the pilots' own modes (dockedAt, mining,
      * travelTo, attacking). Nerve 0..1: how brave it is.
      */
+    /**
+     * A bounty job, held, on these pilots (made with R.pilot): the game's own job (makePirateJob, taken as from the
+     * Job Centre), with the pilots as its wanted pirates: a gang (one group), prowling round `area` until they find
+     * someone, tagged BOUNTY, and the PIRATE AREA drawn round `area`. No "job taken" sound or message (staging).
+     */
+    bounty(pilots, area, skill = 0.5) {
+      const M = g.missions;
+      M.endJob();
+      const job = M.makePirateJob('bounty', g.station, pilots.length, area);
+      M.board(g.station).push(job);
+      M.accept(g.station, job, true);
+      const group = g.pilots.nextGroup++;
+      job.wanted.forEach((w, i) => {
+        const p = pilots[i];
+        Object.assign(w, { hull: p.ship.hullDef, skill, pilot: p, done: false });
+        Object.assign(p, { role: 'pirate', jobId: job.id, group, lair: { x: area.x, y: area.y }, skill });
+      });
+      job.spawned = true;
+      g.sounds = [];
+      g.lossAlerts = [];
+      return job;
+    },
     pilot(hullId, kinds = ['pea'], nerve = 0.5) {
       const P = g.pilots;
       const p = P.make();

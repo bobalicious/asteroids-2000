@@ -96,6 +96,10 @@ function pick<T>(items: T[], weight: (x: T) => number): T {
 }
 
 let nextPilotId = 0;
+/** (Loading a saved game: new ships are numbered from here.) */
+export function pilotIdsFrom(n: number): void {
+  nextPilotId = Math.max(nextPilotId, n);
+}
 
 export class Pilot {
   readonly ship = new Ship(true);
@@ -145,6 +149,9 @@ export class Pilot {
   lair: V | null = null;
   /** The job's over: taken away once out of sight. */
   dismissed = false;
+  /** A stray pirate (no job): it roams, moving on to a new spot to prowl round at this game time. */
+  stray = false;
+  roamAt = 0;
   /** A bounty's pirate: you've fired on it or its gang (until then, a bystander it attacks only evades it). */
   provoked = false;
   /** Damage it's taken (shield and hull), and how much of that was yours: a bounty's share goes by these. */
@@ -226,6 +233,11 @@ export class Pilot {
   firedOnYouAt?: number;
   /** (Police: when next to look for someone attacking a colleague.) */
   coverAt = 0;
+  /** Trapped among rocks: where it was at the last look, and when (null: not watching). */
+  trapFrom: V | null = null;
+  trapAt = 0;
+  /** Shooting its way out of rocks: what to go back to after (null: not). */
+  clearing: { mode: PilotMode; at: V } | null = null;
 
   constructor(hull: HullDef) {
     this.ship.setHull(hull);
@@ -254,6 +266,8 @@ export class Pilots {
   /** Police: when each station's next one turns up (after one is lost). */
   private policeDue = new Map<Station, number>();
   private battleIn = 0;
+  /** Seconds until the next stray pirate turns up. */
+  private strayIn = 0;
 
   /** The rocks within about `r` of `pos` (a little more: whole grid cells; filter by distance yourself). */
   private rocksNear(pos: V, r: number): Asteroid[] {
@@ -294,6 +308,7 @@ export class Pilots {
     this.battles = [];
     this.hits = [];
     this.policeDue.clear();
+    this.strayIn = this.strayDelay();
     const n = Math.round(t().count);
     for (let i = 0; i < n; i++) this.spawn(i % 3 === 0 ? 'docked' : 'flying');
     for (const st of this.game.stations) for (let i = 0; i < Math.round(t().police); i++) this.spawnPolice(st, 'flying');
@@ -411,6 +426,47 @@ export class Pilots {
       out.push(p);
     }
     return out;
+  }
+
+  /** Minutes to the next stray pirate, in seconds (strayMin–strayMax minutes). */
+  private strayDelay(): number {
+    return rand(t().strayMin, Math.max(t().strayMin, t().strayMax)) * 60;
+  }
+
+  /** A stray pirate: out of sight (two screens or more from you), clear of the stations, roaming. */
+  private spawnStray(): void {
+    const g = this.game;
+    const p = this.make('pirate');
+    let pos = vec();
+    for (let k = 0; k < 60; k++) {
+      pos = vec(Math.random() * g.space.w, Math.random() * g.space.h);
+      if (len(g.space.delta(g.ship.pos, pos)) < tuning.camera.viewHeight * 2) continue;
+      if (g.stations.some((st) => len(g.space.delta(st.pos, pos)) < st.shieldRadius + 1500)) continue;
+      if (g.asteroids.some((a) => len(g.space.delta(a.pos, pos)) < a.radius + p.ship.radius + 80)) continue;
+      break;
+    }
+    p.ship.pos = pos;
+    p.ship.angle = Math.random() * Math.PI * 2;
+    p.ship.vel = fromAngle(p.ship.angle, rand(60, 150));
+    p.station = g.nearestStation(pos);
+    p.stray = true;
+    p.lair = vec(pos.x, pos.y);
+    p.roamAt = g.time + rand(t().roamMin, t().roamMax);
+    this.setMode(p, 'prowl');
+    this.list.push(p);
+  }
+
+  /** A stray pirate moves on: a new spot to prowl round, 2,500–6,000 wu off, clear of the stations. */
+  private roam(p: Pilot): void {
+    const g = this.game;
+    p.roamAt = g.time + rand(t().roamMin, t().roamMax);
+    for (let k = 0; k < 30; k++) {
+      const at = add(p.ship.pos, fromAngle(Math.random() * Math.PI * 2, rand(2500, 6000)));
+      g.space.wrap(at);
+      if (g.stations.some((st) => len(g.space.delta(st.pos, at)) < st.shieldRadius + 1500)) continue;
+      p.lair = at;
+      return;
+    }
   }
 
   /** Bystanders about their business (mining) just out of sight, near `at`. */
@@ -606,6 +662,15 @@ export class Pilots {
         this.spawnPolice(st, 'arriving');
       }
     }
+    // Now and then, a stray pirate (not behind the start menu).
+    if (t().strayMax > 0 && !g.showcasing) {
+      this.strayIn -= dt;
+      if (this.strayIn <= 0) {
+        this.strayIn = this.strayDelay();
+        if (this.list.filter((p) => p.stray && p.ship.alive).length < Math.round(t().strayCap)) this.spawnStray();
+      }
+    }
+    for (const p of this.list) if (p.stray && p.mode === 'prowl' && g.time > p.roamAt) this.roam(p);
     // Pirates and posses whose job's over: gone once out of sight.
     this.list = this.list.filter((p) => !p.dismissed || this.inSight(p.ship.pos, p.ship.radius));
     this.battleIn -= dt;
@@ -640,6 +705,7 @@ export class Pilots {
       if (p.role === 'pirate' || p.role === 'invader') this.hunt(p, dt);
       if (p.role === 'posse') this.posseHunt(p);
       this.reflexes(p);
+      this.trapped(p);
       this.unstick(p, dt);
       flyCmd(s, this.decide(p), dt);
     }
@@ -657,7 +723,7 @@ export class Pilots {
       s.sinceHit += dt;
       if (p.mode === 'docked') s.shield = Math.min(s.shieldMax, s.shield + tuning.station.restoreRate * dt);
       if (p.flying) this.shieldPass(p);
-      if (p.flying) this.collect(p);
+      if (p.flying && p.role !== 'police') this.collect(p);
       p.alarm = Math.max(0, p.alarm - dt / t().alarmFade);
       // Stuck in a crevice of a station: pushed out, away from its centre.
       p.wedged = p.wedgedNow ? p.wedged + dt : Math.max(0, p.wedged - dt * 2);
@@ -703,7 +769,7 @@ export class Pilots {
       p.reflexRock = null;
     }
     // On its way somewhere (not yet at the station): a fragment close by is worth a detour.
-    if ((p.mode === 'prospect' || (p.mode === 'travel' && !p.insideShield)) && g.fragments.length) {
+    if ((p.mode === 'prospect' || (p.mode === 'travel' && !p.insideShield)) && p.role !== 'police' && g.fragments.length) {
       const f = this.nearestFragment(p, t().fragDetour);
       if (f) return this.fetch(p, f);
     }
@@ -772,17 +838,123 @@ export class Pilots {
     else this.goTo(p, this.nextStation(from));
   }
 
-  /** Off to somewhere out in space (away from the stations) to mine. */
+  /** Off to somewhere out in space (away from the stations) to mine: often a cluster of rocks, if there is one. */
   private prospect(p: Pilot): void {
     const g = this.game;
     let at = p.ship.pos;
-    for (let k = 0; k < 20; k++) {
+    const cluster = Math.random() < t().clusterPull ? this.clusterSpot() : null;
+    if (cluster) at = cluster;
+    else for (let k = 0; k < 20; k++) {
       at = add(p.ship.pos, fromAngle(Math.random() * Math.PI * 2, rand(2000, 5000)));
       g.space.wrap(at);
       if (g.stations.every((st) => len(g.space.delta(st.pos, at)) > st.shieldRadius + 1500)) break;
     }
     p.mineAt = at;
     this.setMode(p, 'prospect');
+  }
+
+  /**
+   * A dense cluster of rocks to go and mine (null: none): the field counted in cells, each scored with its
+   * neighbours; a block with clusterDense × the average is a cluster. Picked weighted by how far over that it is,
+   * less the more miners are already there or on their way; the spot is the middle of the rocks in its centre cell.
+   */
+  private clusterSpot(): V | null {
+    const g = this.game;
+    const n = Math.max(3, Math.round(g.space.w / t().clusterCell));
+    const c = g.space.w / n;
+    const cell = (v: V) => (((Math.floor(v.x / c) % n) + n) % n) * n + (((Math.floor(v.y / c) % n) + n) % n);
+    const count = new Array<number>(n * n).fill(0);
+    for (const a of g.asteroids) if (a.hp > 0) count[cell(a.pos)]++;
+    const avg = (g.asteroids.length * 9) / (n * n);
+    const need = Math.max(4, avg * t().clusterDense);
+    const found: { i: number; j: number; over: number }[] = [];
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++) {
+        let sum = 0;
+        for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) sum += count[((i + di + n) % n) * n + ((j + dj + n) % n)];
+        if (sum < need) continue;
+        const mid = vec((i + 0.5) * c, (j + 0.5) * c);
+        if (g.stations.some((st) => len(g.space.delta(st.pos, mid)) < st.shieldRadius + 1500)) continue;
+        const miners = this.list.filter((q) => q.ship.alive && (q.mode === 'mining' || q.mode === 'prospect') && len(g.space.delta(q.mineAt, mid)) < c * 1.5).length;
+        found.push({ i, j, over: (sum - need + 1) / (1 + miners) });
+      }
+    if (!found.length) return null;
+    const { i, j } = pick(found, (f) => f.over);
+    const mid = vec((i + 0.5) * c, (j + 0.5) * c);
+    let sx = 0;
+    let sy = 0;
+    let k = 0;
+    for (const a of this.rocksNear(mid, c)) {
+      const d = g.space.delta(mid, a.pos);
+      if (Math.abs(d.x) > c / 2 || Math.abs(d.y) > c / 2) continue;
+      sx += d.x;
+      sy += d.y;
+      k++;
+    }
+    const at = k ? add(mid, vec(sx / k, sy / k)) : mid;
+    g.space.wrap(at);
+    return at;
+  }
+
+  /**
+   * Trapped among rocks (travelling, prospecting, on patrol or prowling, hardly moved in a while, rocks close all
+   * round): it switches to mining to shoot its way out (DESIGN §7.7).
+   */
+  private trapped(p: Pilot): void {
+    const g = this.game;
+    const s = p.ship;
+    const watch = (p.mode === 'travel' && !p.insideShield) || p.mode === 'prospect' || p.mode === 'patrol' || p.mode === 'prowl';
+    if (!watch || !p.gun || !s.hardpointAlive[p.gunHp]) {
+      p.trapFrom = null;
+      return;
+    }
+    if (!p.trapFrom) {
+      [p.trapFrom, p.trapAt] = [vec(s.pos.x, s.pos.y), g.time];
+      return;
+    }
+    if (g.time - p.trapAt < t().trapCheck) return;
+    const moved = len(g.space.delta(p.trapFrom, s.pos));
+    [p.trapFrom, p.trapAt] = [vec(s.pos.x, s.pos.y), g.time];
+    if (moved >= t().trapMove) return;
+    const near = this.rocksNear(s.pos, t().trapNear + 300).filter((a) => len(g.space.delta(s.pos, a.pos)) - a.radius - s.radius < t().trapNear).length;
+    if (near < t().trapRocks) return;
+    const back = { mode: p.mode, at: vec(p.mineAt.x, p.mineAt.y) };
+    this.startMining(p, s.pos);
+    p.clearing = back;
+    p.trapFrom = null;
+  }
+
+  /** Clearing its way out: the nearest rock (even by a station) until there's none close; then back to what it was doing. */
+  private clear(p: Pilot): Cmd {
+    const g = this.game;
+    const s = p.ship;
+    const close = (a: Asteroid, r: number) => len(g.space.delta(s.pos, a.pos)) - a.radius - s.radius < r;
+    const rocks = this.rocksNear(s.pos, t().clearReach + 300);
+    if (!rocks.some((a) => close(a, t().clearReach)) || g.time - p.since > t().clearMax) {
+      const back = p.clearing!;
+      p.clearing = null;
+      p.rock = null;
+      if (back.mode === 'travel') this.goTo(p, p.station);
+      else {
+        p.mineAt = back.at;
+        this.setMode(p, back.mode);
+      }
+      return zeroCmd();
+    }
+    // (Miners pick up what they break off on the way; police leave it.)
+    if (p.role !== 'police') {
+      const frag = this.nearestFragment(p, t().clearReach);
+      if (frag) return this.fetch(p, frag);
+    }
+    if (!p.rock || p.rock.hp <= 0 || !g.asteroids.includes(p.rock) || !close(p.rock, t().clearReach + 200)) {
+      p.rock = null;
+      let best = Infinity;
+      for (const a of rocks) {
+        const d = len(g.space.delta(s.pos, a.pos)) - a.radius;
+        if (d < best) [p.rock, best] = [a, d];
+      }
+    }
+    return p.rock ? this.shootRock(p, p.rock) : zeroCmd();
   }
 
   private startMining(p: Pilot, at: V): void {
@@ -799,6 +971,12 @@ export class Pilots {
     const g = this.game;
     const s = p.ship;
     const mining = g.time - p.since;
+    if (p.clearing) return this.clear(p);
+    // (Police only mine to clear their way.)
+    if (p.role === 'police') {
+      this.setMode(p, 'patrol');
+      return zeroCmd();
+    }
     // Fragments first: it fetches them (and doesn't move on while there are any about).
     const frag = this.nearestFragment(p, t().fragReach);
     if (frag) return this.fetch(p, frag);
@@ -1962,6 +2140,7 @@ export class Pilots {
   }
 
   private setMode(p: Pilot, mode: PilotMode): void {
+    if (mode !== 'mining') p.clearing = null;
     p.mode = mode;
     p.since = this.game.time;
   }
@@ -2274,6 +2453,7 @@ export class Pilots {
     if (dmg > 0 && by) this.incident(p, by, 1);
     if (dmg <= 0 || s.damageCooldown > 0 || !s.alive) return;
     const byPlayer = by === g.ship;
+    if (byPlayer) g.achievements.hitShip(p);
     s.damageCooldown = tuning.shield.hitCooldown;
     const shieldWasOut = s.shield <= 0;
     const absorbed = Math.min(s.shield, dmg);
