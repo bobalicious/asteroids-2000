@@ -21,7 +21,10 @@
       .intro ul { margin: 6px 0; padding-left: 20px; }
       .intro li { margin: 3px 0; }
       .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
-      .card { background: var(--panel); border: 1px solid var(--line); display: flex; flex-direction: column; }
+      .card { position: relative; background: var(--panel); border: 1px solid var(--line); display: flex; flex-direction: column; }
+      .play { all: unset; position: absolute; top: 8px; right: 8px; cursor: pointer; padding: 3px 10px; border: 1px solid var(--line); background: #000c; color: #9fc3e8; letter-spacing: 2px; font-size: 11px; }
+      .play:hover { border-color: var(--cyan); color: #fff; }
+      .play.on { border-color: var(--pink); color: #fff; text-shadow: 0 0 6px var(--pink); }
       .card canvas { width: 100%; aspect-ratio: 4 / 3; display: block; background: #000; border-bottom: 1px solid var(--line); }
       .card .body { padding: 10px 12px 12px; }
       .card h3 { margin: 0; font-size: 14px; letter-spacing: 3px; color: #fff; }

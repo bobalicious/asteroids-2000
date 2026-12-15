@@ -23,6 +23,8 @@ interface Card {
   notes: string[];
   draw: Draw;
   wide?: boolean;
+  /** Drawn still, with a play button (so a page of them doesn't all animate at once). */
+  still?: boolean;
 }
 
 const TAU = Math.PI * 2;
@@ -478,6 +480,7 @@ function drawAlien(pen: Pen, al: Alien, at: P, k: number, t: number, move = 1): 
 
 function alienCard(al: Alien): Card {
   return {
+    still: true,
     name: al.name,
     tag: al.cls,
     notes: al.notes,
@@ -1103,7 +1106,18 @@ const SHEETS: { id: string; title: string; intro: string; cards?: Card[]; text?:
 
 const main = document.getElementById('main')!;
 const tabs = document.getElementById('tabs')!;
-let pens: { pen: Pen; draw: Draw }[] = [];
+/** Each card's drawing: its own clock, playing or not (a still card is drawn once, and again if the page resizes). */
+interface Live {
+  pen: Pen;
+  draw: Draw;
+  playing: boolean;
+  t: number;
+  drawn: boolean;
+}
+let pens: Live[] = [];
+/** Where a still card is held: a moment with the jets firing. */
+const STILL_T = 1.2;
+addEventListener('resize', () => pens.forEach((p) => (p.drawn = false)));
 
 function show(id: string): void {
   const sheet = SHEETS.find((s) => s.id === id) ?? SHEETS[0];
@@ -1124,7 +1138,20 @@ function show(id: string): void {
       body.innerHTML = `<h3>${c.name}</h3><div class="tag">${c.tag}</div><ul>${c.notes.map((n) => `<li>${n}</li>`).join('')}</ul>`;
       el.appendChild(body);
       grid.appendChild(el);
-      pens.push({ pen: new Pen(canvas), draw: c.draw });
+      const live: Live = { pen: new Pen(canvas), draw: c.draw, playing: !c.still, t: c.still ? STILL_T : 0, drawn: false };
+      pens.push(live);
+      if (c.still) {
+        const b = document.createElement('button');
+        b.className = 'play';
+        b.textContent = '▶ PLAY';
+        b.addEventListener('click', () => {
+          live.playing = !live.playing;
+          live.drawn = false;
+          b.textContent = live.playing ? '❚❚ PAUSE' : '▶ PLAY';
+          b.classList.toggle('on', live.playing);
+        });
+        el.appendChild(b);
+      }
     }
     main.appendChild(grid);
   }
@@ -1145,12 +1172,16 @@ for (const s of SHEETS) {
 }
 show(location.hash.slice(1));
 
-const t0 = performance.now();
+let last = performance.now();
 function frame(now: number): void {
-  const t = (now - t0) / 1000;
-  for (const { pen, draw } of pens) {
-    pen.begin();
-    draw(pen, t);
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  for (const p of pens) {
+    if (!p.playing && p.drawn) continue;
+    if (p.playing) p.t += dt;
+    p.pen.begin();
+    p.draw(p.pen, p.t);
+    p.drawn = true;
   }
   requestAnimationFrame(frame);
 }
