@@ -1464,10 +1464,10 @@ export class Renderer {
     return NPC_PALETTE;
   }
 
-  /** The held pirate job's area (DESIGN §8.6): a dashed circle round it, named. */
+  /** The held pirate job's area (DESIGN §8.6): a dashed circle round it, named, until you reach it (the pirates appear). */
   private drawPirateArea(game: Game): void {
     const job = game.missions.active;
-    if (!job?.wanted || !job.pickup) return;
+    if (!job?.wanted || !job.pickup || job.spawned) return;
     const s = this.toScreen(game, job.pickup);
     const r = tuning.missions.bountyArea * this.zoom;
     if (!this.onScreen(s, r + 40)) return;

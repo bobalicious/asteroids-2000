@@ -1299,15 +1299,19 @@ export class Game {
       }
       // Contact point in the ship's own frame, for finding the nearest engine.
       const shipLocal = A === ship ? rotate(ra, -ship.angle) : rotate(rb, -ship.angle);
-      // The ship's jolt: how much the impact changed its velocity (impulse / ship mass).
-      const jolt = A === ship ? j * invA : B === ship ? j * invB : 0;
-      // Cargo takes damage from knocks, by how much they change its speed.
-      if (isCargo(A)) this.cargo.hit(A, j * invA);
-      if (isCargo(B)) this.cargo.hit(B, j * invB);
+      // The damage: not by the mass of what's hit (tuning.shield.refMass): the jolt a thing of the reference mass
+      // would take in this knock, from what hit it (its mass) and how hard.
+      const ref = tuning.shield.refMass;
+      const hitA = ((1 + tuning.physics.restitution) * -vn) / (1 + ref * invB);
+      const hitB = ((1 + tuning.physics.restitution) * -vn) / (1 + ref * invA);
+      const jolt = A === ship ? hitA : B === ship ? hitB : 0;
+      // Cargo takes damage from knocks the same way.
+      if (isCargo(A)) this.cargo.hit(A, hitA);
+      if (isCargo(B)) this.cargo.hit(B, hitB);
       this.onImpact(A, B, c.point, -vn, jolt, shipLocal);
       // Other pilots' ships take the knock by the same rules as yours.
-      if (A instanceof Ship && A.npc) this.pilots.impact(A, B, j * invA, rotate(ra, -A.angle));
-      if (B instanceof Ship && B.npc) this.pilots.impact(B, A, j * invB, rotate(rb, -B.angle));
+      if (A instanceof Ship && A.npc) this.pilots.impact(A, B, hitA, rotate(ra, -A.angle));
+      if (B instanceof Ship && B.npc) this.pilots.impact(B, A, hitB, rotate(rb, -B.angle));
       // Whatever you hit is now moving because of you.
       if (A === ship) this.blameOn(B);
       if (B === ship) this.blameOn(A);
@@ -1321,7 +1325,7 @@ export class Game {
     this.space.wrap(B.pos);
   }
 
-  /** `speed` is the closing speed (for effects); `jolt` is the ship's change in velocity, which sets the damage (DESIGN §5.10). */
+  /** `speed` is the closing speed (for effects); `jolt` sets the damage: the knock as a ship of the reference mass would take it (DESIGN §5.10). */
   private onImpact(A: Body, B: Body, point: V, speed: number, jolt: number, shipLocal: V): void {
     const p = vec(point.x, point.y);
     this.space.wrap(p);

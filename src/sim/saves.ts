@@ -87,7 +87,15 @@ function fixedData() {
     if (!v || typeof v !== 'object' || byObj.has(v)) return;
     byObj.set(v, path);
     byId.set(path, v);
-    for (const [k, x] of Object.entries(v)) walk(x, `${path}.${k}`);
+    // (A list's entries by their id or name where they have one, so a list put in a new order still finds them.)
+    const key = (k: string, x: unknown) => {
+      if (!Array.isArray(v) || !x || typeof x !== 'object') return k;
+      const o = x as { id?: unknown; name?: unknown };
+      if (typeof o.id === 'number' || typeof o.id === 'string') return `[id=${o.id}]`;
+      if (typeof o.name === 'string') return `[name=${o.name}]`;
+      return k;
+    };
+    for (const [k, x] of Object.entries(v)) walk(x, `${path}.${key(k, x)}`);
   };
   const mods: Record<string, object> = { achievementData, anomalyData, cargoData, hullData, mineralData, repData, stationData, weaponData, tuning: { tuning } };
   for (const [m, mod] of Object.entries(mods)) for (const [k, v] of Object.entries(mod)) walk(v, `${m}.${k}`);
@@ -188,12 +196,18 @@ export function serialize(game: Game): string {
 /**
  * Put a written-down game back into `game`: into the live objects (the game, its ship, its pilots, missions...),
  * so whatever's holding on to them (the screen, the sound) sees the loaded game.
+ *
+ * Forgiving of small changes to the game since the save was made (it's still in development, so a save won't
+ * always load): game data that's gone, or a value that's now the wrong kind (a number where there's now a list,
+ * say), leaves the field with its usual value; a kind of object the game no longer has comes back as plain data;
+ * a field it can't write is skipped. Anything worse throws, and the game may then be half loaded: start again.
  */
 export function restore(game: Game, text: string): void {
   const { format, objs } = JSON.parse(text) as { format: number; objs: Rec[] };
-  if (format !== FORMAT) throw new Error(`save: format ${format} (this game reads ${FORMAT})`);
+  if (format !== FORMAT) console.warn(`save: format ${format} (this game writes ${FORMAT}); trying anyway`);
   const kinds = classes(game);
   const fixed = fixedData();
+  const GONE = Symbol('gone');
   // Unlocked achievements aren't the save's: they're kept, whatever was loaded.
   const have = game.achievements.have;
   const unlocked = game.achievements.unlocked;
@@ -222,7 +236,10 @@ export function restore(game: Game, text: string): void {
         return new WeakMap();
     }
     const k = kinds.get(r.t);
-    if (!k) throw new Error(`save: an unknown kind of object (${r.t})`);
+    if (!k) {
+      console.warn(`save: a kind of object the game no longer has (${r.t}): loaded as plain data`);
+      return {};
+    }
     return k.make();
   });
   const dec = (e: Enc): unknown => {
@@ -236,18 +253,50 @@ export function restore(game: Game, text: string): void {
     }
     if ('$c' in e) {
       const c = fixed.byId.get(e.$c);
-      if (!c) throw new Error(`save: game data that's no longer there (${e.$c})`);
+      if (!c) {
+        console.warn(`save: game data that's no longer there (${e.$c})`);
+        return GONE;
+      }
       return c;
     }
     if ('$n' in e) return Number(e.$n);
     return undefined;
   };
+  /** Would `v` do for a field that has `cur` now? (Same kind of thing, if there's anything there to compare.) */
+  const fits = (cur: unknown, v: unknown) => {
+    if (v === GONE) return false;
+    if (cur === undefined || cur === null || v === undefined || v === null) return true;
+    if (Array.isArray(cur) !== Array.isArray(v)) return false;
+    return typeof cur === typeof v;
+  };
   objs.forEach((r, i) => {
     const o = live[i];
-    if (r.t === 'A') (o as unknown[]).push(...(r.d as Enc[]).map(dec));
-    else if (r.t === 'M') for (const [k, v] of r.d as [Enc, Enc][]) (o as Map<unknown, unknown>).set(dec(k), dec(v));
-    else if (r.t === 'S') for (const v of r.d as Enc[]) (o as Set<unknown>).add(dec(v));
-    else if (r.t !== 'W') for (const [k, v] of Object.entries(r.d as Record<string, Enc>)) (o as Record<string, unknown>)[k] = dec(v);
+    if (r.t === 'A') (o as unknown[]).push(...(r.d as Enc[]).map(dec).map((v) => (v === GONE ? undefined : v)));
+    else if (r.t === 'M') {
+      for (const [k, v] of r.d as [Enc, Enc][]) {
+        const [dk, dv] = [dec(k), dec(v)];
+        if (dk !== GONE && dv !== GONE) (o as Map<unknown, unknown>).set(dk, dv);
+      }
+    } else if (r.t === 'S') {
+      for (const v of r.d as Enc[]) {
+        const dv = dec(v);
+        if (dv !== GONE) (o as Set<unknown>).add(dv);
+      }
+    } else if (r.t !== 'W') {
+      const rec = o as Record<string, unknown>;
+      for (const [k, v] of Object.entries(r.d as Record<string, Enc>)) {
+        const dv = dec(v);
+        if (!fits(rec[k], dv)) {
+          console.warn(`save: ${r.t}.${k} left as it is (the saved value no longer fits)`);
+          continue;
+        }
+        try {
+          rec[k] = dv;
+        } catch {
+          console.warn(`save: ${r.t}.${k} can't be set: skipped`);
+        }
+      }
+    }
   });
   game.achievements.have = have;
   game.achievements.unlocked = unlocked;

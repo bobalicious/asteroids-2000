@@ -265,8 +265,9 @@ Two distinct options. **Orbit lock on objects** is the more advanced of the two;
 
 - The ship has a **shield pool**. Collisions and weapon hits drain it, and you are not killed on the first contact.
 - Shield **regenerates** after a short time without damage **[PROPOSED]**.
-- Collision damage is based on the ship's **jolt**: how much the impact changes the ship's velocity **[DECIDED]**. So a gentle nudge is nearly free and ramming at full speed hurts.
-  - The jolt depends on the closing speed and on both masses. Against a big rock, every hull takes about the same damage at the same speed. Against smaller rocks, a heavier ship is jolted less and takes less damage, and a light ship gets thrown about and hurt.
+- Collision damage is based on the **jolt**: how hard the knock is **[DECIDED]**. So a gentle nudge is nearly free and ramming at full speed hurts.
+- **Damage never depends on the mass of what's hit [DECIDED, from you, 2026-12-17: "I never intended for the damage to be based on mass, just the transfer of speed... the heaviness of the ship is covered in durability by its hull"]:** the physics (momentum) moves everything by its real mass, so a heavy ship is still pushed about less; but the damage is the same for every hull. All damage: collisions, blasts (volatile packages), the shockwave, knocks to cargo. Build notes (PROPOSED): the damage is the jolt a thing of a Class 2 ship's mass (7, `refMass`) would take in the same knock, so a Class 2 ship takes what it did before, and what hit it, and how hard, still count (a big rock more than a small one). Missile blasts have their own set damage (§6).
+  - ~~(Before 2026-12-17) The jolt depended on the closing speed and on both masses. Against a big rock, every hull took about the same damage at the same speed. Against smaller rocks, a heavier ship was jolted less and took less damage, and a light ship got thrown about and hurt.~~
   - Build notes: damage = (jolt − threshold) × 0.33. The 0.33 keeps a Class 2 ship hitting a big rock at about the damage it took before. Bouncing off the station shield jolts the ship by the whole bounce.
 - **Bounce:** collisions resolve physically using the actual polygon shapes. Glancing blows deflect you, head-on hits bounce you back. Big rocks barely move, small ones get knocked away.
 - **Once the shield is out [DECIDED]:**
@@ -317,7 +318,7 @@ Two distinct options. **Orbit lock on objects** is the more advanced of the two;
   - A new hull comes fully repaired, with a full shield; your ammo carries over. The old hull isn't traded in.
   - The Shipyard shows the hull under the cursor at the same scale for every hull, so the sizes compare, with its numbers. The Repair Bay sizes its diagram to the ship you're flying, and its list scrolls.
   - The dev panel's Ship sliders tune the hull you're flying. Restarting the game puts you back in Class 2.
-  - With damage based on jolt (§5.10), heavier hulls take less damage from smaller rocks, and about the same as any hull from big ones, with more hull to lose.
+  - Every hull takes the same damage from the same knock (§5.10, 2026-12-17); heavier hulls have more hull to lose.
 
 ---
 
@@ -353,6 +354,7 @@ Five weapons, plus the tools (equipment): scanner, tractor beam and escape pod. 
 - **Controls [DECIDED]:** **TAB** cycles the fitted weapons; **SPACE** fires; **LEFT SHIFT** switches homing targets; **R** releases the grapple (build note).
 - **Ammo [DECIDED]:** each weapon has its **own ammo**, bought at the Armoury, except that the **cannon and rapid cannon share** theirs. The shockwave runs on energy instead; the tractor beam uses nothing.
 - **Missile damage [DECIDED]:** both kinds of missile were raised from the first placeholder numbers (see below).
+- **Far more destructive to ships [DECIDED, from you, 2026-12-17; the numbers "a good start"]:** a missile blast does a set damage to a ship at its centre, **whatever the ship's mass** (falling to 0 at the edge; the push still depends on mass): **missile 150** (a whole Class 2 ship), blast radius **220** (was 170); **homing 100**, blast radius **130** (was 90). Your ship too. Before, the damage came from the blast's jolt, so it was divided by the ship's mass: a missile did 124 to a Dart, 71 to a Standard, 15 to a Hulk; a homing missile 50 down to 6.
 - **Recoil [DECIDED]:** missiles (plain and homing) kick the ship back. It's an impulse, so lighter hulls are kicked harder. Other weapons have none.
 - Build notes (all numbers are placeholders, on the dev panel under Weapons; damage is against asteroid hit points, where a large rock has 3):
 
@@ -360,15 +362,15 @@ Five weapons, plus the tools (equipment): scanner, tractor beam and escape pod. 
   |---|---|---|---|
   | Cannon | 60 (a spare) | 50 for 5 (shared with the rapid) | 1 damage; 4 shots in flight |
   | Rapid cannon | 250 | cannon ammo | 0.75 damage (three-quarters of the cannon's; raised from 0.5, from you, 2026-12-11), 10 shots/s, ±2° spread |
-  | Missiles | 300 | 5 for 25 | engine burns 1.5 s; +4 damage on the rock it hits; blast radius 170, up to 5 damage; recoil kicks a Class 2 ship back ~43 wu/s |
-  | Homing missiles | 500 | 4 for 40 | lock lasts 3.5 s, then it coasts; +2 damage on the rock it hits; blast radius 90, up to 3 damage; target range 1800 |
+  | Missiles | 300 | 5 for 25 | engine burns 1.5 s; +4 damage on the rock it hits; blast radius 220, up to 5 damage to rocks and 150 to ships; recoil kicks a Class 2 ship back ~43 wu/s |
+  | Homing missiles | 500 | 4 for 40 | lock lasts 3.5 s, then it coasts; +2 damage on the rock it hits; blast radius 130, up to 3 damage to rocks and 100 to ships; target range 1800 |
   | Shockwave | 400 | none | hold FIRE: 8 waves/s, each a 60° cone reaching 700, up to 0.5 damage and a shove point-blank, falling off with distance. Energy 100: drains 60/s (about 1.7 s of use); run dry → 3 s locked out; refills 20/s (5 s from empty) starting 0.4 s after you let go. Damage sparks come from random points on the side of each rock facing the wave, so they move about over that face |
   | Scanner | 150 | none | 1,200 wu reach, ±10°, 5 s scans; see §8.4 |
   | Tractor beam | 200 | none | ±8° beam, reach 900. Holds the nearest rock or fragment any part of which is in the beam. The pull fades in a straight line from full at point-blank to nothing at 900. A rock and the ship pull on each other with the same force (1,000 at point-blank), each moved by force ÷ its own mass: a small rock (mass 5) comes to you faster than you go to it, and a large one (mass 280) barely moves and drags you over. Fragments are reeled in (1,400 wu/s² at point-blank) without tugging the ship. Visual: rings sweep in along the beam and brighten as they near the ship; a tether with rungs reels in the target, and a ring grips it, all brighter the stronger the pull |
 
   - Missiles start with the ship's velocity plus a small launch push, then their own engine accelerates them. They fizzle out harmlessly when their time runs out.
   - Explosions and the shockwave don't cross the station's shield. They shove fragments but don't destroy them; a direct hit still does.
-  - A point-blank missile blast took a Class 2 ship's shield from 100 to 38 in testing. Damage to the ship comes from the blast's jolt, like a collision (§5.10).
+  - Damage to a ship from a missile blast is set (above), not from its jolt; the push is still the jolt. (Other blasts, a volatile package's, and the shockwave damage every ship alike too, whatever its mass (§5.10).)
   - Homing: "first in the cone" means the nearest. With nothing in the cone, it locks on to the first thing that enters it.
   - **Enemies first [DECIDED, from you, 2026-12-13]:** with an enemy ship in the cone, LEFT SHIFT **always** takes you to it (the nearest, whatever's locked now), then **cycles through the other enemy ships** there; rocks and other ships come back into the cycle once there's no enemy in the cone. Build notes (PROPOSED): an enemy is a pirate (or invader), any ship attacking you, or a ship on another side from you in a battle you're in. A missile whose target is destroyed also goes for an enemy ship ahead of it before a rock.
   - Homing lock-off: the lock drops once the target is outside a 60° cone or beyond 2,200 wu (placeholders, PROPOSED; dev panel Weapons → homing "lockOffDeg", "lockOffRange"). A missile whose target is destroyed, while it still has guidance, takes the nearest enemy ship ahead of it inside that same cone and range, or else the nearest rock; with none, it coasts.
@@ -610,6 +612,7 @@ Other ships going about their business: miners and couriers first; pirates and a
 - **Police never turn on each other [DECIDED 2026-12-09]:** a police ship never targets another police ship. **Damage is universal**: a police shot that hits another police ship damages it like any other, but it **doesn't make it turn on them** (no fight or flee). Build notes: they never start a battle with each other, and are always all on one side of a battle.
 - **Police stand together [DECIDED 2026-12-09]:** once a police ship is in a fight, it **won't leave it while any other police are in it**. Build notes: it always fights rather than flees (unless its gun's gone), doesn't break off when badly hurt, turns back if it was fleeing when others arrive, and doesn't give up on a target (moving on to another, or staying on that one). Once it's the only police ship left in the fight, the usual rules apply.
 - **Police decide together [DECIDED 2026-12-09]:** once **one police ship has decided** (which side, or against everyone), **all the police follow that decision**.
+- **Police warn first [DECIDED, from you, 2026-12-17; numbers PROPOSED]:** police joining a fight they're not part of **give a warning before opening fire**, with **short siren bursts** (then the siren's on as before). A **bystander attacking** stands a chance of **backing down** (out of the fight; whoever it was fighting lets it be). A **pirate** stands a chance of **fleeing**, and then **the police chase it** (they don't give up on it). Build notes (PROPOSED): the warning lasts **3 s** (`policeWarn`), the police hold fire through it unless they're fired on; **1 s** in (`warnReact`), a bystander backs down with **60%** (`policeBackDown`), a pirate flees with **40%** (`policeFlee`). If you're the one they're against: "POLICE: CEASE FIRE" on the screen. Police that are attacked themselves respond at once (no warning).
 - **Police [DECIDED]:** in the game, **one per station**, guarding it. **Lights**: proper lights, with **a good bit of bloom** in a battle, flashing **blue and red**; on patrol, steady **blue** and **less bloomy** [DECIDED 2026-12-09]. They're **obviously police when passive too** [DECIDED 2026-12-09].
 - **Ganging up [DECIDED 2026-12-09]:** **pirates and police** tend to **gang up on a single ship** as much as possible. **Bystanders are more erratic.**
 - **Brutal combat [DECIDED 2026-12-09]:** weapons have **more effect on ships**: ships were surviving too long.
@@ -816,8 +819,8 @@ Pirates only for now (aliens later). Both count towards **hunter** reputation (�
 - **The area is bigger [DECIDED, from you, 2026-12-13: about twice the size]:** a circle 3,000 wu across (radius 1,500, `bountyArea`; was 750), out in the field like a capture (2,500–8,000 wu from the station).
 - **They appear later [DECIDED, from you, 2026-12-13]**, so they're less likely to get into a fight they'll lose before you arrive: once you're within 300 wu of the circle's edge (`bountyAppear`; it was a screen and a half beyond it), out of sight in the circle (its far side). 1–3 bystanders (`bystandersMin`–`bystandersMax`) appear with them, mining out of sight near the circle.
 - **They don't open fire on a bystander unless you're close [DECIDED, from you, 2026-12-13; replacing "they hang around until fired on"]**: otherwise they're pirates as usual (attacking you, a posse, hunting, joining fights). **A bystander they attack evades, at least until you open fire** on them; then it fights or flees as usual. Build notes (PROPOSED): close is within 0.8 of a screen's width of the pirate (`bountyNear`); the bystander evades without firing back or running off; you opening fire means a hit or a near miss of yours on any of that gang.
-- The circle is red and dashed, labelled PIRATE AREA (on the radar too until they appear). Until then the arrow points to it; after, there's a red arrow to each pirate still wanted, the nearest gold and flashing (as the next thing to go to). The bounty tag: red corner brackets round the ship, "BOUNTY 105" over it (on a posse job, "WANTED"); on the radar they're red. "THE 3 PIRATES ARE NEARBY" when they appear. Until they find someone to attack, the pirates circle the middle of the area (halfway out to its edge), a gang in formation on its leader (as the police do), and go back to it between fights.
-- **Bounty per pirate:** 60 (`bountyBase`) × its hull's class (√(its price ÷ the cheapest hull's): Standard 1, Dart 1.2, Corvette 1.7, Gunship 2.4, Hulk 3.2) × (1 + 2 × its skill) × (1 + 0.15 × (gang size − 1)), then shared out equally. **Skill** is 0–1, drawn low (about 0.15 ± 0.1 to start, `bountySkill`), and sets its aim: 0 is a bystander's worst, 1 better than the police. A single low-skilled pirate pays about 75–100; a gang of 4 about 600–750.
+- The circle is red and dashed, labelled PIRATE AREA (on the radar too until they appear). **It disappears once you reach the area** (when the pirates appear) [from you, 2026-12-17]. Until then the arrow points to it; after, there's a red arrow to each pirate still wanted, the nearest gold and flashing (as the next thing to go to). The bounty tag: red corner brackets round the ship, "BOUNTY 105" over it (on a posse job, "WANTED"); on the radar they're red. "THE 3 PIRATES ARE NEARBY" when they appear. Until they find someone to attack, the pirates circle the middle of the area (halfway out to its edge), a gang in formation on its leader (as the police do), and go back to it between fights.
+- **Bounty per pirate [×3, from you, 2026-12-17: combat is dangerous and should pay as such]:** 180 (`bountyBase`; was 60) × its hull's class (√(its price ÷ the cheapest hull's): Standard 1, Dart 1.2, Corvette 1.7, Gunship 2.4, Hulk 3.2) × (1 + 2 × its skill) × (1 + 0.15 × (gang size − 1)), then shared out equally. **Skill** is 0–1, drawn low (about 0.15 ± 0.1 to start, `bountySkill`), and sets its aim: 0 is a bystander's worst, 1 better than the police. A single low-skilled pirate pays about 225–300; a gang of 4 about 1,800–2,250. (A posse's pay comes from the gang's bounty, so it's tripled too.)
 - **Paid on the spot**, as each one goes (no need to dock): "BOUNTY +75 CREDS", "HALF BOUNTY (62% OF THE DAMAGE) +37", or "DESTROYED BY SOMEONE ELSE: NO BOUNTY". Damage is shield and hull together. The job ends when every one of them is gone.
 - **Reputation** (hunter): the job's reputation, worked out from its bounty like any job's, earned in proportion to the bounty you got. None earned: the job just ends (it doesn't count as failing). Destroying any pirate yourself, job or not, gives 8 hunter reputation (`pirateRep`); posses open at 5 (`posseOpen`), so the first pirate opens them.
 - **Bounty pirates' nerve:** their chances of breaking off or running when their side loses a ship are × 0.3 (`gangFlee`).
@@ -954,7 +957,7 @@ Open questions for these are Q-E1 and Q-E4.
   - Santa's Little Helper: a package (a delivery job, small or heavy) delivered to each station [DECIDED 2026-12-08].
   - Jack of all Trades: every type of job on the board: delivery, heavy haul, capture, scan, bounty and posse. **Any new type of job counts too [DECIDED 2026-12-13]** (built so a new kind is included without changing the achievement).
   - Reliable Joe, YTS: a failure is anything that costs you the job: out of time, cargo lost, the ship destroyed, or giving it up.
-  - YTS, yeah? [DECIDED 2026-12-08]: only the **first job of the game** failing counts, not the first time you fail a job.
+  - YTS, yeah? [DECIDED 2026-12-08]: only the **first job of the game** failing counts, not the first time you fail a job. **Once you've completed a job, it can't be had in that game** [from you, 2026-12-17]. The counts are in the save, so loading doesn't start them again.
   - Brucey Bonus: the strange artifact's recovery bonus (the only bonus so far).
   - Safe Hands: its strain never reached red (0.4). Trust Me: its strain was at 0.6 or more (sparking hard, past "VOLATILE: EASE OFF") when the station took over docking (the station's hold calms it before you land).
   - It was here a second ago!: the scanner on the black hole, actively scanning, as it runs out of time.
@@ -998,7 +1001,7 @@ Open questions for these are Q-E1 and Q-E4.
   - **A slot shows** [from you]: its number, the mode, the date and time it was saved, the ship, the station, creds and play time (on two lines).
   - **Permadeath:** no saving while you play. **Quitting at a station saves it** automatically (QUIT TO MENU while docked; the "are you sure?" says so). **Death wipes it.** Quitting in flight doesn't save (the "are you sure?" says only quitting at a station does, and that this game will be lost). **Loading a permadeath save uses it up [DECIDED, from you, 2026-12-14]:** it's removed from its slot as it loads, so the game survives only by quitting at a station again (no quitting in flight to dodge a death and reloading).
   - **Auto-save:** saved **every time you dock** (and when the escape pod wakes you at a station). "GAME SAVED" in the station's message list.
-  - **Manual save:** **SAVE GAME** in the station menu (above UNDOCK), only in a manual-save game, **only when docked** [from you]. "GAME SAVED" in the station's message list.
+  - **Manual save:** **SAVE GAME** in the station menu (above UNDOCK), **only when docked** [from you]. In a manual-save game, and **in an auto-save game too** [from you, 2026-12-17]: buy ammo, weapons and so on, then save before leaving, so you don't have to do it again. "GAME SAVED" in the station's message list.
   - **Dying [from you]:** in auto-save or manual save, game over offers **RETURN TO LAST SAVE** or **RETURN TO MENU** (only the menu if the game was never saved). Permadeath: only RETURN TO MENU ("PERMADEATH: THIS GAME IS OVER FOR GOOD"). This replaces the old RESTART button. The quit-to-menu "are you sure?" says what quitting loses in each mode (wording PROPOSED).
   - **Everything is saved** [from you: "the whole state"]: every rock (where, which way, its spin), every other ship and what it's doing, the jobs (the board and the one you hold), battles, cargo and anomalies out in space, your ship, what you own and have fitted, ammo, creds, reputation, play time. Loading puts it back exactly (headless test: saved, loaded and saved again, identical).
   - **Achievements [from you]:** what you've **unlocked carries over** (it's not in a save: loading never takes one away). The **counts towards them are part of the save**: you don't have to get one in a single sitting, but you do have to get it **without dying** (dying sends you back to the last save, counts and all).
@@ -1051,6 +1054,7 @@ Open questions for these are Q-E1 and Q-E4.
 - `src/sim/saves.ts` writes the whole game down: it walks every object reachable from the Game (ships, stations, pilots, jobs, battles, Maps and Sets) and writes each once, pointing at it by number from everywhere else, so the web of references comes back as it was. Plain objects pointed at from only one place (a rock's position) are written in place. The fixed game data (hulls, station designs, weapons, cargo, tuning) is named, not copied.
 - Each kind of object (class) is listed in saves.ts and rebuilt from a fresh one, with what was saved written over it: a field added to the game since a save was made starts with its usual value. A new class in the game world needs adding to that list (saving throws, naming it, if not). A save can't hold functions (it throws).
 - Loading writes into the live game and its parts (the same Ship, Pilots, Missions...), so the screen and sound keep working on them. Unlocked achievements are kept from before the load.
+- **Surviving changes to the game [DECIDED, from you, 2026-12-14: make loading tolerant of small tweaks; the game's still in development, so saves won't always work]:** fixed game data is named by id (or name) within its list, not its place in it, so a list put in a new order still loads; game data that's gone, or a saved value that's now the wrong kind, leaves that field with its usual value (a warning in the console); a kind of object the game no longer has loads as plain data; a field it can't write is skipped. A save that still won't load: back to the start menu (the world started afresh behind it) with "THAT GAME COULD NOT BE LOADED. THE GAME HAS CHANGED SINCE IT WAS SAVED (IT IS STILL IN DEVELOPMENT)." (wording PROPOSED). Tested with a save edited to have each of those changes, and with a broken one.
 - Stored in IndexedDB, gzipped (about 0.8 MB with 2,500 rocks and 27 ships; 2.5 MB unsqueezed); each slot's summary is in localStorage, so the lists show at once.
 
 ---
@@ -1111,7 +1115,7 @@ Units: world units (wu, roughly 1 px at zoom 1) and seconds.
 | Camera view height | 1250 wu | Ship drawn at 1.6× its data scale |
 | Camera lag | 0.4 s of velocity (max 350 wu) | Kept inside the deadzone (35% of half-screen) |
 | Restitution (bounce) | 0.5 | |
-| Shield | 100 | No regen, no damage threshold, damage = ship's jolt × 0.33 (was impact speed × 0.5; see §5.10) |
+| Shield | 100 | No regen, no damage threshold, damage = jolt × 0.33 (as a Class 2 ship would take it, whatever the hull) (was impact speed × 0.5; see §5.10) |
 | Hull | 50 | Half the shield |
 | Damage cooldown | 0.75 s | After a damaging hit, no more damage for this long |
 | Visuals | Phosphor trails 0.65, bloom 0.25 | Velocity arrow off, explosion pixels ×2 |
@@ -1125,7 +1129,7 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 ### Game structure (G)
 - **Q-G1** Campaign of hand-made missions, endless procedural sectors, or a mix?
 - **Q-G3** Progression: linear unlocks, a shop, or everything open and limited by credits?
-- **Q-G4** Lives/continues or one life per mission? Is there a score-attack mode?
+- ~~**Q-G4** Lives/continues or one life per mission? Is there a score-attack mode?~~ **Answered [from you, 2026-12-14]:** each game has **one life, always**; escape pods and saved games are what stand in for lives (§5.10, §10). (A score-attack mode: still open.)
 - **Q-G5** A final title, if it's ever released? (Working title "Delta-V", pencilled in 2026-12-05; was "asteroids-2000". The repo keeps the old name for now.)
 
 ### Flight (F)
@@ -1166,7 +1170,7 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 
 ### Economy (E)
 - **Q-E1** How likely is each fragment type to drop? *(The build uses equal chances; there are dev panel weights.)*
-- **Q-E4** Do creds carry over between games, or reset on restart as they do now?
+- ~~**Q-E4** Do creds carry over between games, or reset on restart as they do now?~~ **Answered [from you, 2026-12-14]:** creds **never** carry over between games: each new game starts from nothing (a loaded game has what it was saved with).
 
 ### Tech (T)
 - **Q-T1** Canvas 2D first, or go straight to WebGL for glow and particle headroom?
@@ -1301,6 +1305,10 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-14 | Stray pirates every 1:30–3:30, still at most 2. Rock clusters draw miners (to even the field out). Ships trapped among rocks shoot their way out; police mine to clear their way but don't collect fragments | See §7.7 |
 | 2026-12-14 | Saved games: Permadeath (saved only on quitting at a station; wiped on death), Auto-save (every dock), Manual save (SAVE GAME in the station). 5 slots (date, time, ship, station, creds, play time, mode). Dying: back to the last save or to the menu. The whole world is saved. Unlocked achievements carry over; counts towards them are part of the save. Pause while docked | See §10, §11.4 |
 | 2026-12-14 | Permadeath: loading the save removes it, so only quitting at a station again keeps the game | See §10 |
+| 2026-12-14 | Creds never carry over between games; one life per game, always (escape pods and saves stand in for lives). Saved games: loading tolerant of small changes to the game; one that won't load says so | See §14 (Q-E4, Q-G4), §11.4 |
+| 2026-12-17 | No damage depends on the mass of what's hit (ships or cargo): the physics moves things by mass, the damage is the same for every hull (a heavy ship's durability is its hull). Collisions, blasts, the shockwave, cargo knocks | See §5.10 |
+| 2026-12-17 | Missiles far more destructive to ships: set damage at the blast's centre, whatever the ship's mass (missile 150, radius 220; homing 100, radius 130) | See §6 |
+| 2026-12-17 | YTS only for failing the first job (not once one's been completed; the counts survive saving and loading). SAVE GAME at stations in auto-save games too. Police warn before opening fire (siren bursts): bystanders may back down, pirates may flee and get chased. Bounties ×3. The pirate area's circle goes once you reach it | See §7.7, §8.6, §9.3, §10 |
 | 2026-12-13 | Achievements: It was here a second ago! and Catapult hidden; Gaze into the Abyss no longer hidden | See §9.3 |
 | 2026-12-13 | Other ships always white (standing rule): police and posse too; sides and roles shown only by marks. The posse tagged like the pirates: green brackets, "POSSE". The Dart: 80 shield, 45 hull | See §7.7, §8.6, §5.11 |
 | 2026-12-13 | Bigger hulls, bigger shields: on Classes 3–5, a quarter of the hull strength moved onto the shield (same total) | See §5.11 |

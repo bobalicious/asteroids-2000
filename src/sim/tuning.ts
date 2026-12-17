@@ -41,10 +41,17 @@ export const tuning = {
       life: 4,
       /** Damage to the rock it hits, on top of the blast. */
       directDamage: 4,
-      blastRadius: 170,
-      /** Damage and push at the centre of the blast, falling to 0 at the edge. Hurts your ship too. */
+      /** (Was 170; 220 from you, 2026-12-17: "a good start".) */
+      blastRadius: 220,
+      /** Damage (to rocks) and push at the centre of the blast, falling to 0 at the edge. Hurts your ship too. */
       blastDamage: 5,
       blastImpulse: 1500,
+      /**
+       * Damage to a ship (yours too) at the centre of the blast, falling to 0 at the edge: the same whatever the
+       * ship's mass (the push still depends on it). From you, 2026-12-17: it was the jolt, so heavy ships barely
+       * felt it (a Standard 71, a Hulk 15).
+       */
+      shipDamage: 150,
       /** Kick back on the ship per launch (an impulse: lighter ships get kicked harder). */
       recoil: 300,
       cooldown: 0.6,
@@ -62,9 +69,12 @@ export const tuning = {
       lockTime: 3.5,
       life: 6,
       directDamage: 2,
-      blastRadius: 90,
+      /** (Was 90.) */
+      blastRadius: 130,
       blastDamage: 3,
       blastImpulse: 600,
+      /** As the missile's (it was the jolt: a Standard 28, a Hulk 6). */
+      shipDamage: 100,
       recoil: 150,
       cooldown: 0.5,
       /** Targets can be picked inside this cone ahead of the nose (degrees, total) and range (wu). */
@@ -232,11 +242,19 @@ export const tuning = {
     max: 100,
     regenDelay: 2,
     regenRate: 0,
-    /** Jolts smaller than this (the ship's change in velocity, wu/s) do no damage. */
+    /** Jolts smaller than this (the change in velocity, wu/s) do no damage. */
     threshold: 0,
     /**
+     * Damage never depends on the mass of what's hit (DESIGN §5.10; from you, 2026-12-17: "I never intended for
+     * the damage to be based on mass, just the transfer of speed"; a heavy ship's durability is its hull). The
+     * physics moves everything by its real mass; the damage is the jolt something of this mass (a Class 2 ship's)
+     * would take in the same knock: what hit it, and how hard, still count (a big rock more than a small one).
+     * Ships and cargo alike. (Missile blasts have their own set damage to ships.)
+     */
+    refMass: 7,
+    /**
      * Damage per wu/s of jolt. 0.33 keeps a Class 2 ship hitting a big rock at about the damage it took
-     * before jolt (0.5 per wu/s of impact speed); smaller rocks, and heavier hulls, now take less.
+     * before jolt (0.5 per wu/s of impact speed); smaller rocks take less.
      */
     damageScale: 0.33,
     /** Yellow alert when the shield falls below this fraction of max (red alert when it's out). */
@@ -377,7 +395,7 @@ export const tuning = {
     bystandersMin: 1,
     bystandersMax: 3,
     /** Bounty per pirate: bountyBase × hull class × (1 + bountySkillPay × skill) × (1 + gangBonus × (gang − 1)). */
-    bountyBase: 60,
+    bountyBase: 180,
     bountySkillPay: 2,
     gangBonus: 0.15,
     /** Pirates' skill (0–1): drawn from a bell curve round this, this spread (low to start, so you stand a chance). */
@@ -618,6 +636,15 @@ export const tuning = {
     policeShield: 1.5,
     /** Police not having fired for this many s count as free to go after a pirate attacking a colleague (PROPOSED). */
     policeBusy: 1,
+    /**
+     * Police warn before opening fire on a fight they join (from you; the numbers PROPOSED): short siren bursts for
+     * policeWarn s, holding fire (unless fired on). A bystander attacking backs down with policeBackDown; a pirate flees
+     * with policeFlee (and the police chase it). They decide warnReact s into the warning.
+     */
+    policeWarn: 3,
+    policeBackDown: 0.6,
+    policeFlee: 0.4,
+    warnReact: 1,
     pirateBreakRate: 0.5,
     pirateRout: 0.35,
     /**

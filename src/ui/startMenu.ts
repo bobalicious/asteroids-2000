@@ -61,6 +61,11 @@ export class StartMenu {
     this.menu.show();
   }
 
+  /** A message over the menu (a save that wouldn't load): OK goes back. */
+  message(text: string): void {
+    this.menu.push({ title: 'LOAD GAME', note: text, items: [{ label: () => 'OK', run: () => this.menu.back() }] });
+  }
+
   /** How the new game saves. */
   private modes(): MenuScreen {
     return {

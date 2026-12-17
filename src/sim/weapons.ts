@@ -577,7 +577,7 @@ export class Weapons {
       if (hit) {
         ms.splice(i, 1);
         const shipWasAlive = game.ship.alive;
-        this.explode(stop ?? m.pos, t.blastRadius, t.blastDamage, t.blastImpulse, m.kind === 'homing' ? '#ff6ad5' : '#ffb020', tuning.pilots.weaponShips);
+        this.explode(stop ?? m.pos, t.blastRadius, t.blastDamage, t.blastImpulse, m.kind === 'homing' ? '#ff6ad5' : '#ffb020', tuning.pilots.weaponShips, t.shipDamage);
         if (shipWasAlive && !game.ship.alive) game.achievements.unlock('blueOnBlue');
         if (m.retargeted && m.target && !this.exists(m.target)) game.achievements.unlock('indecisive');
       }
@@ -585,11 +585,15 @@ export class Weapons {
   }
 
   /** An explosion: damages and shoves rocks, shoves fragments, and jolts (and so damages) your ship. */
-  /** `vsShips`: × the damage to ships (a weapon's blast: weaponShips; anything else's: 1). */
-  explode(at: V, radius: number, damage: number, impulse: number, color: string, vsShips = 1): void {
+  /**
+   * `vsShips`: × the damage to ships (a weapon's blast: weaponShips; anything else's: 1). `shipDamage`: a ship
+   * takes this at the centre (missiles); without it, the push as a thing of the reference mass would feel it. Never by
+   * the mass of what's hit (that only sets how far it's pushed).
+   */
+  explode(at: V, radius: number, damage: number, impulse: number, color: string, vsShips = 1, shipDamage?: number): void {
     const game = this.game;
     this.blasts.push({ pos: vec(at.x, at.y), radius, life: 0.5, maxLife: 0.5, color });
-    game.sound('boom.missile', at, radius / tuning.weapons.missile.blastRadius);
+    game.sound('boom.missile', at, radius / 170); // (as loud as the missile's blast was, at its old size)
     game.burst(at, 50, radius * 2.5, ['#ffffff', '#fff4b0', color], 1.5, false);
     game.burst(at, 30, radius * 1.8, ['#ff9a2e'], 2, true);
     game.shake = Math.min(1.5, game.shake + radius / 400);
@@ -619,7 +623,8 @@ export class Weapons {
       if (!r) continue;
       const jolt = (impulse * r.f) / s.mass;
       s.vel = add(s.vel, scale(r.dir, jolt));
-      game.pilots.damage(game.pilots.pilotOf(s)!, jolt * tuning.shield.damageScale * vsShips, rotate(scale(r.dir, -s.radius), -s.angle), true, game.ship);
+      const hurt = shipDamage !== undefined ? shipDamage * r.f : ((impulse * r.f) / tuning.shield.refMass) * tuning.shield.damageScale;
+      game.pilots.damage(game.pilots.pilotOf(s)!, hurt * vsShips, rotate(scale(r.dir, -s.radius), -s.angle), true, game.ship);
     }
     for (const c of [...game.cargo.items]) {
       const r = reach(c);
@@ -627,7 +632,7 @@ export class Weapons {
       const jolt = (impulse * r.f) / c.mass;
       c.vel = add(c.vel, scale(r.dir, jolt));
       game.blameOn(c);
-      game.cargo.hit(c, jolt);
+      game.cargo.hit(c, (impulse * r.f) / tuning.shield.refMass);
     }
     const ship = game.ship;
     if (ship.alive && !game.docked) {
@@ -635,7 +640,8 @@ export class Weapons {
       if (r) {
         const jolt = (impulse * r.f) / ship.mass;
         ship.vel = add(ship.vel, scale(r.dir, jolt));
-        game.damageShip(jolt * tuning.shield.damageScale * vsShips, rotate(scale(r.dir, -ship.radius), -ship.angle), true);
+        const hurt = shipDamage !== undefined ? shipDamage * r.f : ((impulse * r.f) / tuning.shield.refMass) * tuning.shield.damageScale;
+        game.damageShip(hurt * vsShips, rotate(scale(r.dir, -ship.radius), -ship.angle), true);
       }
     }
   }
@@ -674,7 +680,7 @@ export class Weapons {
       // Other pilots' ships: shoved, and jolted by it as by anything else.
       for (const sh of game.pilots.flyingShips()) {
         const f = touch(sh);
-        if (f > 0) game.pilots.damage(game.pilots.pilotOf(sh)!, ((s.impulse * f) / sh.mass) * tuning.shield.damageScale * tuning.pilots.weaponShips, vec(sh.radius, 0), true, game.ship);
+        if (f > 0) game.pilots.damage(game.pilots.pilotOf(sh)!, ((s.impulse * f) / tuning.shield.refMass) * tuning.shield.damageScale * tuning.pilots.weaponShips, vec(sh.radius, 0), true, game.ship);
       }
     }
     this.waves = this.waves.filter((w) => w.r < s.range);

@@ -60,8 +60,9 @@ export class Achievements {
   captures = 0;
   scans = 0;
   jobStreak = 0;
-  /** Jobs taken this game (YTS: only the first one failing counts). */
+  /** Jobs taken and failed this game (YTS: only the first job, failed before any's been completed or failed). */
   jobsTaken = 0;
+  jobsFailed = 0;
   /** Board types completed, and the stations packages have been delivered to. */
   jobTypes = new Set<string>();
   deliveredTo = new Set<number>();
@@ -115,7 +116,7 @@ export class Achievements {
     this.visitedIds.clear();
     this.alive = 0;
     this.minerals = 0;
-    this.jobs = this.captures = this.scans = this.jobStreak = this.jobsTaken = 0;
+    this.jobs = this.captures = this.scans = this.jobStreak = this.jobsTaken = this.jobsFailed = 0;
     this.jobTypes.clear();
     this.deliveredTo.clear();
     this.diamonds = 0;
@@ -390,10 +391,14 @@ export class Achievements {
     if (job.kind === 'posse' && ++this.posseJobs >= 10) this.unlock('hiredMuscle');
   }
 
-  /** A job failed (or was given up). YTS: only if it's the first job of this game. */
+  /**
+   * A job failed (or was given up). YTS: only the first job you take in a game, failed: once you've completed a job
+   * (or failed one), it can't be had in that game. (The counts are in the save, so loading doesn't start them again.)
+   */
   failed(): void {
     this.jobStreak = 0;
-    if (this.jobsTaken === 1) this.unlock('yts');
+    this.jobsFailed++;
+    if (this.jobsTaken === 1 && this.jobsFailed === 1 && this.jobs === 0) this.unlock('yts');
   }
 
   /** Fined (late on a job with a fine, or giving one up). */

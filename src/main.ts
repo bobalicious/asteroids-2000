@@ -74,7 +74,10 @@ async function loadSlot(slot: number): Promise<boolean> {
     // Permadeath: a save is used up by loading it; only quitting at a station again keeps the game.
     if (game.mode === 'permadeath') await saves.clear(slot);
   } catch (e) {
+    // (It may be half loaded: back to the start menu, which starts the world afresh behind it.)
     console.error(e);
+    startMenu();
+    start.message('THAT GAME COULD NOT BE LOADED. THE GAME HAS CHANGED SINCE IT WAS SAVED (IT IS STILL IN DEVELOPMENT).');
     return false;
   }
   enterGame();

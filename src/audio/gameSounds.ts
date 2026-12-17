@@ -102,7 +102,8 @@ export class GameSounds {
       const dist = Math.hypot(d.x, d.y);
       if (dist < best) [cop, best] = [p, dist];
     }
-    if (cop) sfx.hold('siren', 'npc.siren', 1, cop.ship.pos);
+    // (Warning: short bursts; then it's on.)
+    if (cop && (!g.pilots.warningAt(cop) || g.time % 0.7 < 0.4)) sfx.hold('siren', 'npc.siren', 1, cop.ship.pos);
     // Space events: black holes and rifts.
     g.anomalies.items.forEach((a, i) => {
       if (a.kind === 'blackhole') sfx.hold(`bh${i}`, 'blackhole.hum', 1, a.pos);

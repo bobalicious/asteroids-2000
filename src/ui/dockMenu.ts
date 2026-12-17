@@ -74,7 +74,7 @@ interface Section {
   empty?: string;
   /** Undock is a section-list entry that acts straight away. */
   action?: () => void;
-  /** Only there sometimes (SAVE GAME: in a manual-save game). */
+  /** Only there sometimes (SAVE GAME: in a game that saves, manual or auto). */
   shown?: () => boolean;
   /** List sections: the shipyard's hull preview. */
   diagram?: 'shipyard';
@@ -129,7 +129,7 @@ export class DockMenu {
   /** True while a menu over it (the pause menu) has the keys. */
   covered = false;
 
-  /** `onSave`: save the game (manual save; SAVE GAME is only there in a manual-save game). */
+  /** `onSave`: save the game (SAVE GAME: in a manual-save game, and an auto-save one, to save again before leaving). */
   constructor(private game: Game, private onClose: () => void, private onSave: () => Promise<boolean>) {
     this.el = document.getElementById('dock') as HTMLDivElement;
     const q = <T extends Element>(s: string) => this.el.querySelector(s) as T;
@@ -185,7 +185,7 @@ export class DockMenu {
         empty: 'NO JOBS RIGHT NOW',
         build: () => this.jobItems(),
       },
-      { name: 'SAVE GAME', blurb: '', items: [], shown: () => this.game.mode === 'manual', action: () => this.saveGame() },
+      { name: 'SAVE GAME', blurb: '', items: [], shown: () => this.game.mode === 'manual' || this.game.mode === 'auto', action: () => this.saveGame() },
       { name: 'UNDOCK', blurb: '', items: [], action: () => this.game.undock() },
     ];
 

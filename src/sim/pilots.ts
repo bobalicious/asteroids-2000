@@ -68,6 +68,12 @@ export class Battle {
   counts = new Map<number, number>();
   /** Ships in it that have actually fired on someone (only these show their side). */
   fired = new Set<Ship>();
+  /**
+   * The police's warning, when they join a fight (they didn't start): when it ends (they hold fire till then), and
+   * when the ships they're against decide whether to heed it (back down, or flee); -1: none.
+   */
+  warnUntil = -1;
+  heedAt = -1;
 }
 
 /** What it was doing before trouble, to go back to. */
@@ -1097,6 +1103,7 @@ export class Pilots {
     if (!p.gun || !s.hardpointAlive[p.gunHp] || p.insideShield) return; // no weapons inside a station's shield
     if (p.threat && this.holdsFire(p, p.threat)) return;
     if (this.evadesOnly(p)) return; // (not firing back)
+    if (this.warning(p)) return;
     if (spare && this.fragmentInLine(p, gap + 150)) return;
     const rapid = p.gun === 'rapid';
     const range = rapid ? tuning.weapons.rapid.bulletSpeed * tuning.weapons.rapid.bulletLife : tuning.gun.bulletSpeed * tuning.gun.bulletLife;
@@ -1398,7 +1405,8 @@ export class Pilots {
     const leaving = dot(sub(th.vel, s.vel), dir) > 30;
     // (Brave pilots are slower to back down.)
     // (Pirates don't let a ship that's split off from its group get away, unless they're under fire themselves.)
-    const hunting = p.role === 'pirate' && !this.underFire(p) && this.straggler(th) > 0.5;
+    // (Police don't let a pirate that's run from them get away either.)
+    const hunting = (p.role === 'pirate' && !this.underFire(p) && this.straggler(th) > 0.5) || (p.role === 'police' && this.pilotOf(th)?.role === 'pirate' && this.pilotOf(th)?.mode === 'escape');
     if (dist > t().followMax || (leaving && !hunting && calm > 3 && Math.random() < (t().giveUp * (calm - 3) * (1.5 - p.temperament)) / 120)) {
       // Police and pirates in a battle stay in it: on to someone else, if there's anyone. (Police with other police
       // in it don't give up at all: if there's nobody else, they stay on this one.)
@@ -1797,6 +1805,73 @@ export class Pilots {
     return best;
   }
 
+  /**
+   * The police join a fight: a warning first (short siren bursts; DESIGN §7.7). They hold fire for policeWarn s,
+   * and warnReact s in, the ships they're against decide whether to heed it. You hear it, and see it.
+   */
+  private warn(b: Battle, now: number): void {
+    if (t().policeWarn <= 0) return;
+    b.warnUntil = now + t().policeWarn;
+    b.heedAt = now + Math.min(t().warnReact, t().policeWarn);
+  }
+
+  /** Holding fire: its fight's warning is still going, and it's not been fired on since it started. */
+  warning(p: Pilot): boolean {
+    if (p.role !== 'police') return false;
+    const b = this.battleOf(p.ship);
+    return !!b && this.game.time < b.warnUntil && p.underFireAt < b.warnUntil - t().policeWarn;
+  }
+
+  /** The police's warning: is there a fight with one going (for the siren's bursts)? */
+  warningAt(p: Pilot): boolean {
+    const b = this.battleOf(p.ship);
+    return !!b && this.game.time < b.warnUntil;
+  }
+
+  /**
+   * The ships the police are against decide: a bystander attacking backs down (policeBackDown), and whoever it was
+   * fighting lets it be; a pirate runs (policeFlee), from the police, who go after it. You: a warning on the screen.
+   */
+  private heed(b: Battle): void {
+    const g = this.game;
+    b.heedAt = -1;
+    const police = b.policeSide;
+    if (police === null) return;
+    const cops = [...b.sides].filter(([s, sd]) => sd === police && this.pilotOf(s)?.role === 'police').map(([s]) => s);
+    for (const [s, side] of [...b.sides]) {
+      if (side === police) continue;
+      if (s === g.ship) {
+        g.missions.addNotice('POLICE: CEASE FIRE', false, 4);
+        continue;
+      }
+      const q = this.pilotOf(s);
+      if (!q || !this.inPlay(s)) continue;
+      if (q.role === 'bystander' && q.mode === 'attack' && Math.random() < t().policeBackDown) {
+        // (Out of the fight; those that were on it go on to anyone else in it, or let it be.)
+        this.endTrouble(q);
+        for (const r of this.list) {
+          if (r === q || r.role === 'pirate' || r.threat !== s || r.mode !== 'attack') continue;
+          const next = this.nearestEnemy(r);
+          if (next) {
+            r.threat = next;
+            r.threatAt = g.time;
+          } else this.endTrouble(r);
+        }
+      } else if (q.role === 'pirate' && (q.mode === 'attack' || q.mode === 'prowl') && Math.random() < t().policeFlee) {
+        const cop = cops.sort((a, c) => len(g.space.delta(s.pos, a.pos)) - len(g.space.delta(s.pos, c.pos)))[0];
+        if (cop) {
+          q.threat = cop;
+          q.threatAt = g.time;
+          for (const r of this.list) if (r.role === 'police' && cops.includes(r.ship)) {
+            r.threat = s;
+            r.threatAt = g.time;
+          }
+        }
+        this.startEscape(q);
+      }
+    }
+  }
+
   /** Police never target police. */
   private bothPolice(p: Pilot, s: Ship): boolean {
     return p.role === 'police' && this.pilotOf(s)?.role === 'police';
@@ -1893,6 +1968,7 @@ export class Pilots {
       }
     }
     this.battles = this.battles.filter((b) => new Set(b.sides.values()).size >= 2);
+    for (const b of this.battles) if (b.heedAt >= 0 && g.time >= b.heedAt) this.heed(b);
     // A side that's just lost a ship: its pirates may scatter.
     for (const b of this.battles) {
       const now = new Map<number, number>();
@@ -1920,6 +1996,8 @@ export class Pilots {
         if (p.role === 'posse' && against === null) continue;
         b.considered.add(p);
         let side: number;
+        // (The first of the police to join a fight warns everyone first.)
+        if (p.role === 'police' && b.policeSide === null) this.warn(b, g.time);
         if (p.role === 'police') side = b.policeSide ??= this.policeChoice(b);
         else if (p.role === 'pirate' || p.role === 'invader') side = ps ?? 0;
         else if (p.role === 'posse') side = against!;

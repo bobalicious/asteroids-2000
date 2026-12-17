@@ -224,6 +224,10 @@ export class DevPanel {
     pl.add(tp, 'joinChance', 0, 1, 0.05).name('Bystander joins: chance');
     pl.add(tp, 'joinDefender', 0, 1, 0.05).name('Bystander joins: defender');
     pl.add(tp, 'policeBoth', 0, 1, 0.05).name('Police take on both sides');
+    pl.add(tp, 'policeWarn', 0, 10, 0.5).name('Police warning (s)');
+    pl.add(tp, 'policeBackDown', 0, 1, 0.05).name('Warned bystander backs down');
+    pl.add(tp, 'policeFlee', 0, 1, 0.05).name('Warned pirate flees');
+    pl.add(tp, 'warnReact', 0, 5, 0.1).name('Warning: time to decide (s)');
     pl.add(tp, 'gangEvery', 0.25, 10, 0.25).name('Ganging up: look again every s');
     pl.add(tp, 'gangPull', 0, 5000, 100).name('Ganging up: pull per ally (wu)');
     pl.add(tp, 'strayFrom', 0, 3000, 50).name('Pirates: split off from (wu)');
@@ -335,6 +339,12 @@ export class DevPanel {
     cg.add(t.cargo, 'gSmoothing', 0.01, 1, 0.01).name('Volatile: g smoothing (s)');
     cg.add(t.cargo, 'blastRadius', 20, 600, 10).name('Explosion radius');
     cg.add(t.cargo, 'blastImpulse', 0, 6000, 100).name('Explosion push');
+    // Missiles: blast damage to ships (at the centre, whatever their mass) and the blast's size.
+    const mw = this.gui.addFolder('Missiles').close();
+    for (const [k, n] of [['missile', 'Missile'], ['homing', 'Homing']] as const) {
+      mw.add(t.weapons[k], 'shipDamage', 0, 400, 5).name(`${n}: damage to ships`);
+      mw.add(t.weapons[k], 'blastRadius', 20, 600, 10).name(`${n}: blast radius`);
+    }
 
     const st = this.gui.addFolder('Station').close();
     st.add(t.station, 'shieldMargin', 0, 300, 5).name('Shield margin');
