@@ -1156,6 +1156,7 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 - ~~**Q-W2** Ammo, energy, heat or just cooldowns?~~ Ammo per weapon (cannon and rapid cannon share); the shockwave has an energy bar.
 - ~~**Q-W3** How many weapon slots, and how many fire at once?~~ 1–3 mounts by hull; cycle between them; the cannon takes one (§5.11).
 - **Q-W4** Fixed forward only, or are turrets/auto-aim allowed?
+- **Q-W5** Should a shot's damage depend on how fast it hits? **[From you, 2026-12-17: static for now; consider later, scaled with speed, not speed squared.]** Today every cannon shot does the same (35 to a ship, 1 to a rock), though it carries the ship's velocity. Scaled with the impact speed (relative to the target), a shot fired while charging at 300 would do 49 (1,050 ÷ 750 × 35), and one fired while running away at 300 would do 21. (Collisions already scale with the closing speed: §5.10.)
 
 ### World & Missions (M)
 - ~~**Q-M1** Tether physics: rope (slack possible) or rigid rod? Can you fling cargo? Can cargo take damage?~~ **Answered:** a rigid bar; release it and it flies on, so yes; towed cargo takes knock damage (§8.1, §8.3).
@@ -1306,6 +1307,7 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-14 | Saved games: Permadeath (saved only on quitting at a station; wiped on death), Auto-save (every dock), Manual save (SAVE GAME in the station). 5 slots (date, time, ship, station, creds, play time, mode). Dying: back to the last save or to the menu. The whole world is saved. Unlocked achievements carry over; counts towards them are part of the save. Pause while docked | See §10, §11.4 |
 | 2026-12-14 | Permadeath: loading the save removes it, so only quitting at a station again keeps the game | See §10 |
 | 2026-12-14 | Creds never carry over between games; one life per game, always (escape pods and saves stand in for lives). Saved games: loading tolerant of small changes to the game; one that won't load says so | See §14 (Q-E4, Q-G4), §11.4 |
+| 2026-12-17 | Cannon damage stays fixed for now; later, maybe scaled with the impact speed (not squared) | Q-W5 |
 | 2026-12-17 | No damage depends on the mass of what's hit (ships or cargo): the physics moves things by mass, the damage is the same for every hull (a heavy ship's durability is its hull). Collisions, blasts, the shockwave, cargo knocks | See §5.10 |
 | 2026-12-17 | Missiles far more destructive to ships: set damage at the blast's centre, whatever the ship's mass (missile 150, radius 220; homing 100, radius 130) | See §6 |
 | 2026-12-17 | YTS only for failing the first job (not once one's been completed; the counts survive saving and loading). SAVE GAME at stations in auto-save games too. Police warn before opening fire (siren bursts): bystanders may back down, pirates may flee and get chased. Bounties ×3. The pirate area's circle goes once you reach it | See §7.7, §8.6, §9.3, §10 |
