@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Delta-V font lab</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root { --cyan: #39f6ff; --pink: #ff6ad5; --gold: #ffd25a; --dim: #6f86a3; --line: #15284a; --bg: #02040b; --panel: #060b18; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; background: var(--bg); color: #cfe6ff; font: 13px/1.5 "Courier New", ui-monospace, monospace; }
+      header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 14px; padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+      header h1 { margin: 0 10px 0 0; font-size: 16px; letter-spacing: 4px; color: var(--cyan); text-shadow: 0 0 8px var(--cyan); }
+      button, .seg { all: unset; cursor: pointer; padding: 4px 12px; border: 1px solid var(--line); color: #9fc3e8; letter-spacing: 2px; font-size: 12px; }
+      button:hover { border-color: var(--cyan); color: #fff; }
+      button.on { border-color: var(--pink); color: #fff; text-shadow: 0 0 6px var(--pink); }
+      button.save { border-color: var(--gold); color: var(--gold); }
+      #status { color: var(--dim); font-size: 12px; margin-left: auto; }
+      #status.dirty { color: var(--gold); }
+      main { display: grid; grid-template-columns: 460px 1fr; gap: 18px; padding: 18px; }
+      .panel { background: var(--panel); border: 1px solid var(--line); padding: 12px; }
+      h2 { margin: 0 0 8px; font-size: 13px; letter-spacing: 3px; color: var(--pink); }
+      #editor { width: 100%; aspect-ratio: 4 / 5; display: block; background: #000; cursor: pointer; }
+      .row { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; align-items: center; }
+      .chip { cursor: pointer; padding: 1px 7px; border: 1px solid var(--line); color: #6f86a3; font-size: 12px; }
+      .chip.lit { border-color: var(--cyan); color: #fff; text-shadow: 0 0 5px var(--cyan); }
+      .chip.sel { outline: 1px solid var(--gold); }
+      .hint { color: var(--dim); font-size: 11px; }
+      label.slider { display: grid; grid-template-columns: 120px 1fr 44px; gap: 8px; align-items: center; margin: 3px 0; font-size: 12px; }
+      #glyphs { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 6px; }
+      #glyphs .g { background: #000; border: 1px solid var(--line); cursor: pointer; display: flex; flex-direction: column; align-items: center; }
+      #glyphs .g.sel { border-color: var(--pink); }
+      #glyphs canvas { width: 100%; aspect-ratio: 3 / 4; display: block; }
+      #glyphs span { font-size: 10px; color: var(--dim); }
+      textarea { width: 100%; height: 70px; background: #000; color: #cfe6ff; border: 1px solid var(--line); font: inherit; padding: 6px; }
+      #sample { width: 100%; display: block; background: #000; margin-top: 8px; }
+      #html { margin-top: 10px; padding: 10px; background: #000; border: 1px solid var(--line); font-family: 'Delta-V Lab', 'Courier New', monospace; white-space: pre-wrap; }
+      #html .big { font-size: 34px; color: var(--cyan); }
+      #html .small { font-size: 14px; color: #cfe6ff; }
+      .right { display: flex; flex-direction: column; gap: 18px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>DELTA-V // FONT LAB</h1>
+      <button id="fill">FILLED</button>
+      <button id="outline">OUTLINES</button>
+      <button id="partsMode">EDIT PARTS</button>
+      <button id="undo">UNDO</button>
+      <button id="save" class="save">SAVE + MAKE FONT FILE</button>
+      <span id="status"></span>
+    </header>
+    <main>
+      <div>
+        <div class="panel">
+          <h2 id="editTitle">CHARACTER</h2>
+          <canvas id="editor"></canvas>
+          <div class="hint" id="hint"></div>
+          <div class="row" id="chips"></div>
+          <div class="row" id="partTools" hidden>
+            <button id="newSeg">NEW SEGMENT</button>
+            <button id="newDot">NEW DOT</button>
+            <button id="delPart">DELETE PART</button>
+            <span class="hint" id="usedBy"></span>
+          </div>
+        </div>
+        <div class="panel" style="margin-top: 18px">
+          <h2>STYLE (EVERY CHARACTER)</h2>
+          <div id="sliders"></div>
+        </div>
+      </div>
+      <div class="right">
+        <div class="panel">
+          <h2>CHARACTERS</h2>
+          <div id="glyphs"></div>
+          <div class="row">
+            <input id="newChar" maxlength="1" size="3" style="background:#000;color:#fff;border:1px solid var(--line);font:inherit;padding:3px" />
+            <button id="addChar">ADD CHARACTER</button>
+            <button id="delChar">REMOVE THIS CHARACTER</button>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>SAMPLE</h2>
+          <textarea id="text"></textarea>
+          <canvas id="sample"></canvas>
+          <div class="hint">IN THE FONT FILE (AS THE MENUS WOULD SHOW IT):</div>
+          <div id="html"></div>
+        </div>
+      </div>
+    </main>
+    <script type="module" src="/src/lab/fontLab.ts"></script>
+  </body>
+</html>

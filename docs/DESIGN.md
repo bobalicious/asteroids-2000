@@ -74,6 +74,12 @@ This is an original game. We borrow the genre and the look, not any specific gam
 - **Persistence and trails** **[PROPOSED]**: a faint phosphor afterglow (the previous frame fades out instead of clearing at once). It can be turned off.
 - **Optional CRT flavour** **[LATER]**: subtle scanlines, a slight barrel curve and flicker.
 
+### 3.1a The Font **[DECIDED direction, from you, 2026-12-19; the design OPEN]**
+- An **LCD-style font** for **all the game's text**, built from **one catalogue of parts** (segments with angled ends, dots, triangles): every character is a list of parts, so they're consistent, and the look is tweaked by tweaking the parts and regenerating. Parts may overlap or cross where a real LCD couldn't; new parts are fine for characters that need them, in keeping with the LCD feel.
+- **Outlined segments**: drawn as outlines in flight; **filled in** (still with the angled ends) in the options and station menus.
+- Icons the LCD can't easily draw keep their own look (not all the iconography is replaced).
+- The font lab and the files: docs/FONT.md. First pass: 16-segment-style characters with extras (the slanted A, the V, a slashed zero, full diagonals, corner triangles). Not in the game yet.
+
 ### 3.2 Explosions & Juice **[DECIDED in spirit, details OPEN]**
 
 Over the top, never realistic:
@@ -1307,6 +1313,7 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-14 | Saved games: Permadeath (saved only on quitting at a station; wiped on death), Auto-save (every dock), Manual save (SAVE GAME in the station). 5 slots (date, time, ship, station, creds, play time, mode). Dying: back to the last save or to the menu. The whole world is saved. Unlocked achievements carry over; counts towards them are part of the save. Pause while docked | See §10, §11.4 |
 | 2026-12-14 | Permadeath: loading the save removes it, so only quitting at a station again keeps the game | See §10 |
 | 2026-12-14 | Creds never carry over between games; one life per game, always (escape pods and saves stand in for lives). Saved games: loading tolerant of small changes to the game; one that won't load says so | See §14 (Q-E4, Q-G4), §11.4 |
+| 2026-12-19 | An LCD-style font for all the game's text, built from one catalogue of parts; outlines in flight, filled in the menus; icons keep their own look. A font lab to design it and make the font file | See §3.1a, docs/FONT.md |
 | 2026-12-17 | Cannon damage stays fixed for now; later, maybe scaled with the impact speed (not squared) | Q-W5 |
 | 2026-12-17 | No damage depends on the mass of what's hit (ships or cargo): the physics moves things by mass, the damage is the same for every hull (a heavy ship's durability is its hull). Collisions, blasts, the shockwave, cargo knocks | See §5.10 |
 | 2026-12-17 | Missiles far more destructive to ships: set damage at the blast's centre, whatever the ship's mass (missile 150, radius 220; homing 100, radius 130) | See §6 |
