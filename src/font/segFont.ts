@@ -1,13 +1,18 @@
 // The game's font (docs/FONT.md): an LCD-style font built from one catalogue of parts. Every character is a list of
 // parts (font.json), so they all share the same pieces; change a part, or the style, and every character changes.
 // The parts are segments on a small grid (pointed ends, like an LCD's), dots and triangles. They may cross each
-// other, or overlap: an LCD couldn't, but this can.
+// other, or overlap, in the catalogue: an LCD couldn't, but this can. Within a character, though, no two parts
+// overlap: where they would, the character uses a variant (a part trimmed back at one end or both: overlap.ts).
 //
 // This file turns the data into shapes (polygons, in grid units), and draws text on a canvas: filled (the menus) or
 // as outlines (in flight). The font lab (font-lab.html) edits font.json and makes the font file the HTML text uses.
 
 export type Pt = [number, number];
-export type Part = { a: Pt; b: Pt } | { c: Pt } | { pts: Pt[] };
+/** A segment (its ends: `ta`, `tb` trim it back further at each end), a dot, or a triangle. */
+export type Shape = { a: Pt; b: Pt; ta?: number; tb?: number } | { c: Pt } | { pts: Pt[] };
+/** A variant: another part (a segment), trimmed back at its ends; it moves with the part it's made from. */
+export type Variant = { of: string; ta?: number; tb?: number };
+export type Part = Shape | Variant;
 export interface Style {
   /** Segment thickness (grid units). */
   thickness: number;
@@ -29,8 +34,18 @@ export interface FontData {
   glyphs: Record<string, string[]>;
 }
 
+/** A part as a shape: a variant is the part it's made from, with its own trims. */
+export function shapeOf(f: FontData, name: string): Shape | null {
+  const p = f.parts[name];
+  if (!p) return null;
+  if (!('of' in p)) return p;
+  const base = f.parts[p.of];
+  if (!base || !('a' in base)) return null;
+  return { a: base.a, b: base.b, ta: p.ta ?? 0, tb: p.tb ?? 0 };
+}
+
 /** One part's outline (grid units, y down), with the style. */
-export function partPoly(part: Part, s: Style, h: number): Pt[] {
+export function partPoly(part: Shape, s: Style, h: number): Pt[] {
   let pts: Pt[];
   if ('a' in part) {
     const [ax, ay] = part.a;
@@ -41,10 +56,15 @@ export function partPoly(part: Part, s: Style, h: number): Pt[] {
     const nx = -dy;
     const ny = dx;
     const hw = s.thickness / 2;
-    const g = Math.min(s.gap, L / 2 - 0.01);
-    const tip = Math.min(hw * s.point, Math.max(0, L / 2 - g));
-    const A: Pt = [ax + dx * g, ay + dy * g];
-    const B: Pt = [bx - dx * g, by - dy * g];
+    // (Trimmed at each end by the gap, and its own trims; never to nothing.)
+    let ga = s.gap + (part.ta ?? 0);
+    let gb = s.gap + (part.tb ?? 0);
+    const room = L - 0.02;
+    if (ga + gb > room) [ga, gb] = [(ga * room) / (ga + gb), (gb * room) / (ga + gb)];
+    const len = L - ga - gb;
+    const tip = Math.min(hw * s.point, len / 2);
+    const A: Pt = [ax + dx * ga, ay + dy * ga];
+    const B: Pt = [bx - dx * gb, by - dy * gb];
     const at = (p: Pt, along: number, side: number): Pt => [p[0] + dx * along + nx * side, p[1] + dy * along + ny * side];
     pts = [A, at(A, tip, hw), at(B, -tip, hw), B, at(B, -tip, -hw), at(A, tip, -hw)];
   } else if ('c' in part) {
@@ -74,7 +94,7 @@ export const has = (f: FontData, ch: string) => ch in f.glyphs || ch.toUpperCase
 /** A character's outlines (grid units, y down from the top of a capital); none if the font hasn't got it. */
 export function glyphPolys(f: FontData, ch: string): Pt[][] {
   const names = f.glyphs[ch] ?? f.glyphs[ch.toUpperCase()] ?? [];
-  return names.filter((n) => f.parts[n]).map((n) => partPoly(f.parts[n], f.style, f.grid.h));
+  return names.map((n) => shapeOf(f, n)).filter((p): p is Shape => !!p).map((p) => partPoly(p, f.style, f.grid.h));
 }
 
 /** Characters the font hasn't got are drawn in this (the game's old font), at the same size. */

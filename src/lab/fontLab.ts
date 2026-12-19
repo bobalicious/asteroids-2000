@@ -4,7 +4,8 @@
 // SAVE writes font.json and makes the font file (public/fonts/delta-v.otf) from it.
 
 import initial from '../font/font.json';
-import { partPoly, drawText, type FontData, type Part, type Pt, type Style } from '../font/segFont';
+import { partPoly, shapeOf, drawText, type FontData, type Part, type Pt, type Style } from '../font/segFont';
+import { fixAll, fixGlyph, overlapsIn, tidyVariants } from '../font/overlap';
 import { makeOtf } from '../font/otf';
 
 let font: FontData = structuredClone(initial) as unknown as FontData;
@@ -75,12 +76,20 @@ function inside(p: Pt, poly: Pt[]): boolean {
 }
 const area = (poly: Pt[]) => Math.abs(poly.reduce((s, [x1, y1], i) => s + x1 * poly[(i + 1) % poly.length][1] - poly[(i + 1) % poly.length][0] * y1, 0) / 2);
 
+/** Parts shown in the editor: the catalogue's own, and the variants this character uses (not every variant). */
+function shownParts(): string[] {
+  const lit = new Set(font.glyphs[ch] ?? []);
+  return Object.entries(font.parts)
+    .filter(([n, p]) => !('of' in p) || (!partsMode && lit.has(n)))
+    .map(([n]) => n);
+}
+
 /** The parts at `p` (grid units): this character's first, then the smallest (a little fattened, so thin ones can be hit). */
 function partsAt(p: Pt): string[] {
   const lit = new Set(font.glyphs[ch] ?? []);
   const fat: Style = { ...font.style, thickness: Math.max(font.style.thickness, 0.8), gap: 0, slant: font.style.slant };
-  const hits = Object.entries(font.parts)
-    .map(([n, part]) => ({ n, poly: partPoly(part, fat, font.grid.h) }))
+  const hits = shownParts()
+    .map((n) => ({ n, poly: partPoly(shapeOf(font, n)!, fat, font.grid.h) }))
     .filter((x) => inside(p, x.poly));
   hits.sort((a, b) => Number(lit.has(b.n)) - Number(lit.has(a.n)) || area(a.poly) - area(b.poly));
   return hits.map((x) => x.n);
@@ -88,6 +97,7 @@ function partsAt(p: Pt): string[] {
 
 /** A part's handles: its ends (a segment), its middle (a dot), its corners (a triangle). */
 function handles(part: Part): { key: 'a' | 'b' | 'c' | number; p: Pt }[] {
+  if ('of' in part) return []; // (a variant moves with the part it's made from)
   if ('a' in part) return [{ key: 'a', p: part.a }, { key: 'b', p: part.b }];
   if ('c' in part) return [{ key: 'c', p: part.c }];
   return part.pts.map((p, i) => ({ key: i, p }));
@@ -123,9 +133,11 @@ function drawEditor(): void {
     poly.forEach((p, i) => (i ? c.lineTo(...X(p)) : c.moveTo(...X(p))));
     c.closePath();
   };
-  // Every part: the ones off faint (like an LCD's unlit segments), this character's lit.
-  for (const [n, part] of Object.entries(font.parts)) {
-    const poly = partPoly(part, font.style, font.grid.h);
+  // Every part: the ones off faint (like an LCD's unlit segments), this character's lit; any that overlap, red.
+  const list = font.glyphs[ch] ?? [];
+  const clash = new Set(overlapsIn(font, list).flatMap(([i, j]) => [list[i], list[j]]));
+  for (const n of shownParts()) {
+    const poly = partPoly(shapeOf(font, n)!, font.style, font.grid.h);
     const on = lit.has(n);
     const sel = n === picked || n === hover;
     path(poly);
@@ -144,6 +156,12 @@ function drawEditor(): void {
     } else {
       c.strokeStyle = partsMode ? '#3a5578' : '#1a2b44';
       c.lineWidth = 1;
+      c.stroke();
+    }
+    if (clash.has(n)) {
+      c.shadowBlur = 0;
+      c.strokeStyle = '#ff4040';
+      c.lineWidth = 2.5;
       c.stroke();
     }
     if (sel) {
@@ -237,19 +255,40 @@ editor.addEventListener('mousedown', (e) => {
   // Toggle the part under the mouse in this character.
   const n = under[underI % Math.max(1, under.length)];
   if (!n) return;
-  change();
-  const list = (font.glyphs[ch] ??= []);
-  const i = list.indexOf(n);
-  if (i >= 0) list.splice(i, 1);
-  else list.push(n);
-  redraw();
+  toggle(n);
 });
 addEventListener('mouseup', () => {
   if (drag) {
     drag = null;
-    redraw();
+    refit();
   }
 });
+
+/**
+ * A part on or off in this character. Switched on, anything it overlaps is parted (overlap.ts: trimmed back where
+ * they meet), so a character never has two parts that overlap.
+ */
+function toggle(n: string): void {
+  change();
+  const list = (font.glyphs[ch] ??= []);
+  const i = list.indexOf(n);
+  if (i >= 0) list.splice(i, 1);
+  else {
+    list.push(n);
+    const left = fixGlyph(font, ch);
+    if (left.length) status(`STILL OVERLAPPING: ${left.join(', ')}`);
+  }
+  tidyVariants(font);
+  redraw();
+}
+
+/** After moving a part or changing the style: every character's overlaps worked out again. */
+function refit(): void {
+  const bad = fixAll(font);
+  redraw();
+  const n = Object.keys(bad).length;
+  if (n) status(`STILL OVERLAPPING IN ${Object.keys(bad).join(' ')}`);
+}
 addEventListener('keydown', (e) => {
   if ((e.target as HTMLElement).tagName === 'TEXTAREA' || (e.target as HTMLElement).tagName === 'INPUT') return;
   if (e.key === 'Tab' && under.length > 1) {
@@ -274,21 +313,16 @@ function drawChips(): void {
   const el = $('chips');
   el.innerHTML = '';
   const lit = new Set(font.glyphs[ch] ?? []);
-  for (const n of Object.keys(font.parts)) {
+  for (const n of shownParts()) {
     const b = document.createElement('span');
     b.className = `chip${lit.has(n) ? ' lit' : ''}${n === picked ? ' sel' : ''}`;
     b.textContent = n;
     b.title = partsMode ? 'pick this part' : 'on / off in this character';
     b.onclick = () => {
-      if (partsMode) picked = n;
-      else {
-        change();
-        const list = (font.glyphs[ch] ??= []);
-        const i = list.indexOf(n);
-        if (i >= 0) list.splice(i, 1);
-        else list.push(n);
-      }
-      redraw();
+      if (partsMode) {
+        picked = n;
+        redraw();
+      } else toggle(n);
     };
     b.onmouseenter = () => {
       under = [n];
@@ -325,6 +359,7 @@ function buildSliders(): void {
     row.innerHTML = `<span>${label}</span><input type="range" min="${lo}" max="${hi}" step="${step}" value="${font.style[key]}" /><span>${font.style[key]}</span>`;
     const input = row.querySelector('input')!;
     input.addEventListener('pointerdown', () => change());
+    input.addEventListener('change', () => refit());
     input.addEventListener('input', () => {
       font.style[key] = Number(input.value);
       row.querySelectorAll('span')[1].textContent = input.value;
@@ -346,6 +381,7 @@ function drawGlyphs(): void {
     cell.appendChild(cv);
     const label = document.createElement('span');
     label.textContent = c === ' ' ? 'SPACE' : c;
+    if (overlapsIn(font, font.glyphs[c]).length) label.style.color = '#ff4040';
     cell.appendChild(label);
     cell.onclick = () => {
       ch = c;
@@ -478,6 +514,10 @@ $('partsMode').onclick = () => {
   redraw();
 };
 $('undo').onclick = undo;
+$('fixAll').onclick = () => {
+  change();
+  refit();
+};
 $('newSeg').onclick = () => {
   making = 'seg';
   first = null;
