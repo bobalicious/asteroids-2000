@@ -4,7 +4,7 @@
 // SAVE writes font.json and makes the font file (public/fonts/delta-v.otf) from it.
 
 import initial from '../font/font.json';
-import { partPoly, shapeOf, drawText, type FontData, type Part, type Pt, type Style } from '../font/segFont';
+import { isAuto, partPoly, shapeOf, drawText, type FontData, type Part, type Pt, type Style } from '../font/segFont';
 import { fixAll, fixGlyph, overlapsIn, tidyVariants } from '../font/overlap';
 import { makeOtf } from '../font/otf';
 
@@ -80,7 +80,7 @@ const area = (poly: Pt[]) => Math.abs(poly.reduce((s, [x1, y1], i) => s + x1 * p
 function shownParts(): string[] {
   const lit = new Set(font.glyphs[ch] ?? []);
   return Object.entries(font.parts)
-    .filter(([n, p]) => !('of' in p) || (!partsMode && lit.has(n)))
+    .filter(([n, p]) => !isAuto(n, p) || (!partsMode && lit.has(n)))
     .map(([n]) => n);
 }
 
@@ -332,6 +332,16 @@ function drawChips(): void {
     el.appendChild(b);
   }
   $('partTools').hidden = !partsMode;
+  // The picked segment's ends: its trims and cuts.
+  const pp = picked ? font.parts[picked] : undefined;
+  const isSeg = !!pp && ('a' in pp || ('of' in pp && !isAuto(picked!, pp)));
+  $('joinTools').hidden = !partsMode || !isSeg;
+  if (isSeg)
+    for (const k of ['ta', 'tb', 'ca', 'cb'] as const) {
+      const v = (pp as Record<string, unknown>)[k];
+      const input = $<HTMLInputElement>(k);
+      if (document.activeElement !== input) input.value = v === undefined ? '' : String(v);
+    }
   const users = picked ? Object.entries(font.glyphs).filter(([, l]) => l.includes(picked!)).map(([c]) => c) : [];
   $('usedBy').textContent = picked ? `${picked}: USED BY ${users.length ? users.join(' ') : 'NOTHING'}` : 'CLICK A PART TO PICK IT; DRAG ITS HANDLES (SHIFT: FINE)';
   $('editTitle').textContent = partsMode ? 'PARTS (MOVING ONE CHANGES EVERY CHARACTER THAT USES IT)' : `CHARACTER "${ch}"`;
@@ -514,6 +524,25 @@ $('partsMode').onclick = () => {
   redraw();
 };
 $('undo').onclick = undo;
+for (const k of ['ta', 'tb', 'ca', 'cb'] as const)
+  $<HTMLInputElement>(k).addEventListener('change', (e) => {
+    if (!picked) return;
+    const p = font.parts[picked] as Record<string, unknown>;
+    const v = (e.target as HTMLInputElement).value.trim();
+    change();
+    if (v === '' || !Number.isFinite(Number(v))) delete p[k];
+    else p[k] = Number(v);
+    refit();
+  });
+$('makeVariant').onclick = () => {
+  if (!picked) return;
+  const name = prompt(`A NAME FOR THE NEW VARIANT OF ${picked}:`)?.trim();
+  if (!name || font.parts[name]) return;
+  change();
+  font.parts[name] = { of: picked };
+  picked = name;
+  redraw();
+};
 $('fixAll').onclick = () => {
   change();
   refit();

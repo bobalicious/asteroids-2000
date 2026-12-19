@@ -4,7 +4,7 @@
 // second end). Variants are worked out for the style as it is: change the style (thicker, less gap) and some may
 // overlap again; FIX OVERLAPS in the font lab works them out again.
 
-import { partPoly, shapeOf, type FontData, type Pt, type Shape } from './segFont';
+import { isAuto, partPoly, shapeOf, type FontData, type Pt, type Shape } from './segFont';
 
 /** Parts closer than this (grid units) count as overlapping: there's always a visible gap between them. */
 const CLEAR = 0.06;
@@ -72,30 +72,31 @@ export function overlapsIn(f: FontData, names: string[]): [number, number][] {
   return out;
 }
 
-/** A segment's base part and its trims (a variant's, or none). */
+/** What to trim: the part a fixer's variant was made from (and its trims), or the part itself (no trims). */
 function baseOf(f: FontData, name: string): { base: string; ta: number; tb: number } | null {
   const p = f.parts[name];
   if (!p) return null;
-  if ('of' in p) return { base: p.of, ta: p.ta ?? 0, tb: p.tb ?? 0 };
-  if ('a' in p) return { base: name, ta: p.ta ?? 0, tb: p.tb ?? 0 };
-  return null; // (dots and triangles aren't trimmed)
+  if (isAuto(name, p) && 'of' in p) return { base: p.of, ta: p.ta ?? 0, tb: p.tb ?? 0 };
+  const s = shapeOf(f, name);
+  return s && 'a' in s ? { base: name, ta: 0, tb: 0 } : null; // (dots and triangles aren't trimmed)
 }
 
-/** The variant of `base` with these trims (made if it's new); the base itself if there are none. */
+/** The fixer's variant of `base` with these trims (made if it's new); the base itself if there are none. */
 function variant(f: FontData, base: string, ta: number, tb: number): string {
   const r = (v: number) => Math.round(v * 100) / 100;
   ta = r(ta);
   tb = r(tb);
-  const own = f.parts[base] as Shape & { ta?: number; tb?: number };
-  if (ta === r(own.ta ?? 0) && tb === r(own.tb ?? 0)) return base;
+  if (!ta && !tb) return base;
   const name = `${base}_${ta}_${tb}`;
-  f.parts[name] ??= { of: base, ...(ta ? { ta } : {}), ...(tb ? { tb } : {}) };
+  f.parts[name] ??= { of: base, ...(ta ? { ta } : {}), ...(tb ? { tb } : {}), auto: true };
   return name;
 }
 
 /**
- * Make `ch` free of overlaps: while two of its parts overlap, trim back the end (or ends) where they meet, choosing
- * the least trimming (the frame last), and trimming two parts that meet alike evenly. Returns what it couldn't fix.
+ * Make `ch` free of overlaps: while two of its parts overlap, part them: a bar split where an upright's end lands on
+ * it (the pieces' angled ends meeting it, as an LCD's do); otherwise the end (or ends) where they meet trimmed back,
+ * choosing the least trimming (the frame last), and two parts that meet alike trimmed evenly. Returns what it
+ * couldn't fix.
  */
 export function fixGlyph(f: FontData, ch: string): string[] {
   const names = f.glyphs[ch];
@@ -107,8 +108,9 @@ export function fixGlyph(f: FontData, ch: string): string[] {
     for (const [i, j] of pairs) {
       const opts = trims(f, names[i], names[j]);
       if (!opts) continue;
-      if (opts.i) names[i] = opts.i;
-      if (opts.j) names[j] = opts.j;
+      // (j after i, so splitting j into two doesn't move i.)
+      if (opts.j) names.splice(j, 1, ...[opts.j].flat());
+      if (opts.i) names.splice(i, 1, ...[opts.i].flat());
       fixed = true;
       break;
     }
@@ -117,19 +119,46 @@ export function fixGlyph(f: FontData, ch: string): string[] {
   return overlapsIn(f, names).map(([i, j]) => `${names[i]} + ${names[j]}`);
 }
 
-/** The cheapest way to part two overlapping parts: new names for either or both (null: no way). */
-function trims(f: FontData, ni: string, nj: string): { i?: string; j?: string } | null {
+type Seg = { a: Pt; b: Pt; ta?: number; tb?: number; ca?: number; cb?: number };
+
+/** The cheapest way to part two overlapping parts: new names for either or both (two, for a split bar; null: no way). */
+function trims(f: FontData, ni: string, nj: string): { i?: string | string[]; j?: string | string[] } | null {
   const bi = baseOf(f, ni);
   const bj = baseOf(f, nj);
+  const seg = (b: { base: string }) => shapeOf(f, b.base) as Seg;
   const shape = (b: { base: string; ta: number; tb: number }, da: number, db: number): Shape => {
-    const s = shapeOf(f, b.base) as Shape & { a: Pt; b: Pt };
-    return { a: s.a, b: s.b, ta: b.ta + da, tb: b.tb + db };
+    const s = seg(b);
+    return { ...s, ta: (s.ta ?? 0) + b.ta + da, tb: (s.tb ?? 0) + b.tb + db };
   };
   const len = (b: { base: string }) => {
-    const s = shapeOf(f, b.base) as { a: Pt; b: Pt };
+    const s = seg(b);
     return Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
   };
   const cost = (n: string) => (FRAME.has(baseOf(f, n)?.base ?? '') ? 3 : 1);
+
+  // A bar (horizontal) with an upright's end landing on it, away from the bar's ends: the bar split there into two
+  // pieces, their angled ends meeting the upright's (from you, 2026-12-19: rather than the upright stopping short).
+  for (const [bar, up, which] of [[bj, ni, 'j'], [bi, nj, 'i']] as const) {
+    if (!bar) continue;
+    const s = seg(bar);
+    const u = shapeOf(f, up);
+    if (!u || !('a' in u) || Math.abs(s.a[1] - s.b[1]) > 0.01) continue;
+    const L = len(bar);
+    const t0 = (s.ta ?? 0) + bar.ta;
+    const t1 = (s.tb ?? 0) + bar.tb;
+    for (const E of [u.a, u.b]) {
+      if (Math.abs(E[1] - s.a[1]) > 0.05) continue;
+      const at = Math.abs(E[0] - s.a[0]);
+      if (at < t0 + 0.5 || at > L - t1 - 0.5) continue;
+      const one = variant(f, bar.base, bar.ta, bar.tb + (L - at));
+      const two = variant(f, bar.base, bar.ta + at, bar.tb);
+      const them = poly(f, u);
+      if (separation(poly(f, shapeOf(f, one)!), them) >= CLEAR && separation(poly(f, shapeOf(f, two)!), them) >= CLEAR) {
+        return { [which]: [one, two] };
+      }
+    }
+  }
+
   type Opt = { cost: number; i?: string; j?: string; even: boolean };
   const opts: Opt[] = [];
   const ends = ['a', 'b'] as const;
@@ -157,9 +186,8 @@ function trims(f: FontData, ni: string, nj: string): { i?: string; j?: string } 
           const b = poly(f, shape(bj, ej === 'a' ? t : 0, ej === 'b' ? t : 0));
           if (separation(a, b) >= CLEAR) {
             // (Only the ends where they meet: an end that's nowhere near the other part isn't where to trim.)
-            const end = (x: { base: string }, e: 'a' | 'b') => (shapeOf(f, x.base) as { a: Pt; b: Pt })[e];
             const near = f.style.thickness;
-            if (distTo(end(bi, ei), poly(f, shapeOf(f, nj)!)) > near || distTo(end(bj, ej), poly(f, shapeOf(f, ni)!)) > near) break;
+            if (distTo(seg(bi)[ei], poly(f, shapeOf(f, nj)!)) > near || distTo(seg(bj)[ej], poly(f, shapeOf(f, ni)!)) > near) break;
             opts.push({
               cost: t * (cost(ni) + cost(nj)),
               i: variant(f, bi.base, bi.ta + (ei === 'a' ? t : 0), bi.tb + (ei === 'b' ? t : 0)),
@@ -177,20 +205,23 @@ function trims(f: FontData, ni: string, nj: string): { i?: string; j?: string } 
   return { i: pick.i, j: pick.j };
 }
 
-/** Variants no character uses any more: gone. */
+/** The fixer's variants no character uses any more: gone. (Designed variants stay.) */
 export function tidyVariants(f: FontData): void {
   const used = new Set(Object.values(f.glyphs).flat());
-  for (const [n, p] of Object.entries(f.parts)) if ('of' in p && !used.has(n)) delete f.parts[n];
+  for (const [n, p] of Object.entries(f.parts)) if (isAuto(n, p) && !used.has(n)) delete f.parts[n];
 }
 
-/** Every character made free of overlaps (variants worked out afresh). Returns what couldn't be fixed. */
+/** Every character made free of overlaps (the fixer's variants worked out afresh). Returns what couldn't be fixed. */
 export function fixAll(f: FontData): Record<string, string[]> {
-  // (Back to the parts the variants were made from, so they're worked out for the style as it is now.)
-  for (const list of Object.values(f.glyphs))
-    list.forEach((n, i) => {
+  // (Back to the parts the fixer's variants were made from, so they're worked out for the style as it is now; a bar
+  // that was split is one bar again.)
+  for (const [ch, list] of Object.entries(f.glyphs)) {
+    const back = list.map((n) => {
       const p = f.parts[n];
-      if (p && 'of' in p) list[i] = p.of;
+      return isAuto(n, p) && p && 'of' in p ? p.of : n;
     });
+    f.glyphs[ch] = [...new Set(back)];
+  }
   tidyVariants(f);
   const bad: Record<string, string[]> = {};
   for (const ch of Object.keys(f.glyphs)) {

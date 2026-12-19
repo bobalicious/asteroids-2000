@@ -8,10 +8,19 @@
 // as outlines (in flight). The font lab (font-lab.html) edits font.json and makes the font file the HTML text uses.
 
 export type Pt = [number, number];
-/** A segment (its ends: `ta`, `tb` trim it back further at each end), a dot, or a triangle. */
-export type Shape = { a: Pt; b: Pt; ta?: number; tb?: number } | { c: Pt } | { pts: Pt[] };
-/** A variant: another part (a segment), trimmed back at its ends; it moves with the part it's made from. */
-export type Variant = { of: string; ta?: number; tb?: number };
+/**
+ * A segment from `a` to `b`: `ta`, `tb` trim it back further at each end; `ca`, `cb` cut that end straight across at
+ * this angle (degrees: 90 a vertical slice) instead of the usual point, leaving half the gap either side of the cut
+ * (two parts cut at the same place meet with a gap between). A cut end at the top or bottom of the box is also held
+ * to it, so the character keeps its height. Or a dot, or a triangle.
+ */
+export type Seg = { a: Pt; b: Pt; ta?: number; tb?: number; ca?: number; cb?: number };
+export type Shape = Seg | { c: Pt } | { pts: Pt[] };
+/**
+ * A variant: another part (a segment), with trims added and cuts of its own; it moves with the part it's made from.
+ * `auto`: made by the overlap fixer (overlap.ts), and remade by it; otherwise designed (kept as it is).
+ */
+export type Variant = { of: string; ta?: number; tb?: number; ca?: number; cb?: number; auto?: boolean };
 export type Part = Shape | Variant;
 export interface Style {
   /** Segment thickness (grid units). */
@@ -34,14 +43,34 @@ export interface FontData {
   glyphs: Record<string, string[]>;
 }
 
-/** A part as a shape: a variant is the part it's made from, with its own trims. */
-export function shapeOf(f: FontData, name: string): Shape | null {
+/** A part as a shape: a variant is the part it's made from (itself perhaps a variant), with its trims and cuts. */
+export function shapeOf(f: FontData, name: string, depth = 0): Shape | null {
   const p = f.parts[name];
-  if (!p) return null;
+  if (!p || depth > 8) return null;
   if (!('of' in p)) return p;
-  const base = f.parts[p.of];
+  const base = shapeOf(f, p.of, depth + 1);
   if (!base || !('a' in base)) return null;
-  return { a: base.a, b: base.b, ta: p.ta ?? 0, tb: p.tb ?? 0 };
+  return { a: base.a, b: base.b, ta: (base.ta ?? 0) + (p.ta ?? 0), tb: (base.tb ?? 0) + (p.tb ?? 0), ca: p.ca ?? base.ca, cb: p.cb ?? base.cb };
+}
+
+/** Is it a variant the overlap fixer made (and remakes)? (Older ones are known by their names: base_0.4_0.) */
+export const isAuto = (name: string, p: Part | undefined) => !!p && 'of' in p && (!!p.auto || /_[\d.]+_[\d.]+$/.test(name));
+
+/** The part of `poly` on the side of a line where n·p ≥ c (a convex outline stays convex). */
+function clip(poly: Pt[], nx: number, ny: number, c: number): Pt[] {
+  const out: Pt[] = [];
+  for (let i = 0; i < poly.length; i++) {
+    const P = poly[i];
+    const Q = poly[(i + 1) % poly.length];
+    const dp = P[0] * nx + P[1] * ny - c;
+    const dq = Q[0] * nx + Q[1] * ny - c;
+    if (dp >= 0) out.push(P);
+    if (dp >= 0 !== dq >= 0) {
+      const t = dp / (dp - dq);
+      out.push([P[0] + (Q[0] - P[0]) * t, P[1] + (Q[1] - P[1]) * t]);
+    }
+  }
+  return out;
 }
 
 /** One part's outline (grid units, y down), with the style. */
@@ -66,7 +95,26 @@ export function partPoly(part: Shape, s: Style, h: number): Pt[] {
     const A: Pt = [ax + dx * ga, ay + dy * ga];
     const B: Pt = [bx - dx * gb, by - dy * gb];
     const at = (p: Pt, along: number, side: number): Pt => [p[0] + dx * along + nx * side, p[1] + dy * along + ny * side];
-    pts = [A, at(A, tip, hw), at(B, -tip, hw), B, at(B, -tip, -hw), at(A, tip, -hw)];
+    if (part.ca === undefined && part.cb === undefined) pts = [A, at(A, tip, hw), at(B, -tip, hw), B, at(B, -tip, -hw), at(A, tip, -hw)];
+    else {
+      // A cut end: the bar run on past the end, then cut off straight at its angle (half the gap short of the line
+      // through the end), and held to the top or bottom of the box if it's there.
+      const far = s.thickness * 4;
+      const endA: Pt[] = part.ca !== undefined ? [at([ax, ay], -far, -hw), at([ax, ay], -far, hw)] : [at(A, tip, -hw), A, at(A, tip, hw)];
+      const endB: Pt[] = part.cb !== undefined ? [at([bx, by], far, hw), at([bx, by], far, -hw)] : [at(B, -tip, hw), B, at(B, -tip, -hw)];
+      pts = [...endA, ...endB];
+      const mid: Pt = [(ax + bx) / 2, (ay + by) / 2];
+      for (const [deg, P, trim] of [[part.ca, [ax, ay], part.ta ?? 0], [part.cb, [bx, by], -(part.tb ?? 0)]] as [number | undefined, Pt, number][]) {
+        if (deg === undefined) continue;
+        const Q: Pt = [P[0] + dx * trim, P[1] + dy * trim];
+        let mx = -Math.sin((deg * Math.PI) / 180);
+        let my = Math.cos((deg * Math.PI) / 180);
+        if ((mid[0] - Q[0]) * mx + (mid[1] - Q[1]) * my < 0) [mx, my] = [-mx, -my];
+        pts = clip(pts, mx, my, Q[0] * mx + Q[1] * my + s.gap / 2);
+        if (P[1] <= 0.001) pts = clip(pts, 0, 1, 0);
+        if (P[1] >= h - 0.001) pts = clip(pts, 0, -1, -h);
+      }
+    }
   } else if ('c' in part) {
     const r = (s.thickness * s.dot) / 2;
     const [x, y] = part.c;

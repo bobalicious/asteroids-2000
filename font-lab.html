@@ -64,6 +64,13 @@
             <button id="delPart">DELETE PART</button>
             <span class="hint" id="usedBy"></span>
           </div>
+          <div class="row" id="joinTools" hidden>
+            <span class="hint">ENDS (A / B):</span>
+            TRIM <input id="ta" size="3" /> <input id="tb" size="3" />
+            CUT ° <input id="ca" size="3" /> <input id="cb" size="3" />
+            <button id="makeVariant">MAKE A VARIANT</button>
+            <div class="hint" style="width:100%">Trim: shorten that end (units). Cut: slice that end straight across at this angle (90 = vertical) instead of a point; blank for none. A variant is a copy of a part with its own ends that moves with it (as the A's and V's legs are).</div>
+          </div>
         </div>
         <div class="panel" style="margin-top: 18px">
           <h2>STYLE (EVERY CHARACTER)</h2>
