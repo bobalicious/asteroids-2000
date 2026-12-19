@@ -16,7 +16,7 @@ const HIDDEN_HOW = '??? KEEP PLAYING TO FIND IT';
 
 const CSS = `
 .gmenu { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
-  background: rgba(4, 0, 12, 0.72); font: bold 16px "Courier New", ui-monospace, monospace; letter-spacing: 2px;
+  background: rgba(4, 0, 12, 0.72); font: bold 16px "Delta-V", "Courier New", ui-monospace, monospace; font-synthesis: none; letter-spacing: 2px;
   color: #ff9ae0; text-shadow: 0 0 6px #ff6ad5; }
 .gmenu[hidden] { display: none; }
 .gmenu .panel { min-width: 420px; max-width: min(1000px, 92vw); max-height: 88vh; display: flex; flex-direction: column;

@@ -78,7 +78,7 @@ This is an original game. We borrow the genre and the look, not any specific gam
 - An **LCD-style font** for **all the game's text**, built from **one catalogue of parts** (segments with angled ends, dots, triangles): every character is a list of parts, so they're consistent, and the look is tweaked by tweaking the parts and regenerating. Parts may overlap or cross where a real LCD couldn't; new parts are fine for characters that need them, in keeping with the LCD feel.
 - **Outlined segments**: drawn as outlines in flight; **filled in** (still with the angled ends) in the options and station menus.
 - Icons the LCD can't easily draw keep their own look (not all the iconography is replaced).
-- The font lab and the files: docs/FONT.md. First pass: 16-segment-style characters with extras (the slanted A, the V, a slashed zero, full diagonals, corner triangles). Not in the game yet.
+- The font lab and the files: docs/FONT.md. First pass: 16-segment-style characters with extras (the slanted A, the V, a slashed zero, full diagonals, corner triangles). **In the game** (2026-12-19): all its text but the dev panel; outlines in flight, filled in the menus.
 
 ### 3.2 Explosions & Juice **[DECIDED in spirit, details OPEN]**
 
@@ -127,7 +127,7 @@ The full design, the catalogue of every sound, and the sound lab are in **docs/S
 ### 3.6 Presentation **[DECIDED direction; details OPEN]**
 
 - **Where it stands:** the game engine itself is in line and working well. It's really the **typeface and HUD** that aren't quite right yet.
-- **Pretty much exclusively vector graphics.** So a **vector-based typeface** is needed for all text. (The build currently uses an ordinary canvas font.)
+- **Pretty much exclusively vector graphics.** So a **vector-based typeface** is needed for all text. (The Delta-V font, §3.1a.)
 - **Messages fly at you:** messages expand out so you effectively **fly through them**, and they're behind the camera before they disappear.
 - **Numbers:** drawn in vectors, in **LCD style**.
 - **Overall feel:** a general **early-80s digital** feel to the whole thing.
@@ -1314,6 +1314,7 @@ Grouped by area. ⭐ = must be answered before or during Phase 1.
 | 2026-12-14 | Permadeath: loading the save removes it, so only quitting at a station again keeps the game | See §10 |
 | 2026-12-14 | Creds never carry over between games; one life per game, always (escape pods and saves stand in for lives). Saved games: loading tolerant of small changes to the game; one that won't load says so | See §14 (Q-E4, Q-G4), §11.4 |
 | 2026-12-19 | An LCD-style font for all the game's text, built from one catalogue of parts; outlines in flight, filled in the menus; icons keep their own look. A font lab to design it and make the font file | See §3.1a, docs/FONT.md |
+| 2026-12-19 | The Delta-V font applied to the game: all text but the dev panel; outlines in flight, filled in the station's pictures, the font file in the HTML menus | See §3.1a, docs/FONT.md |
 | 2026-12-17 | Cannon damage stays fixed for now; later, maybe scaled with the impact speed (not squared) | Q-W5 |
 | 2026-12-17 | No damage depends on the mass of what's hit (ships or cargo): the physics moves things by mass, the damage is the same for every hull (a heavy ship's durability is its hull). Collisions, blasts, the shockwave, cargo knocks | See §5.10 |
 | 2026-12-17 | Missiles far more destructive to ships: set damage at the blast's centre, whatever the ship's mass (missile 150, radius 220; homing 100, radius 130) | See §6 |

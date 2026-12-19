@@ -12,9 +12,11 @@ import { GameOverMenu } from './ui/gameOverMenu';
 import * as saves from './sim/saves';
 import type { MenuSettings } from './ui/menu';
 import { GameSounds } from './audio/gameSounds';
+import { loadFontFace } from './font/gameText';
 
 const STEP = 1 / 120; // fixed simulation timestep
 
+loadFontFace();
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const input = new Input(window);
 const game = new Game();

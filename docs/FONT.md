@@ -23,7 +23,7 @@ Icons that the LCD style can't easily draw (▶ ❚ ✓ ★ ✕) keep their own 
 | File | What it is |
 |---|---|
 | `src/font/font.json` | **The font:** the grid (6 × 10 units, the box a capital fills); the style (thickness, gap at the ends, pointed ends, slant, spacing, dot size); the **parts** (segments, dots, triangles, each on the grid); and the **characters** (each a list of part names). |
-| `src/font/segFont.ts` | Turns the data into shapes, and draws text on a canvas, filled or as outlines (`drawText`). Used by the lab now, and by the game later. |
+| `src/font/segFont.ts` | Turns the data into shapes, and draws text on a canvas, filled or as outlines (`drawText`). Used by the lab and the game. |
 | `src/font/overlap.ts` | Keeps characters free of overlaps: finds parts that overlap (closer than 0.06) and makes the variants that part them. It splits a bar where an upright lands on it. Otherwise it trims the least it can, trims the frame only as a last resort, and trims two parts that meet the same way evenly (an X's centre). |
 | `src/font/otf.ts` | Makes the **font file** (OpenType) from the data, for the HTML text. Lower case is drawn as capitals. |
 | `public/fonts/delta-v.otf` | The font file, made by the lab. |
@@ -47,8 +47,8 @@ Run `npm run dev`, then open **http://localhost:5173/font-lab.html**.
 - **UNDO:** the UNDO button or Ctrl/Cmd+Z.
 - **SAVE + MAKE FONT FILE:** writes `src/font/font.json` and `public/fonts/delta-v.otf`.
 
-## Still to do
+## In the game
 
-Using it in the game. This waits until the font's designed:
-- the canvas text (HUD, messages, labels) switches to `drawText`;
-- the HTML menus switch to the font file (`@font-face`), with the old font after it in the CSS for the icons.
+All the game's text uses it (from you, 2026-12-19), apart from the dev panel:
+- **Canvas text** (`src/font/gameText.ts`, `gameText`): works like `fillText` with the old `bold Npx "Courier New"`, with each character the same width as Courier's (0.6 × the old size), so layouts made for it still fit. Text in flight (the HUD, the messages, the labels, the DANGER warning) is drawn as **outlines**, and the station menu's pictures (the job map, the ship diagrams) **filled**.
+- **HTML text** (the station, start, pause and game-over menus, and the achievement pop-ups): the font file, loaded at start (`loadFontFace`), with Courier New after it for the icons it hasn't got. Its characters are 0.595 em wide against Courier's 0.6, so the menus' layout hasn't moved. It isn't made bold (`font-synthesis: none`): it's drawn as designed.

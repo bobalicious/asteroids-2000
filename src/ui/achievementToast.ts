@@ -1,6 +1,7 @@
 // The pop-up when an achievement is unlocked: top right, over everything (the station menu too).
 // It slides in, holds, and fades; several at once stack downwards.
 
+import { CSS_FONT } from '../font/gameText';
 import { ACHIEVEMENTS, type AchievementId, RARITIES } from '../data/achievements';
 import { drawAchievementBadge } from '../render/achievementBadge';
 import type { Game } from '../sim/game';
@@ -25,7 +26,7 @@ export class AchievementToasts {
     this.root = document.createElement('div');
     Object.assign(this.root.style, {
       position: 'fixed', top: '16px', right: '16px', zIndex: '30', display: 'flex', flexDirection: 'column', gap: '10px',
-      pointerEvents: 'none', fontFamily: '"Courier New", ui-monospace, monospace', fontWeight: 'bold',
+      pointerEvents: 'none', fontFamily: CSS_FONT, fontWeight: 'bold', fontSynthesis: 'none',
     });
     document.body.appendChild(this.root);
   }

@@ -16,6 +16,8 @@ import type { Anomaly } from '../sim/anomalies';
 import type { Cargo } from '../sim/cargo';
 import { tuning } from '../sim/tuning';
 import { REPS, REP_KINDS } from '../data/reputation';
+import { FONT_DATA, gameText, textWidth } from '../font/gameText';
+import { drawText, measure } from '../font/segFont';
 
 export const PALETTE: Record<ColorRole, string> & Record<string, string> = {
   hull: '#39f6ff',
@@ -74,7 +76,6 @@ export interface UiState {
   camAt?: V;
 }
 
-const FONT = '"Courier New", ui-monospace, monospace';
 
 export class Renderer {
   private ctx: CanvasRenderingContext2D;
@@ -259,8 +260,7 @@ export class Renderer {
       const u = Math.max(0, (t - 0.15) / 0.85);
       const grow = u * u * (3 - 2 * u);
       const base = 14 * dpr;
-      ctx.font = `bold ${base}px ${FONT}`;
-      const fullScale = (W * 0.9) / Math.max(1, ctx.measureText(a.text).width);
+      const fullScale = (W * 0.9) / Math.max(1, textWidth(a.text, base));
       const scale = 1 + (fullScale - 1) * grow;
       // Its tone's colour, lightening as it grows; full strength at first, then fading out.
       const mix = Math.min(1, t * 1.3);
@@ -277,13 +277,11 @@ export class Renderer {
       ctx.save();
       ctx.translate(x, y);
       ctx.scale(scale, scale);
-      ctx.font = `bold ${base}px ${FONT}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
       ctx.shadowColor = color;
       ctx.shadowBlur = 8 * dpr;
       ctx.fillStyle = color;
-      ctx.fillText(a.text, 0, 0);
+      // (Outlines as wide however big it's grown.)
+      gameText(ctx, a.text, 0, 0, base, { mode: 'outline', align: 'center', baseline: 'middle', lineWidth: (1.4 * dpr) / scale });
       ctx.restore();
     }
     ctx.globalAlpha = 1;
@@ -1306,14 +1304,11 @@ export class Renderer {
     const color = '#ff2a3a';
     const pulse = 0.5 + 0.5 * Math.sin(game.time * 9);
     const a = k * (0.1 + 0.08 * pulse);
-    // A line of text sized so its letters span exactly `width`: its font size, and its ink's left edge, top and bottom.
+    // A line of text sized so its letters span exactly `width`: its size (a capital's height), and its ink's left
+    // edge, top and bottom (the font's capitals fill their box exactly).
     const fit = (text: string, width: number) => {
-      ctx.font = `bold 100px ${FONT}`;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'alphabetic'; // as drawn (ascent and descent are measured from the baseline)
-      const m = ctx.measureText(text);
-      const f = width / Math.max(1, m.actualBoundingBoxLeft + m.actualBoundingBoxRight);
-      return { size: 100 * f, left: m.actualBoundingBoxLeft * f, up: m.actualBoundingBoxAscent * f, down: m.actualBoundingBoxDescent * f };
+      const size = (width * FONT_DATA.grid.h) / Math.max(1e-6, measure(FONT_DATA, text, FONT_DATA.grid.h));
+      return { size, left: 0, up: size, down: 0 };
     };
     // About 40% of the screen across (narrower if DANGER would be too tall).
     let w = W * 0.4;
@@ -1337,14 +1332,10 @@ export class Renderer {
     ctx.fillStyle = color;
     ctx.shadowColor = color;
     ctx.shadowBlur = 30 * dpr;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
     ctx.globalAlpha = a;
-    ctx.font = `bold ${big.size}px ${FONT}`;
-    ctx.fillText('DANGER', -w / 2 + big.left, bigTop + big.up);
+    drawText(ctx, FONT_DATA, 'DANGER', -w / 2 + big.left, bigTop, big.size, { mode: 'outline', color, lineWidth: 2.5 * dpr });
     ctx.globalAlpha = a * 1.2;
-    ctx.font = `bold ${small.size}px ${FONT}`;
-    ctx.fillText('STATION COLLISION WARNING', -w / 2 + small.left, smallTop + small.up);
+    drawText(ctx, FONT_DATA, 'STATION COLLISION WARNING', -w / 2 + small.left, smallTop, small.size, { mode: 'outline', color, lineWidth: 1.5 * dpr });
     // Hazard stripes, clipped to the block's width.
     const step = bandH * 1.6;
     const run = (game.time * 3 * step) % (step * 2);
@@ -1619,21 +1610,19 @@ export class Renderer {
       row(below, sh, PALETTE.shield);
       row(below + w * 0.6 + gap, hu, HULL);
     } else if (look === 'percent') {
-      ctx.font = `bold ${Math.round(14 * d)}px ${FONT}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'top';
+      const px = Math.round(14 * d);
       ctx.globalAlpha = 0.95;
       const a = `${Math.round(sh * 100)}`;
       const b = `${Math.round(hu * 100)}`;
-      const wa = ctx.measureText(a).width;
-      const sp = ctx.measureText('  ').width;
-      const wb = ctx.measureText(b).width;
+      const wa = textWidth(a, px);
+      const sp = textWidth('  ', px);
+      const wb = textWidth(b, px);
       const x = s.x - (wa + sp + wb) / 2;
-      ctx.textAlign = 'left';
+      const o = { mode: 'outline', baseline: 'top', lineWidth: this.dpr } as const;
       ctx.fillStyle = PALETTE.shield;
-      ctx.fillText(a, x, below);
+      gameText(ctx, a, x, below, px, o);
       ctx.fillStyle = HULL;
-      ctx.fillText(b, x + wa + sp, below);
+      gameText(ctx, b, x + wa + sp, below, px, o);
       ctx.globalAlpha = 1;
     } else {
       // Wear: the shield a shimmering outline as strong as it is; the hull, as it goes, sparks and smoke off it.
@@ -1805,13 +1794,10 @@ export class Renderer {
   // ---------- HUD ----------
   private text(str: string, x: number, y: number, color: string, size = 13, align: CanvasTextAlign = 'left'): void {
     const ctx = this.ctx;
-    ctx.font = `bold ${size * this.dpr}px ${FONT}`;
-    ctx.textAlign = align;
-    ctx.textBaseline = 'top';
     ctx.shadowColor = color;
     ctx.shadowBlur = 8 * this.dpr;
     ctx.fillStyle = color;
-    ctx.fillText(str, x, y);
+    gameText(ctx, str, x, y, size * this.dpr, { mode: 'outline', align, baseline: 'top', lineWidth: this.dpr });
     ctx.shadowBlur = 0;
   }
 
@@ -1896,7 +1882,7 @@ export class Renderer {
       if (kind === 'shockwave' && !dead) {
         const sw = tuning.weapons.shockwave;
         const frac = Math.max(0, wp.shockEnergy / sw.energyMax);
-        const bx = pad + this.ctx.measureText(text.trimEnd()).width + 8 * dpr; // font still set by line()
+        const bx = pad + textWidth(text.trimEnd(), 13 * dpr) + 8 * dpr; // (the size line() draws at)
         const bwid = 80 * dpr;
         const bh = 6 * dpr;
         const by = lineY + 4 * dpr;

@@ -15,6 +15,7 @@ import type { Game } from '../sim/game';
 import type { Job } from '../sim/missions';
 import { hullGeometry, type Nozzle, type ShapeLine } from '../sim/ship';
 import { tuning } from '../sim/tuning';
+import { gameText } from '../font/gameText';
 
 /**
  * The job icons, drawn as line icons all the same size (the text symbols came from different fonts: the clock was
@@ -726,8 +727,7 @@ export class DockMenu {
     ctx.lineWidth = 1;
     for (let x = 0; x < w; x += 30) ctx.strokeRect(x, -1, 0, h + 2);
     for (let y = 0; y < h; y += 30) ctx.strokeRect(-1, y, w + 2, 0);
-    ctx.font = 'bold 10px "Courier New", monospace';
-    ctx.textAlign = 'center';
+    const label = (t: string, x: number, y: number) => gameText(ctx, t, x, y, 10, { mode: 'fill', align: 'center' });
     for (const s of g.stations) {
       const [x, y] = P(g.space.delta(here, s.pos));
       if (x < -20 || x > w + 20 || y < -20 || y > h + 20) continue;
@@ -738,7 +738,7 @@ export class DockMenu {
       ctx.beginPath();
       ctx.arc(x, y, on ? 6 : 4, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillText(s === g.station ? `${s.name} (HERE)` : s.name, x, y - 11);
+      label(s === g.station ? `${s.name} (HERE)` : s.name, x, y - 11);
     }
     ctx.setLineDash([6, 5]);
     ctx.strokeStyle = ctx.shadowColor = '#ffd25a';
@@ -777,7 +777,7 @@ export class DockMenu {
       ctx.lineTo(x - 7, y);
       ctx.closePath();
       ctx.stroke();
-      ctx.fillText(isPirateJob(job) ? 'PIRATES' : job.kind === 'scan' ? SCANS[job.scan!].name : CARGO[job.cargo].name, x, y + 20);
+      label(isPirateJob(job) ? 'PIRATES' : job.kind === 'scan' ? SCANS[job.scan!].name : CARGO[job.cargo].name, x, y + 20);
     }
     ctx.shadowBlur = 0;
   }
@@ -877,10 +877,8 @@ export class DockMenu {
       `MASS ${def.mass} · SHIELD ${def.shieldMax} · HULL ${def.hullMax} · ENGINES ${def.nozzles.length} (${mains} MAIN) · HARDPOINTS ${def.hardpoints.length}`,
       `THRUST ${def.accel.fwd} · REVERSE ${def.accel.rev} · STRAFE ${def.accel.strafe} · TURN ${def.accel.turn}°/S²`,
     ];
-    ctx.font = 'bold 12px "Courier New", monospace';
-    ctx.textAlign = 'center';
     ctx.fillStyle = '#e8d0ff';
-    lines.forEach((t, i) => ctx.fillText(t, w / 2, h - 14 - (lines.length - 1 - i) * 18, w - 16));
+    lines.forEach((t, i) => gameText(ctx, t, w / 2, h - 14 - (lines.length - 1 - i) * 18, 12, { mode: 'fill', align: 'center', maxWidth: w - 16 }));
   }
 
   /**
@@ -969,10 +967,8 @@ export class DockMenu {
       if (!hp.alive) cross(ctx, x, y, color);
       if (selected || lit) ring(ctx, x, y, 16 + (selected ? pulse * 4 : 0), color);
       // Number each hardpoint so the boxes and the picture match.
-      ctx.font = 'bold 12px "Courier New", monospace';
       ctx.fillStyle = color;
-      ctx.textAlign = 'center';
-      ctx.fillText(`${i + 1}`, x + (hp.at.y >= 0 ? 24 : -24), y + 4);
+      gameText(ctx, `${i + 1}`, x + (hp.at.y >= 0 ? 24 : -24), y + 4, 12, { mode: 'fill', align: 'center' });
     });
     ctx.shadowBlur = 0;
     return { w, h, ctx, pos };
